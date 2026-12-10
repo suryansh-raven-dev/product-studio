@@ -958,7 +958,7 @@ process.exit(failed ? 1 : 0);
 // ripple, burned-in caption) and piped to ffmpeg, which adds the narration and
 // a soft subtitle track. A canvas, because Homebrew's ffmpeg has no drawtext.
 //   node compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale 1]
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
@@ -1018,6 +1018,7 @@ if (launch) {
 // settles in after it and leaves before the next.
 const titles = launch ? timeline.scenes.filter((s) => s.titleMs).map((s) => ({ text: s.section, start: s.start + offset, end: s.start + offset + s.titleMs })) : [];
 
+let launchCover = null;
 const seconds = (total / 1000).toFixed(3);
 const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
 // Narration clips in order: the cover's (when it has one), then each scene's.
@@ -1073,25 +1074,32 @@ for (let i = 0; i < count; i++) {
     closing: closing && at >= footageEnd ? { alpha: Math.min(1, (at - footageEnd) / COVER_FADE_MS), t: at - footageEnd, title: closing.title, subtitle: closing.subtitle } : null,
   };
   if (launch) {
-    const title = titles.find((x) => at >= x.start && at < x.end + COVER_FADE_MS);
+    // A title card starts arriving while the product card (or the cover) is still
+    // leaving, so its backdrop dissolves in and never cuts.
+    const title = titles.find((x) => at >= x.start - CARD_OUT_MS && at < x.end + COVER_FADE_MS);
     const before = [...titles].reverse().find((x) => at >= x.end);
     const next = titles.find((x) => x.start > at);
     const leave = next ? next.start : footageEnd;
     // The whole screen stays in the card; the detail the camera is on lifts out of it.
     frame.crop = { x: 0, y: 0, w: vw, h: vh };
     frame.lift = live ? liftAt(timeline, t) : null;
-    frame.card = { p: before ? Math.min(1, (at - before.end) / CARD_IN_MS) : 0, out: Math.max(0, 1 - (leave - at) / CARD_OUT_MS) };
-    frame.title = title ? { text: title.text, t: at - title.start, out: Math.max(0, (at - title.end) / COVER_FADE_MS) } : null;
+    frame.card = { p: before ? Math.min(1, (at - before.end) / CARD_IN_MS) : 0, out: Math.min(1, Math.max(0, 1 - (leave - at) / CARD_OUT_MS)) };
+    frame.title = title ? { text: title.text, t: Math.max(0, at - title.start), in: Math.min(1, (at - (title.start - CARD_OUT_MS)) / CARD_OUT_MS), out: Math.max(0, (at - title.end) / COVER_FADE_MS) } : null;
     // The small label takes over once the title card has gone.
     if (frame.heading) frame.heading = before && !(title && at < title.end) ? { text: frame.heading.text, p: Math.max(0, Math.min(1, (at - before.end - 320) / 380)) } : null;
   }
-  if (!ffmpeg.stdin.write(await stage.frame(frame))) await once(ffmpeg.stdin, "drain");
+  const picture = await stage.frame(frame);
+  // The launch cover as the video shows it, fully arrived: the thumbnail.
+  if (launch && frame.cover && frame.cover.alpha >= 1) launchCover = picture;
+  if (!ffmpeg.stdin.write(picture)) await once(ffmpeg.stdin, "drain");
   if (i % (fps * 5) === 0) console.log(`edit ${Math.round((i / count) * 100)}%`);
 }
 ffmpeg.stdin.end();
 const [code] = await ffDone;
 
 await stage.close();
+rmSync(join(work, "launch-cover.jpg"), { force: true });
+if (launchCover) writeFileSync(join(work, "launch-cover.jpg"), launchCover);
 if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
@@ -1946,7 +1954,7 @@ async function render(f) {
   if (f.caption) drawCaption(f.caption);
   if (f.tag) drawTag(f.tag);
   if (LAUNCH) {
-    if (f.title) drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: 1 - Math.min(1, f.title.out) });
+    if (f.title) drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: Math.min(f.title.in ?? 1, 1 - Math.min(1, f.title.out)) });
     if (f.cover) drawTitleCard({ kind: "deep", title: f.cover.title, subtitle: f.cover.subtitle, t: f.cover.t, alpha: f.cover.alpha });
     if (f.closing) drawTitleCard({ kind: "solid", title: f.closing.title, subtitle: f.closing.subtitle, t: f.closing.t, alpha: f.closing.alpha });
   } else {
@@ -2531,7 +2539,9 @@ step("gate", "node", [join(here, "check.mjs"), "--work", work]);
 // The same recording, in its other forms. Only after the gate has passed.
 const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
 if (outputs.includes("thumbnail")) {
-  const cover = join(work, "frames", "cover.jpg");
+  // The cover as the video shows it: the launch look draws its own.
+  const drawn = join(work, "launch-cover.jpg");
+  const cover = existsSync(drawn) ? drawn : join(work, "frames", "cover.jpg");
   if (existsSync(cover)) {
     copyFileSync(cover, beside("-thumbnail.jpg"));
     console.log(`\nthumbnail OK: ${beside("-thumbnail.jpg")}`);

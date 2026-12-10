@@ -411,7 +411,7 @@ async function render(f) {
   if (f.caption) drawCaption(f.caption);
   if (f.tag) drawTag(f.tag);
   if (LAUNCH) {
-    if (f.title) drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: 1 - Math.min(1, f.title.out) });
+    if (f.title) drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: Math.min(f.title.in ?? 1, 1 - Math.min(1, f.title.out)) });
     if (f.cover) drawTitleCard({ kind: "deep", title: f.cover.title, subtitle: f.cover.subtitle, t: f.cover.t, alpha: f.cover.alpha });
     if (f.closing) drawTitleCard({ kind: "solid", title: f.closing.title, subtitle: f.closing.subtitle, t: f.closing.t, alpha: f.closing.alpha });
   } else {
