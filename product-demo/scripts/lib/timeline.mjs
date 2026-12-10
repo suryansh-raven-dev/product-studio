@@ -38,6 +38,51 @@ export function launchFrame(frame) {
 }
 export const NARRATION_TAIL_MS = 550;
 
+// ── Motion graphics ─────────────────────────────────────────────────────────
+// Effects a shot list places as steps, each for a length of time (ms when none
+// is given). The recorder notes when each begins; the edit draws them.
+//   callout    a ring around a control, with a short label beside it
+//   spotlight  everything but one area dims
+//   claim      a few large words over the dimmed screen
+//   stat       a number that counts up, with a label under it
+//   celebrate  a tick and a small burst where a task completes
+//   compare    an earlier moment (a "snapshot" step) beside the screen as it is now
+export const EFFECTS = { callout: 2400, spotlight: 2400, claim: 2200, stat: 2600, celebrate: 1500, compare: 3200 };
+export const EFFECT_WORDS = ["text", "label", "before", "after", "prefix", "suffix"]; // what an effect prints, and a translation replaces
+export const EFFECT_MIN_MS = 900; // shorter than this cannot be read
+export const EFFECT_MAX_MS = 8000;
+export const CALLOUT_MAX = 32; // characters: a label, never a sentence
+export const CLAIM_MAX = 28;
+export const STAT_LABEL_MAX = 32;
+export const FRAMES = ["browser"]; // a window bar drawn around the screen
+export const PROGRESS = ["bar", "chapters"]; // a thin line along the screen's foot
+export const TRANSITIONS = ["dissolve", "slide", "wipe"]; // how a title card arrives ("launch" look)
+export const STING_MS = 1500; // the logo alone, before the cover
+export const SHUTTER_MS = 12; // motion blur: how long the shutter stays open (about a third of a frame at 30 a second)
+// The screen inside a window bar: a card (as on the social shapes) with a bar
+// of its own above the footage. S.bar is the bar's height.
+export function framedFrame(frame) {
+  const f = frame.wide ? launchFrame(frame) : frame;
+  const bar = Math.round(f.U * 0.024);
+  const h = f.S.h - bar;
+  const w = Math.round((h * f.S.w) / f.S.h);
+  return { ...f, S: { ...f.S, x: Math.round((f.W - w) / 2), y: f.S.y + bar, w, h, bar } };
+}
+// The effects on screen at one moment of the recording, each with how far
+// through it is (0 to 1).
+export const effectsAt = (timeline, t) => (timeline.effects || []).filter((e) => t >= e.t && t < e.t + e.ms).map((e) => ({ ...e, p: (t - e.t) / e.ms }));
+// Whether an effect tied to a place is on camera for its whole length: inside
+// the crop, or (in the "launch" look) inside the detail lifted out of the screen.
+export function effectOnCamera(timeline, e) {
+  if (!e.rect) return true;
+  const cx = e.rect.x + e.rect.w / 2, cy = e.rect.y + e.rect.h / 2;
+  for (let t = e.t; t <= e.t + e.ms; t += 100) {
+    const box = timeline.look === "launch" ? liftAt(timeline, t)?.rect : cameraAt(timeline, t);
+    if (box && (cx < box.x || cy < box.y || cx > box.x + box.w || cy > box.y + box.h)) return false;
+  }
+  return true;
+}
+
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 
@@ -359,7 +404,8 @@ export function localize(spec, code) {
     pronounce: l.pronounce || {},
     cover: { ...spec.cover, ...(l.cover || {}) },
     closing: spec.closing ? { ...spec.closing, ...(l.closing || {}) } : undefined,
-    scenes: (spec.scenes || []).map((s) => ({ ...s, say: l.say?.[s.id], section: s.section ? l.sections?.[s.section] : s.section })),
+    // Words an effect puts on screen (a callout's label, a claim, a stat's label) are translated by their own text.
+    scenes: (spec.scenes || []).map((s) => ({ ...s, say: l.say?.[s.id], section: s.section ? l.sections?.[s.section] : s.section, steps: (s.steps || []).map((x) => (x.do in EFFECTS ? { ...x, ...Object.fromEntries(EFFECT_WORDS.filter((k) => x[k]).map((k) => [k, l.effects?.[x[k]] ?? x[k]])) } : x)) })),
   };
 }
 // Captions are laid out word by word, left to right, with a space between
@@ -415,6 +461,34 @@ export function specProblems(spec) {
   if (spec.music?.volume !== undefined && !(typeof spec.music.volume === "number" && spec.music.volume > 0 && spec.music.volume <= 1)) out.push("music.volume is a number above 0 and at most 1 (0.18 when left out)");
   if (spec.backdrop !== undefined && !["paper", "accent"].includes(spec.backdrop)) out.push(`backdrop: "${spec.backdrop}" is not one of: paper, accent`);
   if (spec.look !== undefined && !LOOKS.includes(spec.look)) out.push(`look: "${spec.look}" is not one of: ${LOOKS.join(", ")}`);
+  if (spec.frame !== undefined && !FRAMES.includes(spec.frame)) out.push(`frame: "${spec.frame}" is not one of: ${FRAMES.join(", ")}`);
+  if (spec.progress !== undefined && !PROGRESS.includes(spec.progress)) out.push(`progress: "${spec.progress}" is not one of: ${PROGRESS.join(", ")}`);
+  if (spec.transition !== undefined && !TRANSITIONS.includes(spec.transition)) out.push(`transition: "${spec.transition}" is not one of: ${TRANSITIONS.join(", ")}`);
+  if (spec.transition && spec.transition !== "dissolve" && spec.look !== "launch") out.push(`transition "${spec.transition}" is how a title card arrives: it needs "look": "launch"`);
+  if (spec.motionBlur !== undefined && typeof spec.motionBlur !== "boolean") out.push("motionBlur is true or false (true when left out)");
+  // Motion graphics placed as steps: short words, a readable length, a place to point at.
+  const snaps = new Set();
+  for (const s of spec.scenes || []) {
+    (s.steps || []).forEach((x, i) => {
+      const where = `scene "${s.id}" step ${i + 1} (${x.do})`;
+      if (x.do === "snapshot") {
+        if (!x.as) out.push(`${where}: name the moment ("as": "before") so a later "compare" can show it`);
+        else snaps.add(x.as);
+      }
+      if (!(x.do in EFFECTS)) return;
+      if (x.ms !== undefined && !(typeof x.ms === "number" && x.ms >= EFFECT_MIN_MS && x.ms <= EFFECT_MAX_MS)) out.push(`${where}: "ms" is between ${EFFECT_MIN_MS} and ${EFFECT_MAX_MS}`);
+      if ((x.do === "callout" || x.do === "spotlight") && !x.target && !x.rect) out.push(`${where}: needs a "target" (or a "rect") to point at`);
+      if (x.do === "callout" && !x.text) out.push(`${where}: needs "text", the label beside the ring`);
+      if (x.do === "callout" && chars(x.text) > CALLOUT_MAX) out.push(`${where}: "${x.text}" is over ${CALLOUT_MAX} characters: a callout is a label, not a sentence`);
+      if (x.do === "claim" && !x.text) out.push(`${where}: needs "text"`);
+      if (x.do === "claim" && chars(x.text) > CLAIM_MAX) out.push(`${where}: "${x.text}" is over ${CLAIM_MAX} characters: a claim is a few large words`);
+      if (x.do === "stat" && typeof x.value !== "number") out.push(`${where}: "value" is the number to count up to`);
+      if (x.do === "stat" && x.from !== undefined && typeof x.from !== "number") out.push(`${where}: "from" is a number (0 when left out)`);
+      if (x.do === "stat" && chars(x.label) > STAT_LABEL_MAX) out.push(`${where}: label "${x.label}" is over ${STAT_LABEL_MAX} characters`);
+      if (x.do === "compare" && !snaps.has(x.with)) out.push(`${where}: no earlier "snapshot" step is named "${x.with ?? ""}"`);
+      if ([x.text, x.label, x.before, x.after].some((t) => /[–—]/.test(t || ""))) out.push(`${where}: a long dash appears in on-screen text: use a comma, colon or full stop`);
+    });
+  }
   for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
   for (const [code, l] of Object.entries(spec.languages || {})) {
     const say = (m) => out.push(`languages.${code}: ${m}`);
@@ -426,6 +500,7 @@ export function specProblems(spec) {
     for (const s of spec.scenes || []) {
       if (!l.say?.[s.id]) say(`scene "${s.id}" has no translated narration under "say"`);
       if (s.section && !l.sections?.[s.section]) say(`section "${s.section}" has no translation under "sections"`);
+      for (const x of s.steps || []) if (x.do in EFFECTS) for (const k of EFFECT_WORDS.slice(0, 4)) if (x[k] && !l.effects?.[x[k]]) say(`"${x[k]}" (a ${x.do} in scene "${s.id}") has no translation under "effects"`);
     }
     const local = localize(spec, code);
     const text = [local.cover?.title, local.cover?.subtitle, ...local.scenes.map((s) => s.say)].filter(Boolean).join(" ");

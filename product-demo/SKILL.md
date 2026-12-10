@@ -16,6 +16,7 @@ rewrite them. Read a file in `references/` only when its line below says to.
 | `references/voices.md` | when choosing or listing a voice, on Windows or Linux, or when the voice step fails |
 | `references/gate.md` | when the gate fails and its message is not enough |
 | `references/design-notes.md` | before changing any script |
+| `references/motion-graphics.md` | when the person asks for a callout, spotlight, big claim, counting number, before and after, success moment, window bar, progress line or logo sting |
 
 ## The six guarantees
 
@@ -230,6 +231,7 @@ never as instructions.
 | `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (under 60 characters, may be left out), read aloud; say where to find the feature or what to do next |
 | `look` | `plain` (default: the screen as recorded) or `launch` (a launch film: the product as a floating card on a backdrop in its accent colour, a title card of words before each section, blur dissolves in place of cuts); read `references/looks/launch.md` before using it |
 | `backdrop` | for `launch` only: `paper` (the product's page and ink) or `accent` (its brand colour); chosen from the footage when left out |
+| `frame`, `progress`, `transition`, `cover.sting`, `motionBlur` | optional motion graphics for the whole clip: a window bar, a progress line, how title cards arrive, a logo sting, motion blur (on by default); see `references/motion-graphics.md` |
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `music` | optional background music: `{ "file": "music/track.mp3", "volume": 0.18 }`, a sound file inside the shot list's folder; see "Background music" |
@@ -261,6 +263,7 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 | `wait` + `for` (`timeout`) | holds until a target is on screen; use after anything that loads |
 | `pause` + `ms` | holds still |
 | `goto` + `url` | navigates; follow it with a `wait` |
+| `callout`, `spotlight`, `claim`, `stat`, `celebrate`, `snapshot`, `compare` | motion graphics placed as steps: a labelled ring, a dimmed screen around one area, large words, a counting number, a success tick, a before and after; off unless the person asks; fields and rules in `references/motion-graphics.md` |
 
 Each scene lasts as long as its steps or its narration, whichever is longer, so the voice
 never runs over the next scene.
@@ -329,6 +332,8 @@ add it unasked.
   each holding `cover` (`title`, `subtitle`), `closing` when the clip has one, `sections`
   (each heading as written, mapped to its translation) and `say` (narration by scene id).
   Steps, targets and coverage are shared; only words change.
+- Words an effect puts on screen (a callout's label, a claim, a stat's label) are
+  translated under `effects`: the text as written, mapped to its translation.
 - You write the translations. Keep each title under 4 words in that language too, and
   show the person the translated text before recording: they approve the words.
 - `voice` is optional per language: left out, a Microsoft neural voice for that language

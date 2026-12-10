@@ -8,7 +8,7 @@ import { join, normalize, sep } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
-function stagePage({ W, H, vw, vh, frame, bg, look = "plain", accent = "rgb(41, 121, 255)", palette = {} }) {
+function stagePage({ W, H, vw, vh, frame, bg, look = "plain", accent = "rgb(41, 121, 255)", palette = {}, chrome = null }) {
   return `<!doctype html><meta charset="utf-8"><canvas id="c" width="${W}" height="${H}"></canvas><script>
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
@@ -74,6 +74,21 @@ const easeOut = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 const SANS = '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const BASE = U * 0.0205; // the plain subtitle's text size
+// The window bar around the screen, when the shot list asks for one: its height
+// and the address it shows. The card then runs from CY for CH.
+const BAR = S.bar || 0, ADDRESS = ${JSON.stringify(chrome?.address || "")}, CY = S.y - BAR, CH = S.h + BAR;
+const ACC = "rgb(" + AC.join(", ") + ")";
+const ON_ACC = contrast([255, 255, 255], AC) >= 3 ? "#ffffff" : "#14181f";
+const clamp01 = (p) => Math.min(1, Math.max(0, p));
+// An effect's presence over its length: in quickly, held, out at the end.
+const presence = (p) => Math.min(easeOut(p / 0.12), p > 0.86 ? clamp01((1 - p) / 0.14) : 1);
+// Overshoots a little before it settles: a pop.
+const pop = (p) => { const q = clamp01(p) - 1; return 1 + 2.70158 * q * q * q + 1.70158 * q * q; };
+const bitmaps = {};
+async function bitmap(name) {
+  if (!bitmaps[name]) bitmaps[name] = await createImageBitmap(await (await fetch("/frames/" + name)).blob());
+  return bitmaps[name];
+}
 
 // Lays a caption out in its style: every row's words, measured.
 function layout(st, rows) {
@@ -201,7 +216,7 @@ function drawHeading(text, p) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const e = 1 - Math.pow(1 - p, 3);
   const boxW = ctx.measureText(text).width + padX * 2;
-  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : S.y - boxH - size * 0.9) - (1 - e) * size * 1.2;
+  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : CY - boxH - size * 0.9) - (1 - e) * size * 1.2;
   // The opposite of the caption on purpose: a light, lifted label with dark
   // semibold text, where the caption is a dark flat bar with white regular
   // text. The two must never be mistaken for each other.
@@ -254,6 +269,187 @@ function drawCursor(x, y, k) {
   ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1.5;
   ctx.fillStyle = "#111"; ctx.fill();
   ctx.shadowColor = "transparent"; ctx.lineWidth = 1.4; ctx.strokeStyle = "#fff"; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.restore();
+}
+
+// ── Motion graphics ─────────────────────────────────────────────────────────
+// Each is drawn inside the screen card, from an effect the recorder noted:
+// p runs from 0 to 1 over its length. b: its place on the canvas.
+// The callout: a ring that settles onto a control, and a short label beside it.
+function drawCallout(b, text, p, radius) {
+  const size = Math.round(U * 0.0165), pad = size * 0.45 * (1 + (1 - easeOut(p / 0.14)) * 1.6);
+  const x = b.x - pad, y = b.y - pad, w = b.w + pad * 2, h = b.h + pad * 2, r = Math.max(radius + pad, size * 0.4);
+  ctx.save(); ctx.globalAlpha = presence(p); ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.min(r, Math.min(w, h) / 2));
+  // A white edge under the accent: the ring reads on any page colour, the accent's own included.
+  ctx.lineWidth = Math.max(5, U * 0.0044); ctx.strokeStyle = "rgba(255, 255, 255, 0.95)"; ctx.stroke();
+  ctx.lineWidth = Math.max(3, U * 0.0026); ctx.strokeStyle = ACC; ctx.stroke();
+  ctx.font = "600 " + size + "px " + SANS; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  const tw = ctx.measureText(text).width + size * 1.3, th = size * 2, gap = size * 0.5;
+  // Clear of the heading above and the captions below (both sit over a wide clip's screen).
+  const top = S.y + (WIDE ? H * 0.11 : gap), foot = S.y + S.h - (WIDE ? H * 0.15 : gap);
+  const lx = Math.min(Math.max(x, S.x + gap), S.x + S.w - tw - gap);
+  const ly = y - th - gap >= top ? y - th - gap : Math.min(y + h + gap, foot - th);
+  ctx.shadowColor = "rgba(15, 23, 42, 0.3)"; ctx.shadowBlur = size * 0.8; ctx.shadowOffsetY = size * 0.2;
+  ctx.fillStyle = ACC; ctx.beginPath(); ctx.roundRect(lx, ly, tw, th, size * 0.5); ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.lineWidth = Math.max(1.5, U * 0.0012); ctx.strokeStyle = "rgba(255, 255, 255, 0.9)"; ctx.stroke();
+  ctx.fillStyle = ON_ACC; ctx.fillText(text, lx + size * 0.65, ly + th / 2 + 1);
+  ctx.restore();
+}
+// The spotlight: the screen dims, except one area.
+function drawSpotlight(b, p, radius, pad) {
+  const x = b.x - pad, y = b.y - pad, w = b.w + pad * 2, h = b.h + pad * 2, r = Math.min(Math.max(radius + pad, U * 0.006), Math.min(w, h) / 2);
+  ctx.save(); ctx.globalAlpha = presence(p);
+  ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.roundRect(x, y, w, h, r);
+  ctx.fillStyle = "rgba(8, 12, 20, 0.62)"; ctx.fill("evenodd");
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  ctx.lineWidth = Math.max(2, U * 0.0016); ctx.strokeStyle = "rgba(255, 255, 255, 0.85)"; ctx.stroke();
+  ctx.restore();
+}
+// The scrim under a claim or a stat: the product falls back so the words lead.
+function scrim(a) { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = "rgba(8, 12, 20, 0.74)"; ctx.fillRect(S.x, S.y, S.w, S.h); ctx.restore(); }
+// The claim: a few large words that arrive one at a time.
+function drawClaim(text, p, ms) {
+  const a = presence(p);
+  scrim(a);
+  let size = Math.round(U * 0.05);
+  ctx.font = "700 " + size + "px " + TITLE_FONT;
+  const widest = Math.max(...String(text).split(" ").map((w) => ctx.measureText(w).width));
+  if (widest > S.w * 0.8) size = Math.floor(size * (S.w * 0.8) / widest);
+  const head = drawWords(text, S.y + S.h / 2, size, 700, TITLE_FONT, "#ffffff", p * ms - 120, a, S.w * 0.8, 110);
+  const rule = easeOut((p * ms - 60) / 420);
+  ctx.save(); ctx.globalAlpha = a * rule; ctx.fillStyle = ACC;
+  ctx.beginPath(); ctx.roundRect(W / 2 - U * 0.022 * rule, head.bottom + U * 0.012, U * 0.044 * rule, Math.max(4, U * 0.0036), 2); ctx.fill();
+  ctx.restore();
+}
+// The stat: a number that counts up to its value, with a label under it.
+function drawStat(m) {
+  const a = presence(m.p);
+  scrim(a);
+  const dec = (String(m.value).split(".")[1] || "").length;
+  const v = m.from + (m.value - m.from) * easeOut(m.p / 0.55);
+  const text = m.prefix + v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m.suffix;
+  const full = m.prefix + m.value.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m.suffix;
+  let size = Math.round(U * 0.105);
+  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "700 " + size + "px " + SANS;
+  // Sized by the finished number, so the figure does not shift as it counts.
+  const fw = ctx.measureText(full).width;
+  if (fw > S.w * 0.8) { size = Math.floor(size * (S.w * 0.8) / fw); ctx.font = "700 " + size + "px " + SANS; }
+  const cy = S.y + S.h / 2 - (m.label ? U * 0.018 : 0), grow = 0.94 + 0.06 * easeOut(m.p / 0.2);
+  ctx.save(); ctx.translate(W / 2, cy); ctx.scale(grow, grow);
+  ctx.fillStyle = "#ffffff"; ctx.fillText(text, 0, 0);
+  ctx.restore();
+  ctx.fillStyle = ACC; ctx.beginPath(); ctx.roundRect(W / 2 - U * 0.022, cy + size * 0.62, U * 0.044, Math.max(4, U * 0.0036), 2); ctx.fill();
+  if (m.label) {
+    ctx.globalAlpha = a * easeOut((m.p - 0.12) / 0.2) * 0.9;
+    ctx.font = "500 " + Math.round(U * 0.023) + "px " + SANS; ctx.fillStyle = "#ffffff";
+    ctx.fillText(m.label, W / 2, cy + size * 0.62 + U * 0.04);
+  }
+  ctx.restore();
+}
+// The success moment: a tick pops in where the task completed, with a small
+// burst in the product's own colour. The burst is the same on every run.
+function drawCelebrate(cx, cy, p) {
+  const R = U * 0.026, a = p > 0.78 ? clamp01((1 - p) / 0.22) : 1;
+  ctx.save();
+  for (let i = 0; i < 26; i++) {
+    const seed = Math.sin(i * 12.9898) * 43758.5453, rnd = seed - Math.floor(seed), rnd2 = (seed * 7.13) - Math.floor(seed * 7.13);
+    const ang = (i / 26) * Math.PI * 2 + rnd * 0.5, q = clamp01((p - 0.06) / 0.8), reach = R * (2.2 + rnd2 * 3.4) * easeOut(q);
+    const x = cx + Math.cos(ang) * reach, y = cy + Math.sin(ang) * reach + R * 2.4 * q * q;
+    ctx.save(); ctx.globalAlpha = a * (q > 0 ? 1 - q * q : 0);
+    ctx.translate(x, y); ctx.rotate(ang + q * (rnd - 0.5) * 9);
+    ctx.fillStyle = [ACC, tone(0.45), tone(-0.32)][i % 3];
+    const w = R * (0.18 + rnd2 * 0.16);
+    if (i % 2) ctx.fillRect(-w, -w * 0.45, w * 2, w * 0.9); else { ctx.beginPath(); ctx.arc(0, 0, w * 0.7, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  const k = pop(p / 0.22);
+  ctx.globalAlpha = a * clamp01(p / 0.08);
+  ctx.translate(cx, cy); ctx.scale(k, k);
+  ctx.shadowColor = "rgba(15, 23, 42, 0.3)"; ctx.shadowBlur = R * 0.7; ctx.shadowOffsetY = R * 0.16;
+  ctx.fillStyle = ACC; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.lineWidth = R * 0.09; ctx.strokeStyle = "rgba(255, 255, 255, 0.95)"; ctx.stroke();
+  // The tick draws itself, stroke by stroke.
+  const d = clamp01((p - 0.1) / 0.2), pts = [[-0.42, 0.02], [-0.12, 0.32], [0.44, -0.3]];
+  ctx.lineWidth = R * 0.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = ON_ACC;
+  ctx.beginPath(); ctx.moveTo(pts[0][0] * R, pts[0][1] * R);
+  const d1 = clamp01(d / 0.4), d2 = clamp01((d - 0.4) / 0.6);
+  ctx.lineTo((pts[0][0] + (pts[1][0] - pts[0][0]) * d1) * R, (pts[0][1] + (pts[1][1] - pts[0][1]) * d1) * R);
+  if (d2 > 0) ctx.lineTo((pts[1][0] + (pts[2][0] - pts[1][0]) * d2) * R, (pts[1][1] + (pts[2][1] - pts[1][1]) * d2) * R);
+  if (d > 0) ctx.stroke();
+  ctx.restore();
+}
+// Before and after: an earlier still of the same screen covers the left of the
+// picture. It arrives whole, draws back to half, holds, then gives way.
+function drawCompare(before, crop, sx, sy, m) {
+  const p = m.p, a = clamp01(p / 0.08);
+  const share = p < 0.14 ? 1 : p < 0.36 ? 1 - 0.5 * easeOut((p - 0.14) / 0.22) : p < 0.76 ? 0.5 : 0.5 * (1 - easeOut((p - 0.76) / 0.24));
+  const edge = S.x + S.w * share;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.save(); ctx.beginPath(); ctx.rect(S.x, S.y, S.w * share, S.h); ctx.clip();
+  ctx.drawImage(before, crop.x * sx, crop.y * sy, crop.w * sx, crop.h * sy, S.x, S.y, S.w, S.h);
+  ctx.restore();
+  if (share > 0.01 && share < 0.99) {
+    ctx.shadowColor = "rgba(0, 0, 0, 0.4)"; ctx.shadowBlur = U * 0.008;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(edge - Math.max(1.5, U * 0.0012), S.y, Math.max(3, U * 0.0024), S.h);
+    ctx.beginPath(); ctx.arc(edge, S.y + S.h / 2, U * 0.011, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = ACC; ctx.beginPath(); ctx.arc(edge, S.y + S.h / 2, U * 0.0045, 0, Math.PI * 2); ctx.fill();
+  }
+  const size = Math.round(U * 0.0165), th = size * 2, ly = S.y + S.h * 0.14;
+  ctx.font = "600 " + size + "px " + SANS; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const label = (text, cx, on, show) => {
+    if (show < 0.02) return;
+    const tw = ctx.measureText(text).width + size * 1.4;
+    ctx.save(); ctx.globalAlpha = a * show;
+    ctx.fillStyle = on ? ACC : "rgba(17, 20, 24, 0.86)"; ctx.beginPath(); ctx.roundRect(cx - tw / 2, ly, tw, th, th / 2); ctx.fill();
+    ctx.fillStyle = on ? ON_ACC : "#ffffff"; ctx.fillText(text, cx, ly + th / 2 + 1);
+    ctx.restore();
+  };
+  label(m.before, S.x + S.w * Math.max(share, 0.3) / 2, false, clamp01(share / 0.3));
+  label(m.after, S.x + S.w * (1 + Math.min(share, 0.7)) / 2, true, clamp01((1 - share) / 0.3));
+  ctx.restore();
+}
+// The window bar: three dots and the address, in the product's own paper and ink.
+function drawChrome() {
+  ctx.fillStyle = rgb(blend(PAPER, INK, 0.07)); ctx.fillRect(S.x, CY, S.w, BAR);
+  ctx.fillStyle = rgb(blend(PAPER, INK, 0.16)); ctx.fillRect(S.x, S.y - 1, S.w, 1);
+  const r = BAR * 0.14;
+  for (let i = 0; i < 3; i++) { ctx.fillStyle = rgb(blend(PAPER, INK, 0.26)); ctx.beginPath(); ctx.arc(S.x + BAR * 0.5 + i * r * 3.3, CY + BAR / 2, r, 0, Math.PI * 2); ctx.fill(); }
+  const w = S.w * 0.44, h = BAR * 0.6, x = S.x + (S.w - w) / 2, y = CY + (BAR - h) / 2;
+  ctx.fillStyle = rgb(blend(PAPER, INK, 0.015)); ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = rgb(blend(PAPER, INK, 0.14)); ctx.stroke();
+  if (ADDRESS) {
+    ctx.font = "500 " + Math.round(BAR * 0.4) + "px " + SANS; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = rgb(blend(PAPER, INK, 0.62)); ctx.fillText(ADDRESS, S.x + S.w / 2, CY + BAR / 2 + 1, w * 0.9);
+  }
+}
+// Progress: a thin line along the screen's foot, whole or cut into its sections.
+function drawProgress(g) {
+  const h = Math.max(4, Math.round(U * 0.0032)), y = S.y + S.h - h, gap = g.cuts.length > 1 ? Math.max(3, U * 0.002) : 0;
+  ctx.save();
+  g.cuts.forEach(([from, to]) => {
+    const x = S.x + S.w * from + gap / 2, w = S.w * (to - from) - gap;
+    ctx.fillStyle = "rgba(127, 135, 148, 0.42)"; ctx.fillRect(x, y, w, h);
+    const done = clamp01((g.p - from) / (to - from));
+    if (done > 0) { ctx.fillStyle = ACC; ctx.fillRect(x, y, w * done, h); }
+  });
+  ctx.restore();
+}
+// The logo sting: the product's logo alone on its page colour. It pops in, a
+// ring of the accent opens around it, and the cover fades in over it.
+async function drawSting(g) {
+  const bmp = await bitmap("logo.jpg");
+  ctx.save();
+  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+  const k = 0.62 + 0.38 * pop(g.t / 520), h = Math.min(H * 0.34, U * 0.2) * k, w = h * bmp.width / bmp.height;
+  const q = clamp01((g.t - 240) / 760);
+  if (q > 0 && q < 1) { ctx.globalAlpha = 0.55 * (1 - q); ctx.lineWidth = Math.max(3, U * 0.003); ctx.strokeStyle = ACC; ctx.beginPath(); ctx.arc(W / 2, H / 2, h * 0.34 + q * U * 0.11, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.globalAlpha = clamp01(g.t / 200);
+  ctx.drawImage(bmp, W / 2 - w / 2, H / 2 - h / 2, w, h);
   ctx.restore();
 }
 
@@ -310,8 +506,11 @@ function drawWords(text, cy, size, weight, family, color, t, alpha, maxW, stagge
 // A full-frame card of words on the backdrop: the cover, a section's title,
 // the closing. Set in the product's own typefaces and ink, with a short rule
 // in its accent. It leaves by fading into the next picture, never by a cut.
-function drawTitleCard({ kind, title, subtitle, t, alpha }) {
+function drawTitleCard({ kind, title, subtitle, t, alpha, enter = "dissolve", arrive = 1 }) {
   ctx.save(); ctx.globalAlpha = alpha;
+  // How the card arrives: fading in (the default), sliding in from the right, or wiping across.
+  if (enter === "slide" && arrive < 1) ctx.translate((1 - easeOut(arrive)) * W, 0);
+  if (enter === "wipe" && arrive < 1) { ctx.beginPath(); ctx.rect(0, 0, W * easeOut(arrive), H); ctx.clip(); }
   const b = drawBackdrop(kind, t), ink = rgb(b.text);
   const size = Math.round(U * (subtitle ? 0.052 : 0.046));
   const head = drawWords(title, subtitle ? H * 0.44 : H * 0.5, size, TITLE_WEIGHT, TITLE_FONT, ink, t - 250, alpha, W * 0.78, 95);
@@ -354,11 +553,31 @@ async function render(f) {
     ctx.save();
     if (LAUNCH) { ctx.shadowColor = MODE === "accent" ? "rgba(" + AC.map((v) => Math.round(v * 0.55)).join(", ") + ", 0.34)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.2)"; ctx.shadowBlur = U * 0.05; ctx.shadowOffsetY = U * 0.014; }
     else { ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008; }
-    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(S.x, CY, S.w, CH, S.r); ctx.fill();
     ctx.restore();
-    ctx.save(); ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(S.x, CY, S.w, CH, S.r); ctx.clip();
+    if (BAR) drawChrome();
+    if (BAR) { ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip(); }
   }
   ctx.drawImage(img, c.x * sx, c.y * sy, c.w * sx, c.h * sy, S.x, S.y, S.w, S.h);
+  // Motion blur: while the camera moves, the frame is the average of where it
+  // was over the time the shutter stayed open.
+  (f.smear || []).forEach((m, i) => { ctx.save(); ctx.globalAlpha = 1 / (i + 2); ctx.drawImage(img, m.x * sx, m.y * sy, m.w * sx, m.h * sy, S.x, S.y, S.w, S.h); ctx.restore(); });
+  const fx = f.effects || [];
+  // Effects tied to a place, drawn where a page rect lands on the canvas.
+  const placed = (toOut, unit, has, order) => {
+    for (const m of fx) {
+      if (!m.rect || !order.includes(m.kind)) continue;
+      if (has && !has({ x: m.rect.x + m.rect.w / 2, y: m.rect.y + m.rect.h / 2 })) continue;
+      const a = toOut(m.rect), b = { x: a.x, y: a.y, w: m.rect.w * unit, h: m.rect.h * unit };
+      if (m.kind === "spotlight") drawSpotlight(b, m.p, (m.radius || 0) * unit, (m.pad || 0) * unit);
+      if (m.kind === "callout") drawCallout(b, m.text, m.p, (m.radius || 0) * unit);
+      if (m.kind === "celebrate") drawCelebrate(b.x + b.w / 2, b.y + b.h / 2, m.p);
+    }
+  };
+  const onScreen = (p) => ({ x: S.x + ((p.x - c.x) / c.w) * S.w, y: S.y + ((p.y - c.y) / c.h) * S.h });
+  for (const m of fx) if (m.kind === "compare" && m.file) drawCompare(await bitmap(m.file), c, sx, sy, m);
+  if (!lift) placed(onScreen, S.w / c.w, null, ["spotlight"]);
   // The presses and the pointer, drawn where a page point lands on the canvas.
   // unit: canvas pixels per page pixel there.
   const marks = (toOut, unit, zoom) => {
@@ -374,15 +593,28 @@ async function render(f) {
       ctx.fillStyle = "rgba(" + PRESS + ", " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
       if (r.p < 0.4) squeeze = Math.min(squeeze, 1 - 0.2 * Math.sin((r.p / 0.4) * Math.PI));
     }
+    // The pointer's motion blur: fainter copies where it was while the shutter was open.
+    (f.trail || []).forEach((q, i, all) => { const p = toOut(q); ctx.save(); ctx.globalAlpha = 0.34 * (i + 1) / all.length; drawCursor(p.x, p.y, k * squeeze); ctx.restore(); });
     if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
   };
-  if (!lift) marks((p) => ({ x: S.x + ((p.x - c.x) / c.w) * S.w, y: S.y + ((p.y - c.y) / c.h) * S.h }), S.w / c.w, zoom);
+  if (!lift) marks(onScreen, S.w / c.w, zoom);
+  if (!lift) placed(onScreen, S.w / c.w, null, ["callout", "celebrate"]);
   for (const key of f.keys || []) drawKey(key.label, key.p);
+  // Words that take the whole screen, and the progress line, sit over everything in the card.
+  const words = () => {
+    for (const m of fx) {
+      if (m.kind === "claim") drawClaim(m.text, m.p, m.ms);
+      if (m.kind === "stat") drawStat(m);
+      if (m.kind === "celebrate" && !m.rect) drawCelebrate(S.x + S.w / 2, S.y + S.h / 2, m.p);
+    }
+  };
+  if (!lift) words();
+  if (f.progress) drawProgress(f.progress);
   if (!WIDE) ctx.restore();
   if (LAUNCH) {
     // A hairline of light on the card's edge, as glass has.
     ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = MODE === "accent" ? "rgba(255, 255, 255, 0.85)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.12)";
-    ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(S.x, CY, S.w, CH, S.r); ctx.stroke();
     ctx.restore();
   }
   if (lift) {
@@ -401,17 +633,23 @@ async function render(f) {
     ctx.restore();
     ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.clip();
     ctx.drawImage(img, r.x * sx, r.y * sy, r.w * sx, r.h * sy, x, y, w, h);
-    marks((q) => ({ x: x + (q.x - r.x) * unit, y: y + (q.y - r.y) * unit }), unit, unit / base);
+    const onLift = (q) => ({ x: x + (q.x - r.x) * unit, y: y + (q.y - r.y) * unit });
+    const inLift = (q) => q.x >= r.x && q.y >= r.y && q.x <= r.x + r.w && q.y <= r.y + r.h;
+    marks(onLift, unit, unit / base);
+    placed(onLift, unit, inLift, ["callout", "celebrate"]);
     ctx.restore();
     ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = "rgba(255, 255, 255, " + (0.85 * p).toFixed(3) + ")";
     ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.stroke();
     ctx.restore();
   }
+  // Over a lifted detail too: the words take the whole card.
+  if (lift && fx.length) { ctx.save(); ctx.globalAlpha = cardAlpha; ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, BAR ? [0, 0, S.r, S.r] : S.r); ctx.clip(); words(); ctx.restore(); }
   if (f.heading) drawHeading(f.heading.text, f.heading.p);
   if (f.caption) drawCaption(f.caption);
   if (f.tag) drawTag(f.tag);
+  if (f.sting) await drawSting(f.sting);
   if (LAUNCH) {
-    if (f.title) drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: Math.min(f.title.in ?? 1, 1 - Math.min(1, f.title.out)) });
+    if (f.title) { const enter = f.title.enter || "dissolve", arrive = f.title.in ?? 1; drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: enter === "dissolve" ? Math.min(arrive, 1 - Math.min(1, f.title.out)) : 1 - Math.min(1, f.title.out), enter, arrive }); }
     if (f.cover) drawTitleCard({ kind: "deep", title: f.cover.title, subtitle: f.cover.subtitle, t: f.cover.t, alpha: f.cover.alpha });
     if (f.closing) drawTitleCard({ kind: "solid", title: f.closing.title, subtitle: f.closing.subtitle, t: f.closing.t, alpha: f.closing.alpha });
   } else {
@@ -426,9 +664,9 @@ window.ready = true;
 
 // frame: from frameFor() in timeline.mjs. bg: the canvas colour around the
 // screen card (used only when the clip is not wide).
-export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)", look = "plain", accent, palette }) {
+export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)", look = "plain", accent, palette, chrome }) {
   const { W, H } = frame;
-  const page = stagePage({ W, H, vw, vh, frame, bg, look, accent: accent || undefined, palette: palette || {} });
+  const page = stagePage({ W, H, vw, vh, frame, bg, look, accent: accent || undefined, palette: palette || {}, chrome });
   // A local server so the canvas may read back the frames it draws.
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url.split("?")[0]);

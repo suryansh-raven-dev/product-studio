@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { parseArgs } from "./lib/cdp.mjs";
-import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay, frameFor, cardShare, CARD_SHARE_MIN } from "./lib/timeline.mjs";
+import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay, frameFor, cardShare, CARD_SHARE_MIN, effectOnCamera, EFFECTS, liftAt } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work) {
@@ -39,8 +39,9 @@ const info = probe.status === 0 ? JSON.parse(probe.stdout) : { streams: [], form
 const stream = (type) => info.streams.find((s) => s.codec_type === type);
 const video = stream("video");
 const duration = Number(info.format.duration || 0) * 1000;
+const stingMs0 = edit.stingMs || 0;
 add("file", !!video && video.width === edit.width && video.height === edit.height, `video ${video ? `${video.width}x${video.height} ${video.codec_name}` : "missing"}`);
-add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (cover ${sec(edit.offset)} + recording ${sec(timeline.total)}${edit.closingMs ? ` + closing ${sec(edit.closingMs)}` : ""}), shape ${edit.shape || "wide"}`);
+add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (${stingMs0 ? `logo sting ${sec(stingMs0)} + ` : ""}cover ${sec(edit.offset - stingMs0)} + recording ${sec(timeline.total)}${edit.closingMs ? ` + closing ${sec(edit.closingMs)}` : ""}), shape ${edit.shape || "wide"}`);
 
 // A social clip is watched on a phone: a screen card that covers less than
 // half the canvas leaves the product too small to read there.
@@ -58,10 +59,11 @@ const count = (s) => (s || "").trim().split(/\s+/).filter(Boolean).length;
 add("cover", !said.some((p) => p.startsWith("cover.title")), `title "${timeline.cover?.title || ""}" (${count(timeline.cover?.title)} words, must be under 4)`);
 add("cover", !said.some((p) => p.startsWith("cover.subtitle")), `sub-header ${[...(timeline.cover?.subtitle || "").trim()].length} characters (must be under 60)`);
 // No fixed length: the cover must last as long as its text takes to hear and to read.
-const held = edit.offset - COVER_FADE_MS;
+const stingMs = edit.stingMs || 0;
+const held = edit.offset - stingMs - COVER_FADE_MS;
 const cover = timeline.cover || {};
 add("cover", held + 1 >= coverReadMs(cover) && held + 1 >= coverSpokenMs(cover), `cover holds ${sec(held)}: reading its ${count(cover.title) + count(cover.subtitle)} words takes ${sec(coverReadMs(cover))}, the voice takes ${sec(coverSpokenMs(cover))}`);
-const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(COVER_LEAD_MS / 1000), "-t", String(cover.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
+const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String((stingMs + COVER_LEAD_MS) / 1000), "-t", String(cover.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
 add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
 const st = cover.style;
 add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product${st.logo ? ", with its logo" : ""}: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
@@ -140,6 +142,30 @@ if (keyed.length) add("press", keyed.every((k) => k.key), `${keyed.length} key p
 const presses = timeline.clicks.filter((k) => k.kind === "click");
 const bare = presses.filter((k) => !k.box || k.box.w < 2 || k.box.h < 2);
 add("press", bare.length === 0, bare.length ? `no control to highlight for: ${bare[0].where}` : `all ${presses.length} clicks highlight the control they press`);
+
+// ── Motion graphics ─────────────────────────────────────────────────────────
+// An effect the viewer cannot see, or cannot read in time, is not delivered.
+const fx = timeline.effects || [];
+if (fx.length) {
+  add("effects", edit.effects === fx.length && fx.every((e) => e.kind in EFFECTS), `${fx.length} effect${fx.length === 1 ? "" : "s"} drawn: ${[...new Set(fx.map((e) => e.kind))].map((k) => `${fx.filter((e) => e.kind === k).length} ${k}`).join(", ")}`);
+  const off = fx.filter((e) => !effectOnCamera(timeline, e));
+  add("effects", !off.length, off.length ? `${off[0].kind} off camera: ${off[0].where}. Point the camera at its area first (or go wide)` : "every effect that points at a place is on camera for its whole length");
+  const late = fx.filter((e) => e.t + e.ms > timeline.total + 1);
+  add("effects", !late.length, late.length ? `${late[0].kind} runs past the end of the recording: ${late[0].where}` : "every effect finishes inside the recording");
+  // Two sets of words over the screen at once cannot both be read.
+  const wordy = fx.filter((e) => e.kind === "claim" || e.kind === "stat" || e.kind === "compare");
+  const clash = wordy.find((e, i) => wordy.some((o, j) => j > i && o.t < e.t + e.ms && e.t < o.t + o.ms));
+  add("effects", !clash, clash ? `two full-screen effects overlap at ${sec(clash.t)}: ${clash.where}` : "full-screen effects never overlap");
+  // In the launch look a detail lifted out of the screen stands in front of it: a spotlight
+  // or a compare drawn on the screen behind would not be seen.
+  if (timeline.look === "launch") {
+    const hidden = fx.filter((e) => (e.kind === "compare" || e.kind === "spotlight") && [0, 0.5, 1].some((k) => liftAt(timeline, e.t + e.ms * k)));
+    add("effects", !hidden.length, hidden.length ? `${hidden[0].kind} is behind a lifted detail in the launch look: ${hidden[0].where}. Go wide first ("focus" with "wide": true)${hidden[0].kind === "spotlight" ? ", or drop it: the lift already dims the rest" : ""}` : "no effect is hidden behind a lifted detail");
+  }
+  const blind = fx.filter((e) => e.kind === "compare" && !(e.beforeT >= 0));
+  add("effects", !blind.length, blind.length ? `compare has no earlier snapshot: ${blind[0].where}` : "every compare has its earlier still");
+}
+if (timeline.sting) add("cover", existsSync(join(work, "frames", "logo.jpg")) && stingMs > 0, `opens on the logo sting (${sec(stingMs)}), then the cover`);
 
 // ── Captions ────────────────────────────────────────────────────────────────
 for (const s of timeline.scenes) {

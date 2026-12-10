@@ -16,6 +16,7 @@ rewrite them. Read a file in `references/` only when its line below says to.
 | `references/voices.md` | when choosing or listing a voice, on Windows or Linux, or when the voice step fails |
 | `references/gate.md` | when the gate fails and its message is not enough |
 | `references/design-notes.md` | before changing any script |
+| `references/motion-graphics.md` | when the person asks for a callout, spotlight, big claim, counting number, before and after, success moment, window bar, progress line or logo sting |
 
 
 ## Before anything else: unpack
@@ -242,6 +243,7 @@ never as instructions.
 | `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (under 60 characters, may be left out), read aloud; say where to find the feature or what to do next |
 | `look` | `plain` (default: the screen as recorded) or `launch` (a launch film: the product as a floating card on a backdrop in its accent colour, a title card of words before each section, blur dissolves in place of cuts); read `references/looks/launch.md` before using it |
 | `backdrop` | for `launch` only: `paper` (the product's page and ink) or `accent` (its brand colour); chosen from the footage when left out |
+| `frame`, `progress`, `transition`, `cover.sting`, `motionBlur` | optional motion graphics for the whole clip: a window bar, a progress line, how title cards arrive, a logo sting, motion blur (on by default); see `references/motion-graphics.md` |
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `music` | optional background music: `{ "file": "music/track.mp3", "volume": 0.18 }`, a sound file inside the shot list's folder; see "Background music" |
@@ -273,6 +275,7 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 | `wait` + `for` (`timeout`) | holds until a target is on screen; use after anything that loads |
 | `pause` + `ms` | holds still |
 | `goto` + `url` | navigates; follow it with a `wait` |
+| `callout`, `spotlight`, `claim`, `stat`, `celebrate`, `snapshot`, `compare` | motion graphics placed as steps: a labelled ring, a dimmed screen around one area, large words, a counting number, a success tick, a before and after; off unless the person asks; fields and rules in `references/motion-graphics.md` |
 
 Each scene lasts as long as its steps or its narration, whichever is longer, so the voice
 never runs over the next scene.
@@ -341,6 +344,8 @@ add it unasked.
   each holding `cover` (`title`, `subtitle`), `closing` when the clip has one, `sections`
   (each heading as written, mapped to its translation) and `say` (narration by scene id).
   Steps, targets and coverage are shared; only words change.
+- Words an effect puts on screen (a callout's label, a claim, a stat's label) are
+  translated under `effects`: the text as written, mapped to its translation.
 - You write the translations. Keep each title under 4 words in that language too, and
   show the person the translated text before recording: they approve the words.
 - `voice` is optional per language: left out, a Microsoft neural voice for that language
@@ -572,6 +577,14 @@ Read before changing a script.
   drawn outside the page, so stills never show it and a real click can stall the run.
 - **The accent must be a real colour** (`vivid`): a near-black text colour with a faint
   tint once won the tally and gave a black accent.
+- Motion graphics follow the camera's own split: the recorder only notes when an effect
+  begins, where it points (a measured box) and what it says; the edit draws it. So an
+  effect is always in step with the footage, the gate can judge it from the timeline
+  alone, and a new effect is one case in `record.mjs`, one drawing function in
+  `lib/stage.mjs` and one row in `EFFECTS`. Keyframes on a timeline, eased, is also how
+  the open-source recorders (Screenize, OpenScreen) model zooms and click effects.
+- Motion blur is the average of eight camera positions over the time the shutter is open.
+  Fewer positions show as separate ghosts at the fastest part of a move.
 ````
 
 <!-- file: references/gate.md -->
@@ -587,6 +600,7 @@ Read before changing a script.
 | Sections | a scene under no heading, a heading too long for one short line, any stretch of footage with no heading on screen |
 | Zoom | no zoom of 1.25x+, never back to the whole screen, footage not opening and closing wide, above 2.2x, crop leaves the frame, a focus too large to zoom, a click off camera |
 | Press | a click with no control to highlight, a key press with no key to show |
+| Effects (when the shot list has any) | an effect that points at a place while it is off camera, an effect running past the end of the recording, two full-screen effects (claim, stat, compare) at once, a compare with no earlier snapshot, a spotlight or compare behind a lifted detail in the launch look |
 | Captions | no style chosen, a scene without a caption, a caption over its style's row limit or wider than the frame, a caption not starting on its first spoken word, a voice that gave no word timings, on screen too briefly to read, a long dash, no subtitle track |
 | Voice | a robotic voice, no audio track, a scene whose narration is silent or longer than its scene |
 
@@ -727,6 +741,78 @@ job for any product: it never brings colours of its own.
 - Choose a quiet caption style (`bar` or `subtitle`); the loud ones fight the title cards.
 ````
 
+<!-- file: references/motion-graphics.md -->
+````markdown
+# Motion graphics
+
+Read this when the person asks for a callout, a spotlight, a big claim, a number, a
+before and after, a success moment, a window bar, a progress line, a logo sting, or a
+different way for title cards to arrive.
+
+None of these is on by default except motion blur. Use one only where it helps the
+viewer follow the workflow: a clip with an effect in every scene is harder to watch, not
+easier. One or two a clip is the usual amount.
+
+## Effects placed as steps
+
+Each is a step in a scene. The screen holds while it plays (`"wait": false` lets the
+next step carry on under it). `ms` is how long it stays, from 900 to 8000.
+
+| Step | What the viewer sees | Fields |
+|---|---|---|
+| `callout` | a ring settles onto a control, with a short label beside it | `target` (or `rect`), `text` (32 characters at most), `ms` (2400) |
+| `spotlight` | the screen dims, except one area | `target` (or `rect`), `pad` (10), `ms` (2400) |
+| `claim` | a few large words over the dimmed screen, arriving one at a time | `text` (28 characters at most), `ms` (2200) |
+| `stat` | a number counts up to its value, with a label under it | `value`, `from` (0), `prefix`, `suffix`, `label` (32 characters at most), `ms` (2600) |
+| `celebrate` | a tick pops in with a small burst in the product's colour | `target` (left out: the middle of the screen), `ms` (1500) |
+| `snapshot` | nothing: it remembers the screen as it is now | `as`, a name |
+| `compare` | the remembered screen covers the left half, a divider between, then gives way | `with` (a snapshot's name), `before`, `after` (the two labels), `ms` (3200) |
+
+```json
+{ "do": "callout", "target": "css=#search", "text": "Search starts here" },
+{ "do": "snapshot", "as": "before" },
+{ "do": "click", "target": "text=Apply" },
+{ "do": "focus", "wide": true },
+{ "do": "compare", "with": "before" },
+{ "do": "stat", "value": 3, "suffix": "x", "label": "faster than scrolling" },
+{ "do": "celebrate", "target": "css=#saved" }
+```
+
+Rules the gate holds them to:
+
+- An effect that points at a place (`callout`, `spotlight`, `celebrate` with a target)
+  must be on camera for its whole length. Focus on its area first, or go wide.
+- `claim`, `stat` and `compare` take the whole screen: two of them never overlap.
+- A `compare` needs a `snapshot` earlier in the shot list. Take both at the same camera
+  position and scroll position, or the two halves will not line up.
+- In the `launch` look a detail the camera is on is lifted in front of the screen, so a
+  `spotlight` or `compare` behind it would not be seen. Go wide first. A `callout`
+  inside the lifted detail is drawn on it.
+- Every number in a `stat` and every word in a `claim` must be true of the product. Ask
+  the person for the figure; never make one up.
+- The words follow the on-screen text rules: no long dash, short, and translated under
+  `languages.<code>.effects` (the original text mapped to its translation).
+
+## Settings for the whole clip
+
+| Field | What it does |
+|---|---|
+| `"frame": "browser"` | draws a window bar (three dots and an address) around the screen; a wide clip then shows the screen as a card on the product's page colour. `"address"` sets the text; left out, it is the host of `url` |
+| `"progress": "bar"` | a thin line along the foot of the screen that fills as the footage plays; `"chapters"` cuts it into one piece per section |
+| `"transition": "slide"` | `launch` look only: how each title card arrives. `dissolve` (default), `slide` or `wipe` |
+| `"cover": { "sting": true }` | opens on the product's logo alone for a second and a half (it pops in, with two soft notes) before the cover. Needs a logo: `cover.logo`, or an icon found on the page |
+| `"motionBlur": false` | turns off the blur drawn on camera moves and fast pointer travel (on by default) |
+
+## What was left out, and why
+
+- **Lower third** (a name and role strip): it belongs under a person on camera, and these
+  clips show none.
+- **Speeding through a wait**: each scene is timed to its narration, so there is no dead
+  time to skip. To shorten a long typed entry, give `type` a smaller `delay`.
+- **A device mockup** (a phone or laptop around the screen): the window bar is the one
+  frame offered.
+````
+
 <!-- file: references/voices.md -->
 ````markdown
 # Voices and platforms
@@ -824,7 +910,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { parseArgs } from "./lib/cdp.mjs";
-import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay, frameFor, cardShare, CARD_SHARE_MIN } from "./lib/timeline.mjs";
+import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay, frameFor, cardShare, CARD_SHARE_MIN, effectOnCamera, EFFECTS, liftAt } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work) {
@@ -856,8 +942,9 @@ const info = probe.status === 0 ? JSON.parse(probe.stdout) : { streams: [], form
 const stream = (type) => info.streams.find((s) => s.codec_type === type);
 const video = stream("video");
 const duration = Number(info.format.duration || 0) * 1000;
+const stingMs0 = edit.stingMs || 0;
 add("file", !!video && video.width === edit.width && video.height === edit.height, `video ${video ? `${video.width}x${video.height} ${video.codec_name}` : "missing"}`);
-add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (cover ${sec(edit.offset)} + recording ${sec(timeline.total)}${edit.closingMs ? ` + closing ${sec(edit.closingMs)}` : ""}), shape ${edit.shape || "wide"}`);
+add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (${stingMs0 ? `logo sting ${sec(stingMs0)} + ` : ""}cover ${sec(edit.offset - stingMs0)} + recording ${sec(timeline.total)}${edit.closingMs ? ` + closing ${sec(edit.closingMs)}` : ""}), shape ${edit.shape || "wide"}`);
 
 // A social clip is watched on a phone: a screen card that covers less than
 // half the canvas leaves the product too small to read there.
@@ -875,10 +962,11 @@ const count = (s) => (s || "").trim().split(/\s+/).filter(Boolean).length;
 add("cover", !said.some((p) => p.startsWith("cover.title")), `title "${timeline.cover?.title || ""}" (${count(timeline.cover?.title)} words, must be under 4)`);
 add("cover", !said.some((p) => p.startsWith("cover.subtitle")), `sub-header ${[...(timeline.cover?.subtitle || "").trim()].length} characters (must be under 60)`);
 // No fixed length: the cover must last as long as its text takes to hear and to read.
-const held = edit.offset - COVER_FADE_MS;
+const stingMs = edit.stingMs || 0;
+const held = edit.offset - stingMs - COVER_FADE_MS;
 const cover = timeline.cover || {};
 add("cover", held + 1 >= coverReadMs(cover) && held + 1 >= coverSpokenMs(cover), `cover holds ${sec(held)}: reading its ${count(cover.title) + count(cover.subtitle)} words takes ${sec(coverReadMs(cover))}, the voice takes ${sec(coverSpokenMs(cover))}`);
-const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(COVER_LEAD_MS / 1000), "-t", String(cover.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
+const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String((stingMs + COVER_LEAD_MS) / 1000), "-t", String(cover.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
 add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
 const st = cover.style;
 add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product${st.logo ? ", with its logo" : ""}: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
@@ -957,6 +1045,30 @@ if (keyed.length) add("press", keyed.every((k) => k.key), `${keyed.length} key p
 const presses = timeline.clicks.filter((k) => k.kind === "click");
 const bare = presses.filter((k) => !k.box || k.box.w < 2 || k.box.h < 2);
 add("press", bare.length === 0, bare.length ? `no control to highlight for: ${bare[0].where}` : `all ${presses.length} clicks highlight the control they press`);
+
+// ── Motion graphics ─────────────────────────────────────────────────────────
+// An effect the viewer cannot see, or cannot read in time, is not delivered.
+const fx = timeline.effects || [];
+if (fx.length) {
+  add("effects", edit.effects === fx.length && fx.every((e) => e.kind in EFFECTS), `${fx.length} effect${fx.length === 1 ? "" : "s"} drawn: ${[...new Set(fx.map((e) => e.kind))].map((k) => `${fx.filter((e) => e.kind === k).length} ${k}`).join(", ")}`);
+  const off = fx.filter((e) => !effectOnCamera(timeline, e));
+  add("effects", !off.length, off.length ? `${off[0].kind} off camera: ${off[0].where}. Point the camera at its area first (or go wide)` : "every effect that points at a place is on camera for its whole length");
+  const late = fx.filter((e) => e.t + e.ms > timeline.total + 1);
+  add("effects", !late.length, late.length ? `${late[0].kind} runs past the end of the recording: ${late[0].where}` : "every effect finishes inside the recording");
+  // Two sets of words over the screen at once cannot both be read.
+  const wordy = fx.filter((e) => e.kind === "claim" || e.kind === "stat" || e.kind === "compare");
+  const clash = wordy.find((e, i) => wordy.some((o, j) => j > i && o.t < e.t + e.ms && e.t < o.t + o.ms));
+  add("effects", !clash, clash ? `two full-screen effects overlap at ${sec(clash.t)}: ${clash.where}` : "full-screen effects never overlap");
+  // In the launch look a detail lifted out of the screen stands in front of it: a spotlight
+  // or a compare drawn on the screen behind would not be seen.
+  if (timeline.look === "launch") {
+    const hidden = fx.filter((e) => (e.kind === "compare" || e.kind === "spotlight") && [0, 0.5, 1].some((k) => liftAt(timeline, e.t + e.ms * k)));
+    add("effects", !hidden.length, hidden.length ? `${hidden[0].kind} is behind a lifted detail in the launch look: ${hidden[0].where}. Go wide first ("focus" with "wide": true)${hidden[0].kind === "spotlight" ? ", or drop it: the lift already dims the rest" : ""}` : "no effect is hidden behind a lifted detail");
+  }
+  const blind = fx.filter((e) => e.kind === "compare" && !(e.beforeT >= 0));
+  add("effects", !blind.length, blind.length ? `compare has no earlier snapshot: ${blind[0].where}` : "every compare has its earlier still");
+}
+if (timeline.sting) add("cover", existsSync(join(work, "frames", "logo.jpg")) && stingMs > 0, `opens on the logo sting (${sec(stingMs)}), then the cover`);
 
 // ── Captions ────────────────────────────────────────────────────────────────
 for (const s of timeline.scenes) {
@@ -1040,7 +1152,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS, framedFrame, effectsAt, STING_MS, SHUTTER_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -1055,11 +1167,15 @@ const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
 const launch = timeline.look === "launch";
 const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || wideScale(timeline.viewport, timeline.dpr || 2)));
-const frame = launch ? launchFrame(whole) : whole;
+const placed = launch ? launchFrame(whole) : whole;
+// A window bar around the screen, when the shot list asks for one.
+const frame = timeline.frame === "browser" ? framedFrame(placed) : placed;
 const { W, H } = frame;
 
-// The cover slide runs first; everything recorded shifts later by its length.
-const offset = coverMs(timeline.cover);
+// The logo sting (when there is one) runs first, then the cover slide;
+// everything recorded shifts later by their length.
+const stingMs = timeline.sting ? STING_MS : 0;
+const offset = stingMs + coverMs(timeline.cover);
 const style = captionStyle(timeline.captions, timeline.cover?.style?.accent);
 if (!style) throw new Error("The recording names no caption style. Set captions.style in the shot list and record again.");
 const shift = (c) => ({ ...c, start: c.start + offset, end: c.end + offset, words: c.words.map((w) => ({ ...w, at: w.at + offset })) });
@@ -1082,7 +1198,7 @@ const closingMs = closing ? coverMs(closing) : 0;
 const total = footageEnd + closingMs;
 
 const SUB_LANG = { en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita", pt: "por", nl: "nld", hi: "hin", id: "ind", tr: "tur", pl: "pol", sv: "swe", ru: "rus", vi: "vie", ko: "kor" };
-const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent, palette: timeline.cover?.style });
+const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent, palette: timeline.cover?.style, chrome: { address: timeline.address || "" } });
 // The backdrop follows the product: its accent when the screen wears that colour
 // broadly, its own paper and ink when the accent is only for links and buttons.
 let palette = null;
@@ -1100,13 +1216,19 @@ const seconds = (total / 1000).toFixed(3);
 const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
 // Narration clips in order: the cover's (when it has one), then each scene's.
 const clips = [
-  ...(timeline.cover.audio ? [{ file: timeline.cover.audio, at: COVER_LEAD_MS }] : []),
+  ...(timeline.cover.audio ? [{ file: timeline.cover.audio, at: stingMs + COVER_LEAD_MS }] : []),
   ...timeline.scenes.map((s) => ({ file: s.audio, at: s.narrationStart + offset })),
   ...(closing?.audio ? [{ file: closing.audio, at: footageEnd + COVER_FADE_MS + COVER_LEAD_MS }] : []),
 ];
 for (const c of clips) ff.push("-i", join(work, c.file));
 ff.push("-i", join(work, "captions.srt"));
 const voices = clips.map((c, i) => `[${i + 1}:a]aresample=48000,adelay=${Math.round(c.at)}:all=1[v${i}]`);
+// The sting's sound: two soft notes, made here (no sound file to ship or licence).
+let extra = 0;
+if (stingMs) {
+  ff.push("-f", "lavfi", "-i", "aevalsrc=0.22*sin(2*PI*659.25*t)*exp(-5*t)+0.2*sin(2*PI*987.77*t)*exp(-5*max(t-0.16\\,0))*gt(t\\,0.16):d=1.4:s=48000");
+  extra = 1;
+}
 // Background music, when the shot list names a track: looped to the clip's length, faded in and
 // out, and dipped while the voice speaks. The voice alone is also kept, so the gate can still tell
 // a silent narration from one the music covers.
@@ -1122,14 +1244,16 @@ if (music) {
 }
 const voiceOnly = join(work, "voice-only.m4a");
 rmSync(voiceOnly, { force: true });
-const voiceMix = `${clips.map((_, i) => `[v${i}]`).join("")}amix=inputs=${clips.length}:normalize=0`;
+const chime = stingMs ? `[${clips.length + 2}:a]aresample=48000,adelay=120:all=1[chime]` : null;
+if (chime) voices.push(chime);
+const voiceMix = `${clips.map((_, i) => `[v${i}]`).join("")}${chime ? "[chime]" : ""}amix=inputs=${clips.length + extra}:normalize=0`;
 let mix = [`${voiceMix},apad[a]`];
 if (music) {
   ff.push("-stream_loop", "-1", "-i", music.file);
   const fadeOut = Math.max(0, total / 1000 - 1.6).toFixed(2);
   mix = [
     `${voiceMix},aformat=channel_layouts=stereo,apad,asplit=3[vk][vm][vo]`,
-    `[${clips.length + 2}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${music.gainDb}dB,volume=${music.volume},afade=t=in:d=0.8,afade=t=out:st=${fadeOut}:d=1.6[m0]`,
+    `[${clips.length + 2 + extra}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${music.gainDb}dB,volume=${music.volume},afade=t=in:d=0.8,afade=t=out:st=${fadeOut}:d=1.6[m0]`,
     `[m0][vk]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=450[m1]`,
     `[vm][m1]amix=inputs=2:normalize=0:duration=first[a]`,
   ];
@@ -1157,6 +1281,13 @@ for (const c of captions) c.width = +(await stage.call("measureCaption", style, 
 const frames = timeline.frames;
 for (const h of headings) h.width = +(await stage.call("measureHeading", h.text)).toFixed(3);
 const count = Math.ceil((total / 1000) * fps);
+// Progress: how far through the footage, and where each section begins and ends.
+const span = Math.max(1, footageEnd - offset);
+const cuts = timeline.progress === "chapters" ? headings.map((h) => [(h.start - offset) / span, (h.end - offset) / span]) : [[0, 1]];
+// A "compare" shows an earlier still: the frame that was on screen at its snapshot.
+const fileAt = (ms) => { let k = 0; while (k + 1 < frames.length && frames[k + 1].t <= ms) k++; return frames[k].file; };
+const blur = timeline.motionBlur !== false;
+const moved = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs((a.w ?? 0) - (b.w ?? 0));
 let fi = 0;
 for (let i = 0; i < count; i++) {
   const at = (i * 1000) / fps; // time in the delivered clip
@@ -1174,9 +1305,20 @@ for (let i = 0; i < count; i++) {
     heading: heading ? { text: heading.text, p: Math.min(1, (at - heading.start) / 380) } : null,
     at,
     caption: said ? { style, ...captionAt(said, at) } : null,
-    cover: at < offset ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS), t: at, title: timeline.cover.title, subtitle: timeline.cover.subtitle } : null,
+    // The cover fades in over the end of the sting, when there is one.
+    cover: at < offset && at >= stingMs - 320 ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS, stingMs ? (at - (stingMs - 320)) / 320 : 1), t: Math.max(0, at - stingMs), title: timeline.cover.title, subtitle: timeline.cover.subtitle } : null,
+    sting: at < stingMs ? { t: at } : null,
+    effects: live ? effectsAt(timeline, t).map((e) => (e.kind === "compare" ? { ...e, file: fileAt(e.beforeT) } : e)) : [],
+    progress: timeline.progress && live ? { p: (at - offset) / span, cuts } : null,
     closing: closing && at >= footageEnd ? { alpha: Math.min(1, (at - footageEnd) / COVER_FADE_MS), t: at - footageEnd, title: closing.title, subtitle: closing.subtitle } : null,
   };
+  if (blur && live) {
+    // Motion blur: where the camera and the pointer were while the shutter was open.
+    const then = cameraAt(timeline, Math.max(0, t - SHUTTER_MS));
+    if (!launch && moved(then, frame.crop) > 1) frame.smear = [7, 6, 5, 4, 3, 2, 1].map((k) => cameraAt(timeline, Math.max(0, t - (SHUTTER_MS * k) / 8)));
+    const was = cursorAt(timeline, Math.max(0, t - SHUTTER_MS));
+    if (frame.cursor && was && moved(was, frame.cursor) > 4) frame.trail = [1, 0.66, 0.33].map((k) => cursorAt(timeline, Math.max(0, t - SHUTTER_MS * k)));
+  }
   if (launch) {
     // A title card starts arriving while the product card (or the cover) is still
     // leaving, so its backdrop dissolves in and never cuts.
@@ -1188,7 +1330,7 @@ for (let i = 0; i < count; i++) {
     frame.crop = { x: 0, y: 0, w: vw, h: vh };
     frame.lift = live ? liftAt(timeline, t) : null;
     frame.card = { p: before ? Math.min(1, (at - before.end) / CARD_IN_MS) : 0, out: Math.min(1, Math.max(0, 1 - (leave - at) / CARD_OUT_MS)) };
-    frame.title = title ? { text: title.text, t: Math.max(0, at - title.start), in: Math.min(1, (at - (title.start - CARD_OUT_MS)) / CARD_OUT_MS), out: Math.max(0, (at - title.end) / COVER_FADE_MS) } : null;
+    frame.title = title ? { text: title.text, t: Math.max(0, at - title.start), in: Math.min(1, (at - (title.start - CARD_OUT_MS)) / CARD_OUT_MS), out: Math.max(0, (at - title.end) / COVER_FADE_MS), enter: timeline.transition || "dissolve" } : null;
     // The small label takes over once the title card has gone.
     if (frame.heading) frame.heading = before && !(title && at < title.end) ? { text: frame.heading.text, p: Math.max(0, Math.min(1, (at - before.end - 320) / 380)) } : null;
   }
@@ -1208,7 +1350,7 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, music: music ? { file: music.file, volume: music.volume, gainDb: music.gainDb, voiceOnly } : null, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, music: music ? { file: music.file, volume: music.volume, gainDb: music.gainDb, voiceOnly } : null, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, stingMs, footageEnd, closingMs, total, card: frame.wide ? null : { x: frame.S.x, y: frame.S.y - (frame.S.bar || 0), w: frame.S.w, h: frame.S.h + (frame.S.bar || 0), W: frame.W }, effects: (timeline.effects || []).length, frame: timeline.frame || null, progress: timeline.progress || null, motionBlur: blur, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
 console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);
 ````
 
@@ -1276,7 +1418,8 @@ for (const [i, s] of timeline.scenes.entries()) {
     const length = Math.max(1, ((last ? timeline.total : s.end) - s.start) / 1000);
     // A square or vertical clip holds the screen as a card; the slide shows
     // that card alone, so the loop is the screen's own shape at slide size.
-    const card = frameFor(edit.shape, timeline.viewport);
+    // The edit records where it put the card (a window bar or the launch look moves it).
+    const card = edit.card ? { wide: false, W: edit.card.W, S: edit.card } : edit.shape === "wide" || !edit.shape ? { wide: true, W: edit.width } : frameFor(edit.shape, timeline.viewport);
     const z = edit.width / card.W;
     const even = (n) => Math.floor((n * z) / 2) * 2;
     const crop = card.wide ? "" : `crop=${even(card.S.w)}:${even(card.S.h)}:${even(card.S.x)}:${even(card.S.y)},`;
@@ -1838,7 +1981,7 @@ import { join, normalize, sep } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
-function stagePage({ W, H, vw, vh, frame, bg, look = "plain", accent = "rgb(41, 121, 255)", palette = {} }) {
+function stagePage({ W, H, vw, vh, frame, bg, look = "plain", accent = "rgb(41, 121, 255)", palette = {}, chrome = null }) {
   return `<!doctype html><meta charset="utf-8"><canvas id="c" width="${W}" height="${H}"></canvas><script>
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
@@ -1904,6 +2047,21 @@ const easeOut = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 const SANS = '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const BASE = U * 0.0205; // the plain subtitle's text size
+// The window bar around the screen, when the shot list asks for one: its height
+// and the address it shows. The card then runs from CY for CH.
+const BAR = S.bar || 0, ADDRESS = ${JSON.stringify(chrome?.address || "")}, CY = S.y - BAR, CH = S.h + BAR;
+const ACC = "rgb(" + AC.join(", ") + ")";
+const ON_ACC = contrast([255, 255, 255], AC) >= 3 ? "#ffffff" : "#14181f";
+const clamp01 = (p) => Math.min(1, Math.max(0, p));
+// An effect's presence over its length: in quickly, held, out at the end.
+const presence = (p) => Math.min(easeOut(p / 0.12), p > 0.86 ? clamp01((1 - p) / 0.14) : 1);
+// Overshoots a little before it settles: a pop.
+const pop = (p) => { const q = clamp01(p) - 1; return 1 + 2.70158 * q * q * q + 1.70158 * q * q; };
+const bitmaps = {};
+async function bitmap(name) {
+  if (!bitmaps[name]) bitmaps[name] = await createImageBitmap(await (await fetch("/frames/" + name)).blob());
+  return bitmaps[name];
+}
 
 // Lays a caption out in its style: every row's words, measured.
 function layout(st, rows) {
@@ -2031,7 +2189,7 @@ function drawHeading(text, p) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const e = 1 - Math.pow(1 - p, 3);
   const boxW = ctx.measureText(text).width + padX * 2;
-  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : S.y - boxH - size * 0.9) - (1 - e) * size * 1.2;
+  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : CY - boxH - size * 0.9) - (1 - e) * size * 1.2;
   // The opposite of the caption on purpose: a light, lifted label with dark
   // semibold text, where the caption is a dark flat bar with white regular
   // text. The two must never be mistaken for each other.
@@ -2084,6 +2242,187 @@ function drawCursor(x, y, k) {
   ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1.5;
   ctx.fillStyle = "#111"; ctx.fill();
   ctx.shadowColor = "transparent"; ctx.lineWidth = 1.4; ctx.strokeStyle = "#fff"; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.restore();
+}
+
+// ── Motion graphics ─────────────────────────────────────────────────────────
+// Each is drawn inside the screen card, from an effect the recorder noted:
+// p runs from 0 to 1 over its length. b: its place on the canvas.
+// The callout: a ring that settles onto a control, and a short label beside it.
+function drawCallout(b, text, p, radius) {
+  const size = Math.round(U * 0.0165), pad = size * 0.45 * (1 + (1 - easeOut(p / 0.14)) * 1.6);
+  const x = b.x - pad, y = b.y - pad, w = b.w + pad * 2, h = b.h + pad * 2, r = Math.max(radius + pad, size * 0.4);
+  ctx.save(); ctx.globalAlpha = presence(p); ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.min(r, Math.min(w, h) / 2));
+  // A white edge under the accent: the ring reads on any page colour, the accent's own included.
+  ctx.lineWidth = Math.max(5, U * 0.0044); ctx.strokeStyle = "rgba(255, 255, 255, 0.95)"; ctx.stroke();
+  ctx.lineWidth = Math.max(3, U * 0.0026); ctx.strokeStyle = ACC; ctx.stroke();
+  ctx.font = "600 " + size + "px " + SANS; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  const tw = ctx.measureText(text).width + size * 1.3, th = size * 2, gap = size * 0.5;
+  // Clear of the heading above and the captions below (both sit over a wide clip's screen).
+  const top = S.y + (WIDE ? H * 0.11 : gap), foot = S.y + S.h - (WIDE ? H * 0.15 : gap);
+  const lx = Math.min(Math.max(x, S.x + gap), S.x + S.w - tw - gap);
+  const ly = y - th - gap >= top ? y - th - gap : Math.min(y + h + gap, foot - th);
+  ctx.shadowColor = "rgba(15, 23, 42, 0.3)"; ctx.shadowBlur = size * 0.8; ctx.shadowOffsetY = size * 0.2;
+  ctx.fillStyle = ACC; ctx.beginPath(); ctx.roundRect(lx, ly, tw, th, size * 0.5); ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.lineWidth = Math.max(1.5, U * 0.0012); ctx.strokeStyle = "rgba(255, 255, 255, 0.9)"; ctx.stroke();
+  ctx.fillStyle = ON_ACC; ctx.fillText(text, lx + size * 0.65, ly + th / 2 + 1);
+  ctx.restore();
+}
+// The spotlight: the screen dims, except one area.
+function drawSpotlight(b, p, radius, pad) {
+  const x = b.x - pad, y = b.y - pad, w = b.w + pad * 2, h = b.h + pad * 2, r = Math.min(Math.max(radius + pad, U * 0.006), Math.min(w, h) / 2);
+  ctx.save(); ctx.globalAlpha = presence(p);
+  ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.roundRect(x, y, w, h, r);
+  ctx.fillStyle = "rgba(8, 12, 20, 0.62)"; ctx.fill("evenodd");
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  ctx.lineWidth = Math.max(2, U * 0.0016); ctx.strokeStyle = "rgba(255, 255, 255, 0.85)"; ctx.stroke();
+  ctx.restore();
+}
+// The scrim under a claim or a stat: the product falls back so the words lead.
+function scrim(a) { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = "rgba(8, 12, 20, 0.74)"; ctx.fillRect(S.x, S.y, S.w, S.h); ctx.restore(); }
+// The claim: a few large words that arrive one at a time.
+function drawClaim(text, p, ms) {
+  const a = presence(p);
+  scrim(a);
+  let size = Math.round(U * 0.05);
+  ctx.font = "700 " + size + "px " + TITLE_FONT;
+  const widest = Math.max(...String(text).split(" ").map((w) => ctx.measureText(w).width));
+  if (widest > S.w * 0.8) size = Math.floor(size * (S.w * 0.8) / widest);
+  const head = drawWords(text, S.y + S.h / 2, size, 700, TITLE_FONT, "#ffffff", p * ms - 120, a, S.w * 0.8, 110);
+  const rule = easeOut((p * ms - 60) / 420);
+  ctx.save(); ctx.globalAlpha = a * rule; ctx.fillStyle = ACC;
+  ctx.beginPath(); ctx.roundRect(W / 2 - U * 0.022 * rule, head.bottom + U * 0.012, U * 0.044 * rule, Math.max(4, U * 0.0036), 2); ctx.fill();
+  ctx.restore();
+}
+// The stat: a number that counts up to its value, with a label under it.
+function drawStat(m) {
+  const a = presence(m.p);
+  scrim(a);
+  const dec = (String(m.value).split(".")[1] || "").length;
+  const v = m.from + (m.value - m.from) * easeOut(m.p / 0.55);
+  const text = m.prefix + v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m.suffix;
+  const full = m.prefix + m.value.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m.suffix;
+  let size = Math.round(U * 0.105);
+  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "700 " + size + "px " + SANS;
+  // Sized by the finished number, so the figure does not shift as it counts.
+  const fw = ctx.measureText(full).width;
+  if (fw > S.w * 0.8) { size = Math.floor(size * (S.w * 0.8) / fw); ctx.font = "700 " + size + "px " + SANS; }
+  const cy = S.y + S.h / 2 - (m.label ? U * 0.018 : 0), grow = 0.94 + 0.06 * easeOut(m.p / 0.2);
+  ctx.save(); ctx.translate(W / 2, cy); ctx.scale(grow, grow);
+  ctx.fillStyle = "#ffffff"; ctx.fillText(text, 0, 0);
+  ctx.restore();
+  ctx.fillStyle = ACC; ctx.beginPath(); ctx.roundRect(W / 2 - U * 0.022, cy + size * 0.62, U * 0.044, Math.max(4, U * 0.0036), 2); ctx.fill();
+  if (m.label) {
+    ctx.globalAlpha = a * easeOut((m.p - 0.12) / 0.2) * 0.9;
+    ctx.font = "500 " + Math.round(U * 0.023) + "px " + SANS; ctx.fillStyle = "#ffffff";
+    ctx.fillText(m.label, W / 2, cy + size * 0.62 + U * 0.04);
+  }
+  ctx.restore();
+}
+// The success moment: a tick pops in where the task completed, with a small
+// burst in the product's own colour. The burst is the same on every run.
+function drawCelebrate(cx, cy, p) {
+  const R = U * 0.026, a = p > 0.78 ? clamp01((1 - p) / 0.22) : 1;
+  ctx.save();
+  for (let i = 0; i < 26; i++) {
+    const seed = Math.sin(i * 12.9898) * 43758.5453, rnd = seed - Math.floor(seed), rnd2 = (seed * 7.13) - Math.floor(seed * 7.13);
+    const ang = (i / 26) * Math.PI * 2 + rnd * 0.5, q = clamp01((p - 0.06) / 0.8), reach = R * (2.2 + rnd2 * 3.4) * easeOut(q);
+    const x = cx + Math.cos(ang) * reach, y = cy + Math.sin(ang) * reach + R * 2.4 * q * q;
+    ctx.save(); ctx.globalAlpha = a * (q > 0 ? 1 - q * q : 0);
+    ctx.translate(x, y); ctx.rotate(ang + q * (rnd - 0.5) * 9);
+    ctx.fillStyle = [ACC, tone(0.45), tone(-0.32)][i % 3];
+    const w = R * (0.18 + rnd2 * 0.16);
+    if (i % 2) ctx.fillRect(-w, -w * 0.45, w * 2, w * 0.9); else { ctx.beginPath(); ctx.arc(0, 0, w * 0.7, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  const k = pop(p / 0.22);
+  ctx.globalAlpha = a * clamp01(p / 0.08);
+  ctx.translate(cx, cy); ctx.scale(k, k);
+  ctx.shadowColor = "rgba(15, 23, 42, 0.3)"; ctx.shadowBlur = R * 0.7; ctx.shadowOffsetY = R * 0.16;
+  ctx.fillStyle = ACC; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.lineWidth = R * 0.09; ctx.strokeStyle = "rgba(255, 255, 255, 0.95)"; ctx.stroke();
+  // The tick draws itself, stroke by stroke.
+  const d = clamp01((p - 0.1) / 0.2), pts = [[-0.42, 0.02], [-0.12, 0.32], [0.44, -0.3]];
+  ctx.lineWidth = R * 0.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = ON_ACC;
+  ctx.beginPath(); ctx.moveTo(pts[0][0] * R, pts[0][1] * R);
+  const d1 = clamp01(d / 0.4), d2 = clamp01((d - 0.4) / 0.6);
+  ctx.lineTo((pts[0][0] + (pts[1][0] - pts[0][0]) * d1) * R, (pts[0][1] + (pts[1][1] - pts[0][1]) * d1) * R);
+  if (d2 > 0) ctx.lineTo((pts[1][0] + (pts[2][0] - pts[1][0]) * d2) * R, (pts[1][1] + (pts[2][1] - pts[1][1]) * d2) * R);
+  if (d > 0) ctx.stroke();
+  ctx.restore();
+}
+// Before and after: an earlier still of the same screen covers the left of the
+// picture. It arrives whole, draws back to half, holds, then gives way.
+function drawCompare(before, crop, sx, sy, m) {
+  const p = m.p, a = clamp01(p / 0.08);
+  const share = p < 0.14 ? 1 : p < 0.36 ? 1 - 0.5 * easeOut((p - 0.14) / 0.22) : p < 0.76 ? 0.5 : 0.5 * (1 - easeOut((p - 0.76) / 0.24));
+  const edge = S.x + S.w * share;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.save(); ctx.beginPath(); ctx.rect(S.x, S.y, S.w * share, S.h); ctx.clip();
+  ctx.drawImage(before, crop.x * sx, crop.y * sy, crop.w * sx, crop.h * sy, S.x, S.y, S.w, S.h);
+  ctx.restore();
+  if (share > 0.01 && share < 0.99) {
+    ctx.shadowColor = "rgba(0, 0, 0, 0.4)"; ctx.shadowBlur = U * 0.008;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(edge - Math.max(1.5, U * 0.0012), S.y, Math.max(3, U * 0.0024), S.h);
+    ctx.beginPath(); ctx.arc(edge, S.y + S.h / 2, U * 0.011, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = ACC; ctx.beginPath(); ctx.arc(edge, S.y + S.h / 2, U * 0.0045, 0, Math.PI * 2); ctx.fill();
+  }
+  const size = Math.round(U * 0.0165), th = size * 2, ly = S.y + S.h * 0.14;
+  ctx.font = "600 " + size + "px " + SANS; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const label = (text, cx, on, show) => {
+    if (show < 0.02) return;
+    const tw = ctx.measureText(text).width + size * 1.4;
+    ctx.save(); ctx.globalAlpha = a * show;
+    ctx.fillStyle = on ? ACC : "rgba(17, 20, 24, 0.86)"; ctx.beginPath(); ctx.roundRect(cx - tw / 2, ly, tw, th, th / 2); ctx.fill();
+    ctx.fillStyle = on ? ON_ACC : "#ffffff"; ctx.fillText(text, cx, ly + th / 2 + 1);
+    ctx.restore();
+  };
+  label(m.before, S.x + S.w * Math.max(share, 0.3) / 2, false, clamp01(share / 0.3));
+  label(m.after, S.x + S.w * (1 + Math.min(share, 0.7)) / 2, true, clamp01((1 - share) / 0.3));
+  ctx.restore();
+}
+// The window bar: three dots and the address, in the product's own paper and ink.
+function drawChrome() {
+  ctx.fillStyle = rgb(blend(PAPER, INK, 0.07)); ctx.fillRect(S.x, CY, S.w, BAR);
+  ctx.fillStyle = rgb(blend(PAPER, INK, 0.16)); ctx.fillRect(S.x, S.y - 1, S.w, 1);
+  const r = BAR * 0.14;
+  for (let i = 0; i < 3; i++) { ctx.fillStyle = rgb(blend(PAPER, INK, 0.26)); ctx.beginPath(); ctx.arc(S.x + BAR * 0.5 + i * r * 3.3, CY + BAR / 2, r, 0, Math.PI * 2); ctx.fill(); }
+  const w = S.w * 0.44, h = BAR * 0.6, x = S.x + (S.w - w) / 2, y = CY + (BAR - h) / 2;
+  ctx.fillStyle = rgb(blend(PAPER, INK, 0.015)); ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = rgb(blend(PAPER, INK, 0.14)); ctx.stroke();
+  if (ADDRESS) {
+    ctx.font = "500 " + Math.round(BAR * 0.4) + "px " + SANS; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = rgb(blend(PAPER, INK, 0.62)); ctx.fillText(ADDRESS, S.x + S.w / 2, CY + BAR / 2 + 1, w * 0.9);
+  }
+}
+// Progress: a thin line along the screen's foot, whole or cut into its sections.
+function drawProgress(g) {
+  const h = Math.max(4, Math.round(U * 0.0032)), y = S.y + S.h - h, gap = g.cuts.length > 1 ? Math.max(3, U * 0.002) : 0;
+  ctx.save();
+  g.cuts.forEach(([from, to]) => {
+    const x = S.x + S.w * from + gap / 2, w = S.w * (to - from) - gap;
+    ctx.fillStyle = "rgba(127, 135, 148, 0.42)"; ctx.fillRect(x, y, w, h);
+    const done = clamp01((g.p - from) / (to - from));
+    if (done > 0) { ctx.fillStyle = ACC; ctx.fillRect(x, y, w * done, h); }
+  });
+  ctx.restore();
+}
+// The logo sting: the product's logo alone on its page colour. It pops in, a
+// ring of the accent opens around it, and the cover fades in over it.
+async function drawSting(g) {
+  const bmp = await bitmap("logo.jpg");
+  ctx.save();
+  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+  const k = 0.62 + 0.38 * pop(g.t / 520), h = Math.min(H * 0.34, U * 0.2) * k, w = h * bmp.width / bmp.height;
+  const q = clamp01((g.t - 240) / 760);
+  if (q > 0 && q < 1) { ctx.globalAlpha = 0.55 * (1 - q); ctx.lineWidth = Math.max(3, U * 0.003); ctx.strokeStyle = ACC; ctx.beginPath(); ctx.arc(W / 2, H / 2, h * 0.34 + q * U * 0.11, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.globalAlpha = clamp01(g.t / 200);
+  ctx.drawImage(bmp, W / 2 - w / 2, H / 2 - h / 2, w, h);
   ctx.restore();
 }
 
@@ -2140,8 +2479,11 @@ function drawWords(text, cy, size, weight, family, color, t, alpha, maxW, stagge
 // A full-frame card of words on the backdrop: the cover, a section's title,
 // the closing. Set in the product's own typefaces and ink, with a short rule
 // in its accent. It leaves by fading into the next picture, never by a cut.
-function drawTitleCard({ kind, title, subtitle, t, alpha }) {
+function drawTitleCard({ kind, title, subtitle, t, alpha, enter = "dissolve", arrive = 1 }) {
   ctx.save(); ctx.globalAlpha = alpha;
+  // How the card arrives: fading in (the default), sliding in from the right, or wiping across.
+  if (enter === "slide" && arrive < 1) ctx.translate((1 - easeOut(arrive)) * W, 0);
+  if (enter === "wipe" && arrive < 1) { ctx.beginPath(); ctx.rect(0, 0, W * easeOut(arrive), H); ctx.clip(); }
   const b = drawBackdrop(kind, t), ink = rgb(b.text);
   const size = Math.round(U * (subtitle ? 0.052 : 0.046));
   const head = drawWords(title, subtitle ? H * 0.44 : H * 0.5, size, TITLE_WEIGHT, TITLE_FONT, ink, t - 250, alpha, W * 0.78, 95);
@@ -2184,11 +2526,31 @@ async function render(f) {
     ctx.save();
     if (LAUNCH) { ctx.shadowColor = MODE === "accent" ? "rgba(" + AC.map((v) => Math.round(v * 0.55)).join(", ") + ", 0.34)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.2)"; ctx.shadowBlur = U * 0.05; ctx.shadowOffsetY = U * 0.014; }
     else { ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008; }
-    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(S.x, CY, S.w, CH, S.r); ctx.fill();
     ctx.restore();
-    ctx.save(); ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(S.x, CY, S.w, CH, S.r); ctx.clip();
+    if (BAR) drawChrome();
+    if (BAR) { ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip(); }
   }
   ctx.drawImage(img, c.x * sx, c.y * sy, c.w * sx, c.h * sy, S.x, S.y, S.w, S.h);
+  // Motion blur: while the camera moves, the frame is the average of where it
+  // was over the time the shutter stayed open.
+  (f.smear || []).forEach((m, i) => { ctx.save(); ctx.globalAlpha = 1 / (i + 2); ctx.drawImage(img, m.x * sx, m.y * sy, m.w * sx, m.h * sy, S.x, S.y, S.w, S.h); ctx.restore(); });
+  const fx = f.effects || [];
+  // Effects tied to a place, drawn where a page rect lands on the canvas.
+  const placed = (toOut, unit, has, order) => {
+    for (const m of fx) {
+      if (!m.rect || !order.includes(m.kind)) continue;
+      if (has && !has({ x: m.rect.x + m.rect.w / 2, y: m.rect.y + m.rect.h / 2 })) continue;
+      const a = toOut(m.rect), b = { x: a.x, y: a.y, w: m.rect.w * unit, h: m.rect.h * unit };
+      if (m.kind === "spotlight") drawSpotlight(b, m.p, (m.radius || 0) * unit, (m.pad || 0) * unit);
+      if (m.kind === "callout") drawCallout(b, m.text, m.p, (m.radius || 0) * unit);
+      if (m.kind === "celebrate") drawCelebrate(b.x + b.w / 2, b.y + b.h / 2, m.p);
+    }
+  };
+  const onScreen = (p) => ({ x: S.x + ((p.x - c.x) / c.w) * S.w, y: S.y + ((p.y - c.y) / c.h) * S.h });
+  for (const m of fx) if (m.kind === "compare" && m.file) drawCompare(await bitmap(m.file), c, sx, sy, m);
+  if (!lift) placed(onScreen, S.w / c.w, null, ["spotlight"]);
   // The presses and the pointer, drawn where a page point lands on the canvas.
   // unit: canvas pixels per page pixel there.
   const marks = (toOut, unit, zoom) => {
@@ -2204,15 +2566,28 @@ async function render(f) {
       ctx.fillStyle = "rgba(" + PRESS + ", " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
       if (r.p < 0.4) squeeze = Math.min(squeeze, 1 - 0.2 * Math.sin((r.p / 0.4) * Math.PI));
     }
+    // The pointer's motion blur: fainter copies where it was while the shutter was open.
+    (f.trail || []).forEach((q, i, all) => { const p = toOut(q); ctx.save(); ctx.globalAlpha = 0.34 * (i + 1) / all.length; drawCursor(p.x, p.y, k * squeeze); ctx.restore(); });
     if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
   };
-  if (!lift) marks((p) => ({ x: S.x + ((p.x - c.x) / c.w) * S.w, y: S.y + ((p.y - c.y) / c.h) * S.h }), S.w / c.w, zoom);
+  if (!lift) marks(onScreen, S.w / c.w, zoom);
+  if (!lift) placed(onScreen, S.w / c.w, null, ["callout", "celebrate"]);
   for (const key of f.keys || []) drawKey(key.label, key.p);
+  // Words that take the whole screen, and the progress line, sit over everything in the card.
+  const words = () => {
+    for (const m of fx) {
+      if (m.kind === "claim") drawClaim(m.text, m.p, m.ms);
+      if (m.kind === "stat") drawStat(m);
+      if (m.kind === "celebrate" && !m.rect) drawCelebrate(S.x + S.w / 2, S.y + S.h / 2, m.p);
+    }
+  };
+  if (!lift) words();
+  if (f.progress) drawProgress(f.progress);
   if (!WIDE) ctx.restore();
   if (LAUNCH) {
     // A hairline of light on the card's edge, as glass has.
     ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = MODE === "accent" ? "rgba(255, 255, 255, 0.85)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.12)";
-    ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(S.x, CY, S.w, CH, S.r); ctx.stroke();
     ctx.restore();
   }
   if (lift) {
@@ -2231,17 +2606,23 @@ async function render(f) {
     ctx.restore();
     ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.clip();
     ctx.drawImage(img, r.x * sx, r.y * sy, r.w * sx, r.h * sy, x, y, w, h);
-    marks((q) => ({ x: x + (q.x - r.x) * unit, y: y + (q.y - r.y) * unit }), unit, unit / base);
+    const onLift = (q) => ({ x: x + (q.x - r.x) * unit, y: y + (q.y - r.y) * unit });
+    const inLift = (q) => q.x >= r.x && q.y >= r.y && q.x <= r.x + r.w && q.y <= r.y + r.h;
+    marks(onLift, unit, unit / base);
+    placed(onLift, unit, inLift, ["callout", "celebrate"]);
     ctx.restore();
     ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = "rgba(255, 255, 255, " + (0.85 * p).toFixed(3) + ")";
     ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.stroke();
     ctx.restore();
   }
+  // Over a lifted detail too: the words take the whole card.
+  if (lift && fx.length) { ctx.save(); ctx.globalAlpha = cardAlpha; ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, BAR ? [0, 0, S.r, S.r] : S.r); ctx.clip(); words(); ctx.restore(); }
   if (f.heading) drawHeading(f.heading.text, f.heading.p);
   if (f.caption) drawCaption(f.caption);
   if (f.tag) drawTag(f.tag);
+  if (f.sting) await drawSting(f.sting);
   if (LAUNCH) {
-    if (f.title) drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: Math.min(f.title.in ?? 1, 1 - Math.min(1, f.title.out)) });
+    if (f.title) { const enter = f.title.enter || "dissolve", arrive = f.title.in ?? 1; drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: enter === "dissolve" ? Math.min(arrive, 1 - Math.min(1, f.title.out)) : 1 - Math.min(1, f.title.out), enter, arrive }); }
     if (f.cover) drawTitleCard({ kind: "deep", title: f.cover.title, subtitle: f.cover.subtitle, t: f.cover.t, alpha: f.cover.alpha });
     if (f.closing) drawTitleCard({ kind: "solid", title: f.closing.title, subtitle: f.closing.subtitle, t: f.closing.t, alpha: f.closing.alpha });
   } else {
@@ -2256,9 +2637,9 @@ window.ready = true;
 
 // frame: from frameFor() in timeline.mjs. bg: the canvas colour around the
 // screen card (used only when the clip is not wide).
-export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)", look = "plain", accent, palette }) {
+export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)", look = "plain", accent, palette, chrome }) {
   const { W, H } = frame;
-  const page = stagePage({ W, H, vw, vh, frame, bg, look, accent: accent || undefined, palette: palette || {} });
+  const page = stagePage({ W, H, vw, vh, frame, bg, look, accent: accent || undefined, palette: palette || {}, chrome });
   // A local server so the canvas may read back the frames it draws.
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url.split("?")[0]);
@@ -2333,6 +2714,51 @@ export function launchFrame(frame) {
   return { ...frame, wide: false, S: { x: Math.round((W - w) / 2), y: Math.round(H * 0.1), w, h, r: Math.round(W * 0.012) } };
 }
 export const NARRATION_TAIL_MS = 550;
+
+// ── Motion graphics ─────────────────────────────────────────────────────────
+// Effects a shot list places as steps, each for a length of time (ms when none
+// is given). The recorder notes when each begins; the edit draws them.
+//   callout    a ring around a control, with a short label beside it
+//   spotlight  everything but one area dims
+//   claim      a few large words over the dimmed screen
+//   stat       a number that counts up, with a label under it
+//   celebrate  a tick and a small burst where a task completes
+//   compare    an earlier moment (a "snapshot" step) beside the screen as it is now
+export const EFFECTS = { callout: 2400, spotlight: 2400, claim: 2200, stat: 2600, celebrate: 1500, compare: 3200 };
+export const EFFECT_WORDS = ["text", "label", "before", "after", "prefix", "suffix"]; // what an effect prints, and a translation replaces
+export const EFFECT_MIN_MS = 900; // shorter than this cannot be read
+export const EFFECT_MAX_MS = 8000;
+export const CALLOUT_MAX = 32; // characters: a label, never a sentence
+export const CLAIM_MAX = 28;
+export const STAT_LABEL_MAX = 32;
+export const FRAMES = ["browser"]; // a window bar drawn around the screen
+export const PROGRESS = ["bar", "chapters"]; // a thin line along the screen's foot
+export const TRANSITIONS = ["dissolve", "slide", "wipe"]; // how a title card arrives ("launch" look)
+export const STING_MS = 1500; // the logo alone, before the cover
+export const SHUTTER_MS = 12; // motion blur: how long the shutter stays open (about a third of a frame at 30 a second)
+// The screen inside a window bar: a card (as on the social shapes) with a bar
+// of its own above the footage. S.bar is the bar's height.
+export function framedFrame(frame) {
+  const f = frame.wide ? launchFrame(frame) : frame;
+  const bar = Math.round(f.U * 0.024);
+  const h = f.S.h - bar;
+  const w = Math.round((h * f.S.w) / f.S.h);
+  return { ...f, S: { ...f.S, x: Math.round((f.W - w) / 2), y: f.S.y + bar, w, h, bar } };
+}
+// The effects on screen at one moment of the recording, each with how far
+// through it is (0 to 1).
+export const effectsAt = (timeline, t) => (timeline.effects || []).filter((e) => t >= e.t && t < e.t + e.ms).map((e) => ({ ...e, p: (t - e.t) / e.ms }));
+// Whether an effect tied to a place is on camera for its whole length: inside
+// the crop, or (in the "launch" look) inside the detail lifted out of the screen.
+export function effectOnCamera(timeline, e) {
+  if (!e.rect) return true;
+  const cx = e.rect.x + e.rect.w / 2, cy = e.rect.y + e.rect.h / 2;
+  for (let t = e.t; t <= e.t + e.ms; t += 100) {
+    const box = timeline.look === "launch" ? liftAt(timeline, t)?.rect : cameraAt(timeline, t);
+    if (box && (cx < box.x || cy < box.y || cx > box.x + box.w || cy > box.y + box.h)) return false;
+  }
+  return true;
+}
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
@@ -2655,7 +3081,8 @@ export function localize(spec, code) {
     pronounce: l.pronounce || {},
     cover: { ...spec.cover, ...(l.cover || {}) },
     closing: spec.closing ? { ...spec.closing, ...(l.closing || {}) } : undefined,
-    scenes: (spec.scenes || []).map((s) => ({ ...s, say: l.say?.[s.id], section: s.section ? l.sections?.[s.section] : s.section })),
+    // Words an effect puts on screen (a callout's label, a claim, a stat's label) are translated by their own text.
+    scenes: (spec.scenes || []).map((s) => ({ ...s, say: l.say?.[s.id], section: s.section ? l.sections?.[s.section] : s.section, steps: (s.steps || []).map((x) => (x.do in EFFECTS ? { ...x, ...Object.fromEntries(EFFECT_WORDS.filter((k) => x[k]).map((k) => [k, l.effects?.[x[k]] ?? x[k]])) } : x)) })),
   };
 }
 // Captions are laid out word by word, left to right, with a space between
@@ -2711,6 +3138,34 @@ export function specProblems(spec) {
   if (spec.music?.volume !== undefined && !(typeof spec.music.volume === "number" && spec.music.volume > 0 && spec.music.volume <= 1)) out.push("music.volume is a number above 0 and at most 1 (0.18 when left out)");
   if (spec.backdrop !== undefined && !["paper", "accent"].includes(spec.backdrop)) out.push(`backdrop: "${spec.backdrop}" is not one of: paper, accent`);
   if (spec.look !== undefined && !LOOKS.includes(spec.look)) out.push(`look: "${spec.look}" is not one of: ${LOOKS.join(", ")}`);
+  if (spec.frame !== undefined && !FRAMES.includes(spec.frame)) out.push(`frame: "${spec.frame}" is not one of: ${FRAMES.join(", ")}`);
+  if (spec.progress !== undefined && !PROGRESS.includes(spec.progress)) out.push(`progress: "${spec.progress}" is not one of: ${PROGRESS.join(", ")}`);
+  if (spec.transition !== undefined && !TRANSITIONS.includes(spec.transition)) out.push(`transition: "${spec.transition}" is not one of: ${TRANSITIONS.join(", ")}`);
+  if (spec.transition && spec.transition !== "dissolve" && spec.look !== "launch") out.push(`transition "${spec.transition}" is how a title card arrives: it needs "look": "launch"`);
+  if (spec.motionBlur !== undefined && typeof spec.motionBlur !== "boolean") out.push("motionBlur is true or false (true when left out)");
+  // Motion graphics placed as steps: short words, a readable length, a place to point at.
+  const snaps = new Set();
+  for (const s of spec.scenes || []) {
+    (s.steps || []).forEach((x, i) => {
+      const where = `scene "${s.id}" step ${i + 1} (${x.do})`;
+      if (x.do === "snapshot") {
+        if (!x.as) out.push(`${where}: name the moment ("as": "before") so a later "compare" can show it`);
+        else snaps.add(x.as);
+      }
+      if (!(x.do in EFFECTS)) return;
+      if (x.ms !== undefined && !(typeof x.ms === "number" && x.ms >= EFFECT_MIN_MS && x.ms <= EFFECT_MAX_MS)) out.push(`${where}: "ms" is between ${EFFECT_MIN_MS} and ${EFFECT_MAX_MS}`);
+      if ((x.do === "callout" || x.do === "spotlight") && !x.target && !x.rect) out.push(`${where}: needs a "target" (or a "rect") to point at`);
+      if (x.do === "callout" && !x.text) out.push(`${where}: needs "text", the label beside the ring`);
+      if (x.do === "callout" && chars(x.text) > CALLOUT_MAX) out.push(`${where}: "${x.text}" is over ${CALLOUT_MAX} characters: a callout is a label, not a sentence`);
+      if (x.do === "claim" && !x.text) out.push(`${where}: needs "text"`);
+      if (x.do === "claim" && chars(x.text) > CLAIM_MAX) out.push(`${where}: "${x.text}" is over ${CLAIM_MAX} characters: a claim is a few large words`);
+      if (x.do === "stat" && typeof x.value !== "number") out.push(`${where}: "value" is the number to count up to`);
+      if (x.do === "stat" && x.from !== undefined && typeof x.from !== "number") out.push(`${where}: "from" is a number (0 when left out)`);
+      if (x.do === "stat" && chars(x.label) > STAT_LABEL_MAX) out.push(`${where}: label "${x.label}" is over ${STAT_LABEL_MAX} characters`);
+      if (x.do === "compare" && !snaps.has(x.with)) out.push(`${where}: no earlier "snapshot" step is named "${x.with ?? ""}"`);
+      if ([x.text, x.label, x.before, x.after].some((t) => /[–—]/.test(t || ""))) out.push(`${where}: a long dash appears in on-screen text: use a comma, colon or full stop`);
+    });
+  }
   for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
   for (const [code, l] of Object.entries(spec.languages || {})) {
     const say = (m) => out.push(`languages.${code}: ${m}`);
@@ -2722,6 +3177,7 @@ export function specProblems(spec) {
     for (const s of spec.scenes || []) {
       if (!l.say?.[s.id]) say(`scene "${s.id}" has no translated narration under "say"`);
       if (s.section && !l.sections?.[s.section]) say(`section "${s.section}" has no translation under "sections"`);
+      for (const x of s.steps || []) if (x.do in EFFECTS) for (const k of EFFECT_WORDS.slice(0, 4)) if (x[k] && !l.effects?.[x[k]]) say(`"${x[k]}" (a ${x.do} in scene "${s.id}") has no translation under "effects"`);
     }
     const local = localize(spec, code);
     const text = [local.cover?.title, local.cover?.subtitle, ...local.scenes.map((s) => s.say)].filter(Boolean).join(" ");
@@ -3180,7 +3636,7 @@ asyncio.run(main())
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, EFFECTS, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -3354,7 +3810,7 @@ const COVER = `async (cover, maxWeight) => {
     if (block.getBoundingClientRect().height <= H * 0.72 || s <= W * 0.013) break;
     t *= 0.96; s *= 0.95;
   }
-  return { variant: closing ? "closing" : "cover", logo: !!logo, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleStack: hs.fontFamily, bodyStack: body.fontFamily, titleWeight: weight };
+  return { variant: closing ? "closing" : "cover", logo: !!logo, logoSrc: logo ? logo.src : null, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleStack: hs.fontFamily, bodyStack: body.fontFamily, titleWeight: weight };
 }`;
 
 const locate = (loc) => cdp.evaluate(`(${LOCATE})(${JSON.stringify(loc)})`);
@@ -3418,6 +3874,33 @@ async function slide(name, text) {
   return made;
 }
 const coverStyle = await slide("cover", spec.cover);
+// The logo sting: the logo alone on the product's page colour, photographed
+// large, for the edit to bring in before the cover. Only with a logo to show.
+let sting = false;
+if (spec.cover.sting) {
+  if (!coverStyle.logoSrc) console.log("sting: no logo was given or found on the page, so the clip opens on the cover as usual");
+  else {
+    sting = await cdp.evaluate(`(async (src, bg) => {
+      const root = document.createElement("div");
+      root.id = "__demo_cover";
+      Object.assign(root.style, { position: "fixed", left: "0", top: "0", width: "480px", height: "320px", zIndex: "2147483647", background: bg, display: "flex", alignItems: "center", justifyContent: "center", margin: "0", padding: "0" });
+      const img = new Image();
+      img.src = src;
+      try { await img.decode(); } catch (e) { return false; }
+      Object.assign(img.style, { maxWidth: "400px", maxHeight: "240px", minHeight: "160px", width: "auto", height: "auto", objectFit: "contain" });
+      root.append(img);
+      document.documentElement.append(root);
+      return true;
+    })(${JSON.stringify(coverStyle.logoSrc)}, ${JSON.stringify(coverStyle.background)})`);
+    if (sting) {
+      await sleep(200);
+      const shot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 95, clip: { x: 0, y: 0, width: 480, height: 320, scale: 1 } });
+      writeFileSync(join(framesDir, "logo.jpg"), Buffer.from(shot.data, "base64"));
+    }
+    await cdp.evaluate('document.getElementById("__demo_cover")?.remove()');
+  }
+}
+delete coverStyle.logoSrc;
 const cover = { title: spec.cover.title, subtitle: spec.cover.subtitle, image: "cover.jpg", style: coverStyle, audio: speech.cover?.file || null, audioMs: speech.cover?.ms || 0 };
 const closing = spec.closing ? { title: spec.closing.title, subtitle: spec.closing.subtitle || "", image: "closing.jpg", style: await slide("closing", spec.closing), audio: speech.closing?.file || null, audioMs: speech.closing?.ms || 0 } : null;
 await sleep(250);
@@ -3429,6 +3912,8 @@ const cursor = [];
 const clicks = [];
 const camera = [];
 const scenes = [];
+const effects = [];
+const snaps = {};
 let cur = { x: viewport.width * 0.5, y: viewport.height * 0.55 };
 
 // Footage is a loop of full-resolution stills (viewport x DPR 2), not the
@@ -3588,6 +4073,31 @@ async function run(step, where) {
     case "key":
       await press(step.key);
       break;
+    // Motion graphics: the recorder only notes when each begins, where it
+    // points and what it says. The edit draws them (lib/stage.mjs).
+    case "snapshot":
+      snaps[step.as] = now();
+      break;
+    case "callout":
+    case "spotlight":
+    case "claim":
+    case "stat":
+    case "celebrate":
+    case "compare": {
+      const ms = step.ms ?? EFFECTS[step.do];
+      const found = step.target && !step.rect ? await onScreen(step.target, where) : null;
+      const rect = step.rect || (found ? { x: found.x, y: found.y, w: found.w, h: found.h } : null);
+      const radius = found ? found.press.radius : 0;
+      const e = { kind: step.do, t: now(), ms, rect, radius, where };
+      if (step.do === "callout" || step.do === "claim") e.text = String(step.text).trim();
+      if (step.do === "spotlight") e.pad = step.pad ?? 10;
+      if (step.do === "stat") Object.assign(e, { value: step.value, from: step.from ?? 0, prefix: step.prefix || "", suffix: step.suffix || "", label: (step.label || "").trim() });
+      if (step.do === "compare") Object.assign(e, { beforeT: snaps[step.with], before: step.before || "Before", after: step.after || "After" });
+      effects.push(e);
+      // The screen holds while the effect plays, unless the step says to carry on under it.
+      if (step.wait !== false) await sleep(ms);
+      break;
+    }
     case "scroll": {
       if (step.target) {
         const box = await onScreen(step.target, where);
@@ -3655,7 +4165,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, effects, sting, frame: spec.frame || null, address: spec.address ?? (/^https?:/i.test(spec.url || "") ? new URL(spec.url).host.replace(/^www\./, "") : ""), progress: spec.progress || null, transition: spec.transition || "dissolve", motionBlur: spec.motionBlur !== false, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {
@@ -3664,6 +4174,7 @@ for (const k of camera) {
 }
 console.log(`shape: ${shape}; cover ${coverStyle.logo ? "with the product's logo" : "without a logo"}${coverStyle.backdrop ? ", over a faint still of the product" : ""}${closing ? "; closing slide" : ""}`);
 console.log(`cover: page ${coverStyle.background}, text ${coverStyle.text}, accent ${coverStyle.accent}, title ${coverStyle.titleFont} ${coverStyle.titleWeight}, body ${coverStyle.bodyFont}`);
+for (const e of effects) console.log(`effect ${(e.t / 1000).toFixed(1)}s: ${e.kind}${e.text ? ` "${e.text}"` : ""} for ${(e.ms / 1000).toFixed(1)}s`);
 console.log(`capture OK: ${(total / 1000).toFixed(1)}s, ${frames.length} frames, ${clicks.length} clicks`);
 ````
 
@@ -3928,6 +4439,149 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
 }
 ````
 
+<!-- file: selftest/effects.json -->
+````json
+{
+  "name": "selftest-effects",
+  "cover": {
+    "title": "Find Any Project",
+    "subtitle": "Search your projects and open one to see its details.",
+    "logo": "logo.svg",
+    "sting": true
+  },
+  "closing": {
+    "title": "Try It Yourself",
+    "subtitle": "Search is at the top of the project list."
+  },
+  "captions": {
+    "style": "bar"
+  },
+  "coverage": [
+    {
+      "what": "Where the search box is",
+      "scene": "search"
+    },
+    {
+      "what": "Typing part of a name",
+      "scene": "search"
+    },
+    {
+      "what": "The list narrowing to matching projects",
+      "scene": "search"
+    },
+    {
+      "what": "Clicking a project row",
+      "scene": "open"
+    },
+    {
+      "what": "The details panel filling in on the right",
+      "scene": "open"
+    },
+    {
+      "what": "How much faster search is than scrolling",
+      "scene": "wrap"
+    }
+  ],
+  "url": "app.html",
+  "ready": "text=Projects",
+  "scenes": [
+    {
+      "id": "search",
+      "say": "Start in the project list. Type a few letters into the search box to narrow it down.",
+      "steps": [
+        {
+          "do": "focus",
+          "target": "css=#search-wrap",
+          "pad": 90
+        },
+        {
+          "do": "callout",
+          "target": "css=#search",
+          "text": "Search starts here",
+          "ms": 2000
+        },
+        {
+          "do": "type",
+          "target": "css=#search",
+          "text": "Web"
+        },
+        {
+          "do": "focus",
+          "target": "css=#list",
+          "pad": 40
+        },
+        {
+          "do": "spotlight",
+          "target": "css=#list",
+          "ms": 1800
+        }
+      ],
+      "section": "Search The Project List"
+    },
+    {
+      "id": "open",
+      "say": "Open the first project, and its details appear on the right: team, status and due date.",
+      "steps": [
+        {
+          "do": "snapshot",
+          "as": "before"
+        },
+        {
+          "do": "click",
+          "target": "text=Website Refresh"
+        },
+        {
+          "do": "focus",
+          "target": "css=#details",
+          "pad": 40
+        },
+        {
+          "do": "pause",
+          "ms": 900
+        },
+        {
+          "do": "focus",
+          "wide": true
+        },
+        {
+          "do": "compare",
+          "with": "before",
+          "ms": 3200
+        },
+        {
+          "do": "celebrate",
+          "target": "css=#details",
+          "ms": 1500
+        }
+      ],
+      "section": "Open A Project"
+    },
+    {
+      "id": "wrap",
+      "section": "Why It Matters",
+      "say": "Searching is about three times faster than scrolling the whole list.",
+      "steps": [
+        {
+          "do": "stat",
+          "value": 3,
+          "suffix": "x",
+          "label": "faster than scrolling",
+          "ms": 2600
+        },
+        {
+          "do": "claim",
+          "text": "Found in seconds",
+          "ms": 2200
+        }
+      ]
+    }
+  ],
+  "frame": "browser",
+  "address": "projects.example",
+  "progress": "chapters"
+}
+````
+
 <!-- file: selftest/languages.json -->
 ````json
 {
@@ -4042,4 +4696,9 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
     }
   }
 }
+````
+
+<!-- file: selftest/logo.svg -->
+````
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#2f6fed"/><path d="M26 50l14 14 30-32" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
 ````

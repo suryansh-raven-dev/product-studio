@@ -8,7 +8,7 @@
     {
       "name": "product-demo",
       "source": "./product-demo",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "description": "Records a narrated demo video of any web product, plus a help article, a slide deck, a GIF and a thumbnail from the same recording, in more than one language.",
       "license": "MIT",
       "keywords": [

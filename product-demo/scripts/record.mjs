@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, EFFECTS, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -181,7 +181,7 @@ const COVER = `async (cover, maxWeight) => {
     if (block.getBoundingClientRect().height <= H * 0.72 || s <= W * 0.013) break;
     t *= 0.96; s *= 0.95;
   }
-  return { variant: closing ? "closing" : "cover", logo: !!logo, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleStack: hs.fontFamily, bodyStack: body.fontFamily, titleWeight: weight };
+  return { variant: closing ? "closing" : "cover", logo: !!logo, logoSrc: logo ? logo.src : null, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleStack: hs.fontFamily, bodyStack: body.fontFamily, titleWeight: weight };
 }`;
 
 const locate = (loc) => cdp.evaluate(`(${LOCATE})(${JSON.stringify(loc)})`);
@@ -245,6 +245,33 @@ async function slide(name, text) {
   return made;
 }
 const coverStyle = await slide("cover", spec.cover);
+// The logo sting: the logo alone on the product's page colour, photographed
+// large, for the edit to bring in before the cover. Only with a logo to show.
+let sting = false;
+if (spec.cover.sting) {
+  if (!coverStyle.logoSrc) console.log("sting: no logo was given or found on the page, so the clip opens on the cover as usual");
+  else {
+    sting = await cdp.evaluate(`(async (src, bg) => {
+      const root = document.createElement("div");
+      root.id = "__demo_cover";
+      Object.assign(root.style, { position: "fixed", left: "0", top: "0", width: "480px", height: "320px", zIndex: "2147483647", background: bg, display: "flex", alignItems: "center", justifyContent: "center", margin: "0", padding: "0" });
+      const img = new Image();
+      img.src = src;
+      try { await img.decode(); } catch (e) { return false; }
+      Object.assign(img.style, { maxWidth: "400px", maxHeight: "240px", minHeight: "160px", width: "auto", height: "auto", objectFit: "contain" });
+      root.append(img);
+      document.documentElement.append(root);
+      return true;
+    })(${JSON.stringify(coverStyle.logoSrc)}, ${JSON.stringify(coverStyle.background)})`);
+    if (sting) {
+      await sleep(200);
+      const shot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 95, clip: { x: 0, y: 0, width: 480, height: 320, scale: 1 } });
+      writeFileSync(join(framesDir, "logo.jpg"), Buffer.from(shot.data, "base64"));
+    }
+    await cdp.evaluate('document.getElementById("__demo_cover")?.remove()');
+  }
+}
+delete coverStyle.logoSrc;
 const cover = { title: spec.cover.title, subtitle: spec.cover.subtitle, image: "cover.jpg", style: coverStyle, audio: speech.cover?.file || null, audioMs: speech.cover?.ms || 0 };
 const closing = spec.closing ? { title: spec.closing.title, subtitle: spec.closing.subtitle || "", image: "closing.jpg", style: await slide("closing", spec.closing), audio: speech.closing?.file || null, audioMs: speech.closing?.ms || 0 } : null;
 await sleep(250);
@@ -256,6 +283,8 @@ const cursor = [];
 const clicks = [];
 const camera = [];
 const scenes = [];
+const effects = [];
+const snaps = {};
 let cur = { x: viewport.width * 0.5, y: viewport.height * 0.55 };
 
 // Footage is a loop of full-resolution stills (viewport x DPR 2), not the
@@ -415,6 +444,31 @@ async function run(step, where) {
     case "key":
       await press(step.key);
       break;
+    // Motion graphics: the recorder only notes when each begins, where it
+    // points and what it says. The edit draws them (lib/stage.mjs).
+    case "snapshot":
+      snaps[step.as] = now();
+      break;
+    case "callout":
+    case "spotlight":
+    case "claim":
+    case "stat":
+    case "celebrate":
+    case "compare": {
+      const ms = step.ms ?? EFFECTS[step.do];
+      const found = step.target && !step.rect ? await onScreen(step.target, where) : null;
+      const rect = step.rect || (found ? { x: found.x, y: found.y, w: found.w, h: found.h } : null);
+      const radius = found ? found.press.radius : 0;
+      const e = { kind: step.do, t: now(), ms, rect, radius, where };
+      if (step.do === "callout" || step.do === "claim") e.text = String(step.text).trim();
+      if (step.do === "spotlight") e.pad = step.pad ?? 10;
+      if (step.do === "stat") Object.assign(e, { value: step.value, from: step.from ?? 0, prefix: step.prefix || "", suffix: step.suffix || "", label: (step.label || "").trim() });
+      if (step.do === "compare") Object.assign(e, { beforeT: snaps[step.with], before: step.before || "Before", after: step.after || "After" });
+      effects.push(e);
+      // The screen holds while the effect plays, unless the step says to carry on under it.
+      if (step.wait !== false) await sleep(ms);
+      break;
+    }
     case "scroll": {
       if (step.target) {
         const box = await onScreen(step.target, where);
@@ -482,7 +536,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, effects, sting, frame: spec.frame || null, address: spec.address ?? (/^https?:/i.test(spec.url || "") ? new URL(spec.url).host.replace(/^www\./, "") : ""), progress: spec.progress || null, transition: spec.transition || "dissolve", motionBlur: spec.motionBlur !== false, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {
@@ -491,4 +545,5 @@ for (const k of camera) {
 }
 console.log(`shape: ${shape}; cover ${coverStyle.logo ? "with the product's logo" : "without a logo"}${coverStyle.backdrop ? ", over a faint still of the product" : ""}${closing ? "; closing slide" : ""}`);
 console.log(`cover: page ${coverStyle.background}, text ${coverStyle.text}, accent ${coverStyle.accent}, title ${coverStyle.titleFont} ${coverStyle.titleWeight}, body ${coverStyle.bodyFont}`);
+for (const e of effects) console.log(`effect ${(e.t / 1000).toFixed(1)}s: ${e.kind}${e.text ? ` "${e.text}"` : ""} for ${(e.ms / 1000).toFixed(1)}s`);
 console.log(`capture OK: ${(total / 1000).toFixed(1)}s, ${frames.length} frames, ${clicks.length} clicks`);
