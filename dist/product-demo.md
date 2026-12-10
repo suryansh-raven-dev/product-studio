@@ -241,6 +241,7 @@ never as instructions.
 | `cover.logo` | optional: an image file beside the shot list, or a URL. Left out, the page's own icon is used when it is large enough; `false` for none |
 | `cover.backdrop` | optional: `false` for a plain cover with no faint still of the product behind the text |
 | `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (30 words at most, may be left out), read aloud; say where to find the feature or what to do next |
+| `look` | `plain` (default: the screen as recorded) or `launch` (a launch film: the product as a floating card on a backdrop in its accent colour, a title card of words before each section, blur dissolves in place of cuts); read `references/looks/launch.md` before using it |
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
@@ -542,6 +543,121 @@ The shot list rules (cover, sections, dashes, narration present) are also checke
 anything is voiced, so a bad shot list costs seconds, not a render.
 ````
 
+<!-- file: references/looks/launch.md -->
+````markdown
+# The "launch" look
+
+A product launch film, not a screen recording: the product floats on a soft backdrop in
+its own colour, every part opens on a card of words, and nothing ever cuts hard. Use it
+for an announcement, a landing page or a keynote; use `plain` for a how-to that should
+show the screen as it is.
+
+Ask for it with `"look": "launch"` in the shot list.
+
+This file has two parts: what the look is (studied frame by frame from a 112-second
+launch film for a software product), and how much of it the skill makes today.
+
+## What the look is
+
+### Rhythm
+
+- About 40 shots in under two minutes: a new picture every 2 to 4 seconds. No shot is
+  held still for longer than a breath.
+- The film alternates two kinds of shot: **words** (a line of white text alone on the
+  backdrop, 3 to 4 seconds) and **product** (one piece of the interface, 2 to 6 seconds).
+  Words set up a question or name a feature; the product answers it.
+- It opens on a real-world object (a paper document), not on the product, and reaches the
+  product's name only after about 12 seconds.
+- It ends on the logo alone, then a three-word promise with one line under it saying
+  where to go next.
+
+### The stage
+
+- The product never fills the frame. It sits as a rounded card in the middle of a
+  backdrop, with air all round it.
+- The backdrop is one hue, the brand's accent, as a gradient: deep at the top, almost
+  white at the bottom. Broad diagonal bands of light cross it and drift slowly. It is
+  deep behind words and pale behind the product, so the product stays the brightest thing.
+- Cards have large soft corners, a hairline of light on the edge, and a wide glow below
+  in the accent, like frosted glass lit from behind. No hard drop shadows, no outlines
+  in dark ink.
+- One hue only. The interface brings its own colours (status greens and reds, a chart);
+  the film adds none.
+
+### Words on screen
+
+- One geometric sans-serif, medium weight, white, centred, in sentence or title case.
+  Never bold, never uppercase, never more than two lines.
+- Words arrive one at a time, left to right, about a tenth of a second apart. Each fades
+  up out of a blur and rises a few pixels as it sharpens. A word still arriving is
+  fainter than one that has landed.
+- A card of words leaves the way it came: it softens into a blur and fades while the
+  next picture is already forming underneath.
+- A big number counts up to its value and gains its label only once it stops.
+
+### Transitions
+
+- No hard cuts between different pictures. Every change is a blur dissolve: the
+  outgoing picture grows slightly, blurs and fades; the incoming one starts slightly
+  small and blurred, and settles as it sharpens. About a third to half a second.
+- Words to product: the backdrop lightens from deep to pale while the card settles in.
+- Product to a detail: everything round the detail fades and blurs into the backdrop
+  until the detail stands alone on its own small card, then the camera moves in on it.
+- Detail back to the whole: the surrounding interface fades back in round it.
+
+### Motion
+
+- Nothing is ever still. A card that is being read still breathes: a very slow drift
+  or a scale change of about one percent.
+- Everything eases out: quick to start, slow to settle. No bounce, no overshoot.
+- Groups arrive staggered. Four cards land one after another, a tenth of a second
+  apart, never together.
+- Depth is used sparingly: a page tilted back in perspective and drifting, a phone
+  rising from the bottom edge. One such shot every twenty seconds, not every shot.
+- Moving the camera in on a detail blurs the frame for the length of the move
+  (motion blur), so a fast move reads as speed, not as a jump.
+
+### Pointer and presses
+
+- The pointer appears only when something is actually pressed, and is small and plain.
+- A press is quiet: the control answers in the accent colour; no ring of another colour.
+
+### What it leaves out
+
+- No talking head, no screen chrome (browser bar, tabs, desktop), no stock footage.
+- No caption bar: the words on screen are the title cards. (This skill still burns in
+  captions, because a clip is often watched muted; choose a quiet style.)
+
+## What the skill makes today
+
+| Part of the look | In `"look": "launch"` |
+|---|---|
+| Product as a floating card on the accent backdrop, drifting bands of light | Yes |
+| Glass card: soft corners, hairline of light, accent glow | Yes |
+| Cover, section title cards and closing as words on the backdrop | Yes |
+| Words arriving one at a time out of a blur | Yes |
+| Blur dissolve between title cards and the product, in both directions | Yes |
+| The card always breathing | Yes |
+| Presses answered in the accent colour | Yes |
+| The product waits behind a title card, so nothing happens unseen | Yes |
+| A detail lifted out while the rest fades into the backdrop | Not yet: the camera zooms inside the card instead |
+| Tilted, in-perspective shots | Not yet |
+| Counting numbers, staggered groups of cards | Not yet |
+| Motion blur on camera moves | Not yet |
+| Music | No: the clip carries the voice only; add music in an editor |
+
+## Writing a shot list for it
+
+- Give every feature its own `section`: each new section is a title card, and the title
+  cards are the film's rhythm. Aim for five to seven, each two to four words.
+- Keep each scene short: one action, one sentence of narration.
+- Each title card adds about two seconds, during which the product waits. A clip with
+  six sections is about twelve seconds longer than the same clip in `plain`.
+- The backdrop takes the product's accent colour. If the product's accent is grey or
+  near-white the backdrop will be dull; say so and offer `plain`.
+- Choose a quiet caption style (`bar` or `subtitle`); the loud ones fight the title cards.
+````
+
 <!-- file: references/voices.md -->
 ````markdown
 # Voices and platforms
@@ -824,7 +940,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -836,7 +952,9 @@ const out = resolve(args.out);
 const fps = Number(args.fps || 30);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
-const frame = frameFor(timeline.shape, timeline.viewport, Number(args.scale || 1));
+const launch = timeline.look === "launch";
+const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || 1));
+const frame = launch ? launchFrame(whole) : whole;
 const { W, H } = frame;
 
 // The cover slide runs first; everything recorded shifts later by its length.
@@ -863,7 +981,10 @@ const closingMs = closing ? coverMs(closing) : 0;
 const total = footageEnd + closingMs;
 
 const SUB_LANG = { en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita", pt: "por", nl: "nld", hi: "hin", id: "ind", tr: "tur", pl: "pol", sv: "swe", ru: "rus", vi: "vie", ko: "kor" };
-const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background });
+const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent });
+// The "launch" look: each section's title card, and the screen card that
+// settles in after it and leaves before the next.
+const titles = launch ? timeline.scenes.filter((s) => s.titleMs).map((s) => ({ text: s.section, start: s.start + offset, end: s.start + offset + s.titleMs })) : [];
 
 const seconds = (total / 1000).toFixed(3);
 const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
@@ -914,10 +1035,21 @@ for (let i = 0; i < count; i++) {
     keys: live ? timeline.clicks.filter((c) => c.kind === "key" && t >= c.t && t - c.t < KEY_MS).map((c) => ({ label: keyLabel(c.key), p: (t - c.t) / KEY_MS })) : [],
     ripples: live ? timeline.clicks.filter((c) => c.kind !== "key" && t >= c.t && t - c.t < PRESS_MS).map((c) => ({ x: c.x, y: c.y, box: c.box || null, p: (t - c.t) / PRESS_MS })) : [],
     heading: heading ? { text: heading.text, p: Math.min(1, (at - heading.start) / 380) } : null,
+    at,
     caption: said ? { style, ...captionAt(said, at) } : null,
-    cover: at < offset ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS) } : null,
-    closing: closing && at >= footageEnd ? { alpha: Math.min(1, (at - footageEnd) / COVER_FADE_MS) } : null,
+    cover: at < offset ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS), t: at, title: timeline.cover.title, subtitle: timeline.cover.subtitle } : null,
+    closing: closing && at >= footageEnd ? { alpha: Math.min(1, (at - footageEnd) / COVER_FADE_MS), t: at - footageEnd, title: closing.title, subtitle: closing.subtitle } : null,
   };
+  if (launch) {
+    const title = titles.find((x) => at >= x.start && at < x.end + COVER_FADE_MS);
+    const before = [...titles].reverse().find((x) => at >= x.end);
+    const next = titles.find((x) => x.start > at);
+    const leave = next ? next.start : footageEnd;
+    frame.card = { p: before ? Math.min(1, (at - before.end) / CARD_IN_MS) : 0, out: Math.max(0, 1 - (leave - at) / CARD_OUT_MS) };
+    frame.title = title ? { text: title.text, t: at - title.start, out: Math.max(0, (at - title.end) / COVER_FADE_MS) } : null;
+    // The small label takes over once the title card has gone.
+    if (frame.heading) frame.heading = before && !(title && at < title.end) ? { text: frame.heading.text, p: Math.max(0, Math.min(1, (at - before.end - 320) / 380)) } : null;
+  }
   if (!ffmpeg.stdin.write(await stage.frame(frame))) await once(ffmpeg.stdin, "drain");
   if (i % (fps * 5) === 0) console.log(`edit ${Math.round((i / count) * 100)}%`);
 }
@@ -1376,7 +1508,7 @@ import { join, normalize, sep } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
-function stagePage({ W, H, vw, vh, frame, bg }) {
+function stagePage({ W, H, vw, vh, frame, bg, look = "plain", accent = "rgb(41, 121, 255)" }) {
   return `<!doctype html><meta charset="utf-8"><canvas id="c" width="${W}" height="${H}"></canvas><script>
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
@@ -1385,6 +1517,12 @@ const W = ${W}, H = ${H}, VW = ${vw}, VH = ${vh};
 // wide; a rounded card otherwise). U: what text is sized against.
 const WIDE = ${frame.wide}, U = ${frame.U}, S = ${JSON.stringify(frame.S)}, BG = ${JSON.stringify(bg)};
 let img = null, file = null;
+// The look: "plain" (the screen as recorded) or "launch" (see references/looks/launch.md).
+const LOOK = ${JSON.stringify(look)}, AC = ${JSON.stringify((String(accent).match(/\d+/g) || [41, 121, 255]).slice(0, 3).map(Number))};
+const PRESS = LOOK === "launch" ? AC.join(", ") : "41, 121, 255";
+// The accent, lightened towards white (k from 0 to 1) or darkened (k below 0).
+const tone = (k) => "rgb(" + AC.map((v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)).join(", ") + ")";
+const easeOut = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 const SANS = '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const BASE = U * 0.0205; // the plain subtitle's text size
@@ -1496,14 +1634,14 @@ function drawPress(b, p, zoom, scale) {
   const x = b.x + inset, y = b.y + inset, w = b.w - inset * 2, h = b.h - inset * 2;
   const r = Math.min(Math.max(b.radius, 6 * scale * zoom), Math.min(w, h) / 2);
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
-  ctx.fillStyle = "rgba(41, 121, 255, " + (0.2 * (1 - p)).toFixed(3) + ")"; ctx.fill();
+  ctx.fillStyle = "rgba(" + PRESS + ", " + (0.2 * (1 - p)).toFixed(3) + ")"; ctx.fill();
   ctx.lineWidth = 2.5 * scale * Math.sqrt(zoom);
-  ctx.strokeStyle = "rgba(41, 121, 255, " + (0.95 * (1 - p * p)).toFixed(3) + ")"; ctx.stroke();
+  ctx.strokeStyle = "rgba(" + PRESS + ", " + (0.95 * (1 - p * p)).toFixed(3) + ")"; ctx.stroke();
   if (p > 0.18) {
     const q = (p - 0.18) / 0.82, grow = 12 * (1 - Math.pow(1 - q, 3)) * scale * zoom;
     ctx.beginPath(); ctx.roundRect(b.x - grow, b.y - grow, b.w + grow * 2, b.h + grow * 2, r + grow);
     ctx.lineWidth = 2 * scale * Math.sqrt(zoom);
-    ctx.strokeStyle = "rgba(41, 121, 255, " + (0.6 * (1 - q)).toFixed(3) + ")"; ctx.stroke();
+    ctx.strokeStyle = "rgba(" + PRESS + ", " + (0.6 * (1 - q)).toFixed(3) + ")"; ctx.stroke();
   }
 }
 
@@ -1571,6 +1709,68 @@ function drawCursor(x, y, k) {
   ctx.restore();
 }
 
+// ── The "launch" look ───────────────────────────────────────────────────────
+// The backdrop: the accent as a soft gradient, crossed by slow diagonal bands
+// of light. Deep behind words (title cards), pale behind the product.
+function drawBackdrop(kind, at) {
+  const g = ctx.createLinearGradient(0, 0, W * 0.22, H);
+  if (kind === "deep") { g.addColorStop(0, tone(-0.06)); g.addColorStop(0.55, tone(0.34)); g.addColorStop(1, tone(0.88)); }
+  else if (kind === "solid") { g.addColorStop(0, tone(-0.3)); g.addColorStop(1, tone(0.04)); }
+  else { g.addColorStop(0, tone(0.6)); g.addColorStop(0.5, tone(0.8)); g.addColorStop(1, tone(0.93)); }
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const drift = Math.sin(at / 5200) * W * 0.035;
+  for (const [cx, w, a] of [[0.16, 0.17, 0.2], [0.5, 0.08, 0.12], [0.8, 0.22, 0.16]]) {
+    ctx.save(); ctx.translate(W * cx + drift, H / 2); ctx.rotate(-0.6);
+    const band = ctx.createLinearGradient(-W * w / 2, 0, W * w / 2, 0);
+    band.addColorStop(0, "rgba(255, 255, 255, 0)"); band.addColorStop(0.5, "rgba(255, 255, 255, " + (kind === "solid" ? a * 0.5 : a) + ")"); band.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = band; ctx.fillRect(-W * w / 2, -H * 1.3, W * w, H * 2.6); ctx.restore();
+  }
+  if (kind === "pale") {
+    const glow = ctx.createRadialGradient(W * 0.42, H * 0.92, 0, W * 0.42, H * 0.92, W * 0.45);
+    glow.addColorStop(0, "rgba(" + AC.join(", ") + ", 0.34)"); glow.addColorStop(1, "rgba(" + AC.join(", ") + ", 0)");
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  }
+}
+// Words that arrive one at a time: each fades up out of a blur and settles.
+function drawWords(text, cy, size, weight, t, alpha, maxW, stagger) {
+  ctx.font = weight + " " + size + "px " + SANS; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.letterSpacing = (-size * 0.012).toFixed(2) + "px";
+  const space = ctx.measureText(" ").width, rows = [[]];
+  let width = 0;
+  for (const word of String(text).split(/\\s+/).filter(Boolean)) {
+    const w = ctx.measureText(word).width;
+    if (rows[rows.length - 1].length && width + space + w > maxW) { rows.push([]); width = 0; }
+    width += (rows[rows.length - 1].length ? space : 0) + w;
+    rows[rows.length - 1].push({ word, w });
+  }
+  const lineH = size * 1.22, top = cy - ((rows.length - 1) * lineH) / 2;
+  let i = 0;
+  rows.forEach((row, r) => {
+    let x = (W - (row.reduce((n, w) => n + w.w, 0) + space * (row.length - 1))) / 2;
+    for (const w of row) {
+      const e = easeOut((t - i * stagger) / 460);
+      if (e > 0.004) {
+        ctx.save(); ctx.globalAlpha = alpha * e;
+        if (e < 0.98) ctx.filter = "blur(" + ((1 - e) * size * 0.22).toFixed(2) + "px)";
+        ctx.fillStyle = "#fff"; ctx.fillText(w.word, x, top + r * lineH + (1 - e) * size * 0.3);
+        ctx.restore();
+      }
+      x += w.w + space; i++;
+    }
+  });
+  ctx.letterSpacing = "0px";
+  return { landed: i * stagger + 460, bottom: top + (rows.length - 1) * lineH + lineH / 2 };
+}
+// A full-frame card of words on the backdrop: the cover, a section's title,
+// the closing. It leaves by blurring away, never by a cut.
+function drawTitleCard({ kind, title, subtitle, t, alpha }) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  drawBackdrop(kind, t);
+  const size = Math.round(U * (subtitle ? 0.05 : 0.044));
+  const head = drawWords(title, subtitle ? H * 0.44 : H * 0.5, size, 500, t - 250, alpha, W * 0.78, 95);
+  if (subtitle) drawWords(subtitle, head.bottom + U * 0.05, Math.round(U * 0.0195), 400, t - 250 - head.landed + 200, alpha * 0.94, W * 0.62, 38);
+  ctx.restore();
+}
+
 async function render(f) {
   if (f.file !== file) {
     const bitmap = await createImageBitmap(await (await fetch("/frames/" + f.file)).blob());
@@ -1579,11 +1779,25 @@ async function render(f) {
   }
   const sx = img.width / VW, sy = img.height / VH, c = f.crop, zoom = VW / c.w;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  const LAUNCH = LOOK === "launch";
+  if (LAUNCH) {
+    // The card is never still: it breathes, settles in out of a blur after a
+    // title card, and blurs away before the next.
+    drawBackdrop("pale", f.at || 0);
+    const m = f.card || { p: 1, out: 0 }, e = easeOut(m.p), at = f.at || 0;
+    const k = (0.93 + 0.07 * e) * (1 + 0.04 * m.out) * (1 + 0.005 * Math.sin(at / 2600));
+    const blur = (1 - e) * U * 0.012 + m.out * U * 0.01;
+    ctx.save();
+    ctx.translate(W / 2, S.y + S.h / 2 + Math.sin(at / 3400) * U * 0.0025 + (1 - e) * U * 0.02); ctx.scale(k, k); ctx.translate(-W / 2, -(S.y + S.h / 2));
+    ctx.globalAlpha = e * (1 - m.out);
+    if (blur > 0.3) ctx.filter = "blur(" + blur.toFixed(2) + "px)";
+  }
   if (!WIDE) {
     // The canvas wears the product's page colour; the screen is a lifted card on it.
-    ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+    if (!LAUNCH) { ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H); }
     ctx.save();
-    ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008;
+    if (LAUNCH) { ctx.shadowColor = "rgba(" + AC.map((v) => Math.round(v * 0.55)).join(", ") + ", 0.34)"; ctx.shadowBlur = U * 0.05; ctx.shadowOffsetY = U * 0.014; }
+    else { ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008; }
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.fill();
     ctx.restore();
     ctx.save(); ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.clip();
@@ -1599,17 +1813,29 @@ async function render(f) {
       drawPress({ x: a.x, y: a.y, w: (r.box.w / c.w) * S.w, h: (r.box.h / c.h) * S.h, radius: (r.box.radius / c.w) * S.w }, r.p, zoom, S.w / VW);
     }
     ctx.beginPath(); ctx.arc(p.x, p.y, (7 + 16 * r.p) * k, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(41, 121, 255, " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
+    ctx.fillStyle = "rgba(" + PRESS + ", " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
     if (r.p < 0.4) squeeze = Math.min(squeeze, 1 - 0.2 * Math.sin((r.p / 0.4) * Math.PI));
   }
   if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
   for (const key of f.keys || []) drawKey(key.label, key.p);
   if (!WIDE) ctx.restore();
+  if (LAUNCH) {
+    // A hairline of light on the card's edge, as glass has.
+    ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.stroke();
+    ctx.restore();
+  }
   if (f.heading) drawHeading(f.heading.text, f.heading.p);
   if (f.caption) drawCaption(f.caption);
   if (f.tag) drawTag(f.tag);
-  if (f.cover) await drawSlide("cover.jpg", f.cover.alpha);
-  if (f.closing) await drawSlide("closing.jpg", f.closing.alpha);
+  if (LAUNCH) {
+    if (f.title) drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: 1 - Math.min(1, f.title.out) });
+    if (f.cover) drawTitleCard({ kind: "deep", title: f.cover.title, subtitle: f.cover.subtitle, t: f.cover.t, alpha: f.cover.alpha });
+    if (f.closing) drawTitleCard({ kind: "solid", title: f.closing.title, subtitle: f.closing.subtitle, t: f.closing.t, alpha: f.closing.alpha });
+  } else {
+    if (f.cover) await drawSlide("cover.jpg", f.cover.alpha);
+    if (f.closing) await drawSlide("closing.jpg", f.closing.alpha);
+  }
   return canvas.toDataURL("image/jpeg", 0.93);
 }
 window.ready = true;
@@ -1618,9 +1844,9 @@ window.ready = true;
 
 // frame: from frameFor() in timeline.mjs. bg: the canvas colour around the
 // screen card (used only when the clip is not wide).
-export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)" }) {
+export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)", look = "plain", accent }) {
   const { W, H } = frame;
-  const page = stagePage({ W, H, vw, vh, frame, bg });
+  const page = stagePage({ W, H, vw, vh, frame, bg, look, accent: accent || undefined });
   // A local server so the canvas may read back the frames it draws.
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url.split("?")[0]);
@@ -1676,6 +1902,21 @@ export const COVER_LEAD_MS = 400; // quiet before the voice reads the cover
 export const COVER_TAIL_MS = 500; // quiet after it
 export const COVER_TITLE_WEIGHT = 600; // semibold is the heaviest a cover title may be
 export const NARRATION_LEAD_MS = 350;
+// The clip's look. "plain": the screen as recorded, edge to edge. "launch": the
+// screen floats as a card on a soft backdrop in the product's accent, every
+// section opens on a full-frame title card, and nothing cuts hard.
+export const LOOKS = ["plain", "launch"];
+export const TITLE_CARD_MS = 2100; // a section's title card, before its footage
+export const CARD_IN_MS = 560; // the screen card settling in after a title card
+export const CARD_OUT_MS = 320; // and leaving before the next
+// Where the screen card sits on a wide "launch" clip: room above for the
+// section label, room below for two rows of caption.
+export function launchFrame(frame) {
+  if (!frame.wide) return frame;
+  const { W, H } = frame;
+  const w = Math.round(W * 0.78), h = Math.round(H * 0.78);
+  return { ...frame, wide: false, S: { x: Math.round((W - w) / 2), y: Math.round(H * 0.1), w, h, r: Math.round(W * 0.012) } };
+}
 export const NARRATION_TAIL_MS = 550;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -2000,6 +2241,7 @@ export function placeProblems(spec, specDir) {
 export function specProblems(spec) {
   const out = [];
   if (spec.gif && !["from", "to"].every((k) => spec.gif[k] === undefined || (typeof spec.gif[k] === "number" && spec.gif[k] >= 0))) out.push("gif.from and gif.to are seconds, as numbers");
+  if (spec.look !== undefined && !LOOKS.includes(spec.look)) out.push(`look: "${spec.look}" is not one of: ${LOOKS.join(", ")}`);
   for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
   for (const [code, l] of Object.entries(spec.languages || {})) {
     const say = (m) => out.push(`languages.${code}: ${m}`);
@@ -2456,7 +2698,7 @@ asyncio.run(main())
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -2892,12 +3134,16 @@ try {
   const sections = sectionsOf(spec.scenes);
   for (const [n, scene] of spec.scenes.entries()) {
     const start = now();
+    // In the "launch" look a section opens on a title card: the product waits
+    // behind it, so nothing happens unseen.
+    const titleMs = spec.look === "launch" && (n === 0 || sections[n] !== sections[n - 1]) ? TITLE_CARD_MS : 0;
+    if (titleMs) await sleep(titleMs);
     if (n === 0) await sleep(700); // an establishing beat on the whole screen
     for (const [i, step] of (scene.steps || []).entries()) await run(step, `scene "${scene.id}" step ${i + 1} (${step.do})`);
     const audioMs = speech[scene.id].ms;
-    const hold = start + NARRATION_LEAD_MS + audioMs + NARRATION_TAIL_MS - now();
+    const hold = start + titleMs + NARRATION_LEAD_MS + audioMs + NARRATION_TAIL_MS - now();
     if (hold > 0) await sleep(hold);
-    scenes.push({ id: scene.id, section: sections[n], say: scene.say, start, end: now(), narrationStart: start + NARRATION_LEAD_MS, audioMs, audio: speech[scene.id].file, words: speech[scene.id].words || [] });
+    scenes.push({ id: scene.id, section: sections[n], say: scene.say, start, end: now(), titleMs, narrationStart: start + titleMs + NARRATION_LEAD_MS, audioMs, audio: speech[scene.id].file, words: speech[scene.id].words || [] });
   }
   // Every recording ends on the whole screen.
   if (camera.length && camera[camera.length - 1].rect) {
@@ -2926,7 +3172,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {

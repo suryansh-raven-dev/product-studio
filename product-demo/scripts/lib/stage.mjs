@@ -8,7 +8,7 @@ import { join, normalize, sep } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
-function stagePage({ W, H, vw, vh, frame, bg }) {
+function stagePage({ W, H, vw, vh, frame, bg, look = "plain", accent = "rgb(41, 121, 255)" }) {
   return `<!doctype html><meta charset="utf-8"><canvas id="c" width="${W}" height="${H}"></canvas><script>
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
@@ -17,6 +17,12 @@ const W = ${W}, H = ${H}, VW = ${vw}, VH = ${vh};
 // wide; a rounded card otherwise). U: what text is sized against.
 const WIDE = ${frame.wide}, U = ${frame.U}, S = ${JSON.stringify(frame.S)}, BG = ${JSON.stringify(bg)};
 let img = null, file = null;
+// The look: "plain" (the screen as recorded) or "launch" (see references/looks/launch.md).
+const LOOK = ${JSON.stringify(look)}, AC = ${JSON.stringify((String(accent).match(/\d+/g) || [41, 121, 255]).slice(0, 3).map(Number))};
+const PRESS = LOOK === "launch" ? AC.join(", ") : "41, 121, 255";
+// The accent, lightened towards white (k from 0 to 1) or darkened (k below 0).
+const tone = (k) => "rgb(" + AC.map((v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)).join(", ") + ")";
+const easeOut = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 const SANS = '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const BASE = U * 0.0205; // the plain subtitle's text size
@@ -128,14 +134,14 @@ function drawPress(b, p, zoom, scale) {
   const x = b.x + inset, y = b.y + inset, w = b.w - inset * 2, h = b.h - inset * 2;
   const r = Math.min(Math.max(b.radius, 6 * scale * zoom), Math.min(w, h) / 2);
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
-  ctx.fillStyle = "rgba(41, 121, 255, " + (0.2 * (1 - p)).toFixed(3) + ")"; ctx.fill();
+  ctx.fillStyle = "rgba(" + PRESS + ", " + (0.2 * (1 - p)).toFixed(3) + ")"; ctx.fill();
   ctx.lineWidth = 2.5 * scale * Math.sqrt(zoom);
-  ctx.strokeStyle = "rgba(41, 121, 255, " + (0.95 * (1 - p * p)).toFixed(3) + ")"; ctx.stroke();
+  ctx.strokeStyle = "rgba(" + PRESS + ", " + (0.95 * (1 - p * p)).toFixed(3) + ")"; ctx.stroke();
   if (p > 0.18) {
     const q = (p - 0.18) / 0.82, grow = 12 * (1 - Math.pow(1 - q, 3)) * scale * zoom;
     ctx.beginPath(); ctx.roundRect(b.x - grow, b.y - grow, b.w + grow * 2, b.h + grow * 2, r + grow);
     ctx.lineWidth = 2 * scale * Math.sqrt(zoom);
-    ctx.strokeStyle = "rgba(41, 121, 255, " + (0.6 * (1 - q)).toFixed(3) + ")"; ctx.stroke();
+    ctx.strokeStyle = "rgba(" + PRESS + ", " + (0.6 * (1 - q)).toFixed(3) + ")"; ctx.stroke();
   }
 }
 
@@ -203,6 +209,68 @@ function drawCursor(x, y, k) {
   ctx.restore();
 }
 
+// ── The "launch" look ───────────────────────────────────────────────────────
+// The backdrop: the accent as a soft gradient, crossed by slow diagonal bands
+// of light. Deep behind words (title cards), pale behind the product.
+function drawBackdrop(kind, at) {
+  const g = ctx.createLinearGradient(0, 0, W * 0.22, H);
+  if (kind === "deep") { g.addColorStop(0, tone(-0.06)); g.addColorStop(0.55, tone(0.34)); g.addColorStop(1, tone(0.88)); }
+  else if (kind === "solid") { g.addColorStop(0, tone(-0.3)); g.addColorStop(1, tone(0.04)); }
+  else { g.addColorStop(0, tone(0.6)); g.addColorStop(0.5, tone(0.8)); g.addColorStop(1, tone(0.93)); }
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const drift = Math.sin(at / 5200) * W * 0.035;
+  for (const [cx, w, a] of [[0.16, 0.17, 0.2], [0.5, 0.08, 0.12], [0.8, 0.22, 0.16]]) {
+    ctx.save(); ctx.translate(W * cx + drift, H / 2); ctx.rotate(-0.6);
+    const band = ctx.createLinearGradient(-W * w / 2, 0, W * w / 2, 0);
+    band.addColorStop(0, "rgba(255, 255, 255, 0)"); band.addColorStop(0.5, "rgba(255, 255, 255, " + (kind === "solid" ? a * 0.5 : a) + ")"); band.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = band; ctx.fillRect(-W * w / 2, -H * 1.3, W * w, H * 2.6); ctx.restore();
+  }
+  if (kind === "pale") {
+    const glow = ctx.createRadialGradient(W * 0.42, H * 0.92, 0, W * 0.42, H * 0.92, W * 0.45);
+    glow.addColorStop(0, "rgba(" + AC.join(", ") + ", 0.34)"); glow.addColorStop(1, "rgba(" + AC.join(", ") + ", 0)");
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  }
+}
+// Words that arrive one at a time: each fades up out of a blur and settles.
+function drawWords(text, cy, size, weight, t, alpha, maxW, stagger) {
+  ctx.font = weight + " " + size + "px " + SANS; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.letterSpacing = (-size * 0.012).toFixed(2) + "px";
+  const space = ctx.measureText(" ").width, rows = [[]];
+  let width = 0;
+  for (const word of String(text).split(/\\s+/).filter(Boolean)) {
+    const w = ctx.measureText(word).width;
+    if (rows[rows.length - 1].length && width + space + w > maxW) { rows.push([]); width = 0; }
+    width += (rows[rows.length - 1].length ? space : 0) + w;
+    rows[rows.length - 1].push({ word, w });
+  }
+  const lineH = size * 1.22, top = cy - ((rows.length - 1) * lineH) / 2;
+  let i = 0;
+  rows.forEach((row, r) => {
+    let x = (W - (row.reduce((n, w) => n + w.w, 0) + space * (row.length - 1))) / 2;
+    for (const w of row) {
+      const e = easeOut((t - i * stagger) / 460);
+      if (e > 0.004) {
+        ctx.save(); ctx.globalAlpha = alpha * e;
+        if (e < 0.98) ctx.filter = "blur(" + ((1 - e) * size * 0.22).toFixed(2) + "px)";
+        ctx.fillStyle = "#fff"; ctx.fillText(w.word, x, top + r * lineH + (1 - e) * size * 0.3);
+        ctx.restore();
+      }
+      x += w.w + space; i++;
+    }
+  });
+  ctx.letterSpacing = "0px";
+  return { landed: i * stagger + 460, bottom: top + (rows.length - 1) * lineH + lineH / 2 };
+}
+// A full-frame card of words on the backdrop: the cover, a section's title,
+// the closing. It leaves by blurring away, never by a cut.
+function drawTitleCard({ kind, title, subtitle, t, alpha }) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  drawBackdrop(kind, t);
+  const size = Math.round(U * (subtitle ? 0.05 : 0.044));
+  const head = drawWords(title, subtitle ? H * 0.44 : H * 0.5, size, 500, t - 250, alpha, W * 0.78, 95);
+  if (subtitle) drawWords(subtitle, head.bottom + U * 0.05, Math.round(U * 0.0195), 400, t - 250 - head.landed + 200, alpha * 0.94, W * 0.62, 38);
+  ctx.restore();
+}
+
 async function render(f) {
   if (f.file !== file) {
     const bitmap = await createImageBitmap(await (await fetch("/frames/" + f.file)).blob());
@@ -211,11 +279,25 @@ async function render(f) {
   }
   const sx = img.width / VW, sy = img.height / VH, c = f.crop, zoom = VW / c.w;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  const LAUNCH = LOOK === "launch";
+  if (LAUNCH) {
+    // The card is never still: it breathes, settles in out of a blur after a
+    // title card, and blurs away before the next.
+    drawBackdrop("pale", f.at || 0);
+    const m = f.card || { p: 1, out: 0 }, e = easeOut(m.p), at = f.at || 0;
+    const k = (0.93 + 0.07 * e) * (1 + 0.04 * m.out) * (1 + 0.005 * Math.sin(at / 2600));
+    const blur = (1 - e) * U * 0.012 + m.out * U * 0.01;
+    ctx.save();
+    ctx.translate(W / 2, S.y + S.h / 2 + Math.sin(at / 3400) * U * 0.0025 + (1 - e) * U * 0.02); ctx.scale(k, k); ctx.translate(-W / 2, -(S.y + S.h / 2));
+    ctx.globalAlpha = e * (1 - m.out);
+    if (blur > 0.3) ctx.filter = "blur(" + blur.toFixed(2) + "px)";
+  }
   if (!WIDE) {
     // The canvas wears the product's page colour; the screen is a lifted card on it.
-    ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+    if (!LAUNCH) { ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H); }
     ctx.save();
-    ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008;
+    if (LAUNCH) { ctx.shadowColor = "rgba(" + AC.map((v) => Math.round(v * 0.55)).join(", ") + ", 0.34)"; ctx.shadowBlur = U * 0.05; ctx.shadowOffsetY = U * 0.014; }
+    else { ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008; }
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.fill();
     ctx.restore();
     ctx.save(); ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.clip();
@@ -231,17 +313,29 @@ async function render(f) {
       drawPress({ x: a.x, y: a.y, w: (r.box.w / c.w) * S.w, h: (r.box.h / c.h) * S.h, radius: (r.box.radius / c.w) * S.w }, r.p, zoom, S.w / VW);
     }
     ctx.beginPath(); ctx.arc(p.x, p.y, (7 + 16 * r.p) * k, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(41, 121, 255, " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
+    ctx.fillStyle = "rgba(" + PRESS + ", " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
     if (r.p < 0.4) squeeze = Math.min(squeeze, 1 - 0.2 * Math.sin((r.p / 0.4) * Math.PI));
   }
   if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
   for (const key of f.keys || []) drawKey(key.label, key.p);
   if (!WIDE) ctx.restore();
+  if (LAUNCH) {
+    // A hairline of light on the card's edge, as glass has.
+    ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.stroke();
+    ctx.restore();
+  }
   if (f.heading) drawHeading(f.heading.text, f.heading.p);
   if (f.caption) drawCaption(f.caption);
   if (f.tag) drawTag(f.tag);
-  if (f.cover) await drawSlide("cover.jpg", f.cover.alpha);
-  if (f.closing) await drawSlide("closing.jpg", f.closing.alpha);
+  if (LAUNCH) {
+    if (f.title) drawTitleCard({ kind: "deep", title: f.title.text, t: f.title.t, alpha: 1 - Math.min(1, f.title.out) });
+    if (f.cover) drawTitleCard({ kind: "deep", title: f.cover.title, subtitle: f.cover.subtitle, t: f.cover.t, alpha: f.cover.alpha });
+    if (f.closing) drawTitleCard({ kind: "solid", title: f.closing.title, subtitle: f.closing.subtitle, t: f.closing.t, alpha: f.closing.alpha });
+  } else {
+    if (f.cover) await drawSlide("cover.jpg", f.cover.alpha);
+    if (f.closing) await drawSlide("closing.jpg", f.closing.alpha);
+  }
   return canvas.toDataURL("image/jpeg", 0.93);
 }
 window.ready = true;
@@ -250,9 +344,9 @@ window.ready = true;
 
 // frame: from frameFor() in timeline.mjs. bg: the canvas colour around the
 // screen card (used only when the clip is not wide).
-export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)" }) {
+export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)", look = "plain", accent }) {
   const { W, H } = frame;
-  const page = stagePage({ W, H, vw, vh, frame, bg });
+  const page = stagePage({ W, H, vw, vh, frame, bg, look, accent: accent || undefined });
   // A local server so the canvas may read back the frames it draws.
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url.split("?")[0]);

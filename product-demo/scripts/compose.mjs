@@ -10,7 +10,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -22,7 +22,9 @@ const out = resolve(args.out);
 const fps = Number(args.fps || 30);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
-const frame = frameFor(timeline.shape, timeline.viewport, Number(args.scale || 1));
+const launch = timeline.look === "launch";
+const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || 1));
+const frame = launch ? launchFrame(whole) : whole;
 const { W, H } = frame;
 
 // The cover slide runs first; everything recorded shifts later by its length.
@@ -49,7 +51,10 @@ const closingMs = closing ? coverMs(closing) : 0;
 const total = footageEnd + closingMs;
 
 const SUB_LANG = { en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita", pt: "por", nl: "nld", hi: "hin", id: "ind", tr: "tur", pl: "pol", sv: "swe", ru: "rus", vi: "vie", ko: "kor" };
-const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background });
+const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent });
+// The "launch" look: each section's title card, and the screen card that
+// settles in after it and leaves before the next.
+const titles = launch ? timeline.scenes.filter((s) => s.titleMs).map((s) => ({ text: s.section, start: s.start + offset, end: s.start + offset + s.titleMs })) : [];
 
 const seconds = (total / 1000).toFixed(3);
 const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
@@ -100,10 +105,21 @@ for (let i = 0; i < count; i++) {
     keys: live ? timeline.clicks.filter((c) => c.kind === "key" && t >= c.t && t - c.t < KEY_MS).map((c) => ({ label: keyLabel(c.key), p: (t - c.t) / KEY_MS })) : [],
     ripples: live ? timeline.clicks.filter((c) => c.kind !== "key" && t >= c.t && t - c.t < PRESS_MS).map((c) => ({ x: c.x, y: c.y, box: c.box || null, p: (t - c.t) / PRESS_MS })) : [],
     heading: heading ? { text: heading.text, p: Math.min(1, (at - heading.start) / 380) } : null,
+    at,
     caption: said ? { style, ...captionAt(said, at) } : null,
-    cover: at < offset ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS) } : null,
-    closing: closing && at >= footageEnd ? { alpha: Math.min(1, (at - footageEnd) / COVER_FADE_MS) } : null,
+    cover: at < offset ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS), t: at, title: timeline.cover.title, subtitle: timeline.cover.subtitle } : null,
+    closing: closing && at >= footageEnd ? { alpha: Math.min(1, (at - footageEnd) / COVER_FADE_MS), t: at - footageEnd, title: closing.title, subtitle: closing.subtitle } : null,
   };
+  if (launch) {
+    const title = titles.find((x) => at >= x.start && at < x.end + COVER_FADE_MS);
+    const before = [...titles].reverse().find((x) => at >= x.end);
+    const next = titles.find((x) => x.start > at);
+    const leave = next ? next.start : footageEnd;
+    frame.card = { p: before ? Math.min(1, (at - before.end) / CARD_IN_MS) : 0, out: Math.max(0, 1 - (leave - at) / CARD_OUT_MS) };
+    frame.title = title ? { text: title.text, t: at - title.start, out: Math.max(0, (at - title.end) / COVER_FADE_MS) } : null;
+    // The small label takes over once the title card has gone.
+    if (frame.heading) frame.heading = before && !(title && at < title.end) ? { text: frame.heading.text, p: Math.max(0, Math.min(1, (at - before.end - 320) / 380)) } : null;
+  }
   if (!ffmpeg.stdin.write(await stage.frame(frame))) await once(ffmpeg.stdin, "drain");
   if (i % (fps * 5) === 0) console.log(`edit ${Math.round((i / count) * 100)}%`);
 }

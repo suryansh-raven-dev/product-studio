@@ -1,5 +1,13 @@
 # Changes
 
+## 1.4.0
+
+- New look, `"look": "launch"`: a launch film instead of a plain screen recording. The
+  product floats as a glass card on a backdrop in its own accent colour, each section
+  opens on a title card whose words arrive one at a time, and title cards and product
+  blur into each other in place of cuts. The style is written up in
+  `references/looks/launch.md`, with what is and is not made yet.
+
 ## 1.3.0
 
 - New output, `deck`: the same recording as a slide deck to present at your own pace. A

@@ -1,0 +1,283 @@
+{
+  "name": "explore-an-article",
+  "look": "launch",
+  "cover": {
+    "title": "Read Your Way",
+    "subtitle": "Six things every Wikipedia article can do: search, cite or download, change language, jump to a section, and set the text, width and colour of the page.",
+    "logo": false
+  },
+  "closing": {
+    "title": "Every Article, Yours",
+    "subtitle": "Search is at the top, the contents list on the left, and Appearance on the right of every page."
+  },
+  "captions": {
+    "style": "bar"
+  },
+  "coverage": [
+    {
+      "what": "Typing a topic and the suggestions appearing",
+      "scene": "search"
+    },
+    {
+      "what": "Choosing a suggestion and the article opening",
+      "scene": "open"
+    },
+    {
+      "what": "Opening the Tools menu to cite or download the article",
+      "scene": "tools"
+    },
+    {
+      "what": "Opening the list of other languages",
+      "scene": "languages"
+    },
+    {
+      "what": "Jumping to a section from the contents list",
+      "scene": "jump"
+    },
+    {
+      "what": "Making the text larger",
+      "scene": "text"
+    },
+    {
+      "what": "Widening the page",
+      "scene": "width"
+    },
+    {
+      "what": "Switching to the dark appearance",
+      "scene": "dark"
+    }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Rain",
+  "ready": "css=#searchInput",
+  "viewport": {
+    "width": 1400,
+    "height": 900
+  },
+  "scenes": [
+    {
+      "id": "search",
+      "section": "Search Any Topic",
+      "say": "Start typing in the search box, and matching articles appear underneath.",
+      "steps": [
+        {
+          "do": "focus",
+          "target": "css=#searchInput",
+          "pad": 150
+        },
+        {
+          "do": "type",
+          "target": "css=#searchInput",
+          "text": "Water cycle"
+        },
+        {
+          "do": "wait",
+          "for": "css=.cdx-menu-item"
+        },
+        {
+          "do": "focus",
+          "rect": {
+            "x": 230,
+            "y": 0,
+            "w": 640,
+            "h": 400
+          }
+        },
+        {
+          "do": "pause",
+          "ms": 700
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "say": "Pick one, and the article opens.",
+      "steps": [
+        {
+          "do": "click",
+          "target": "css=.cdx-menu-item"
+        },
+        {
+          "do": "wait",
+          "for": "css=#toc-Related_processes"
+        },
+        {
+          "do": "focus",
+          "wide": true
+        },
+        {
+          "do": "pause",
+          "ms": 900
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "section": "Cite Or Download",
+      "say": "Open Tools to cite the article, download it as a PDF, or get a short link.",
+      "steps": [
+        {
+          "do": "click",
+          "target": "css=#vector-page-tools-dropdown"
+        },
+        {
+          "do": "pause",
+          "ms": 500
+        },
+        {
+          "do": "focus",
+          "rect": {
+            "x": 700,
+            "y": 80,
+            "w": 700,
+            "h": 450
+          }
+        },
+        {
+          "do": "pause",
+          "ms": 1700
+        },
+        {
+          "do": "focus",
+          "wide": true
+        },
+        {
+          "do": "click",
+          "target": "css=#vector-page-tools-dropdown"
+        }
+      ]
+    },
+    {
+      "id": "languages",
+      "section": "Change Language",
+      "say": "The same article exists in many languages. The list is one press away.",
+      "steps": [
+        {
+          "do": "focus",
+          "wide": true
+        },
+        {
+          "do": "click",
+          "target": "css=#p-lang-btn"
+        },
+        {
+          "do": "pause",
+          "ms": 500
+        },
+        {
+          "do": "focus",
+          "rect": {
+            "x": 620,
+            "y": 80,
+            "w": 780,
+            "h": 500
+          }
+        },
+        {
+          "do": "pause",
+          "ms": 1500
+        },
+        {
+          "do": "key",
+          "key": "Escape"
+        },
+        {
+          "do": "focus",
+          "wide": true
+        }
+      ]
+    },
+    {
+      "id": "jump",
+      "section": "Jump To A Section",
+      "say": "The contents list stays on the left. Choose a section to go straight to it.",
+      "steps": [
+        {
+          "do": "focus",
+          "rect": {
+            "x": 20,
+            "y": 130,
+            "w": 620,
+            "h": 400
+          }
+        },
+        {
+          "do": "click",
+          "target": "css=#toc-Related_processes a"
+        },
+        {
+          "do": "pause",
+          "ms": 900
+        },
+        {
+          "do": "focus",
+          "wide": true
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "section": "Set The Page",
+      "say": "Under Appearance, make the text larger.",
+      "steps": [
+        {
+          "do": "focus",
+          "target": "css=label[for=\"skin-client-pref-vector-feature-custom-font-size-value-2\"]",
+          "pad": 190
+        },
+        {
+          "do": "click",
+          "target": "css=label[for=\"skin-client-pref-vector-feature-custom-font-size-value-2\"]"
+        },
+        {
+          "do": "pause",
+          "ms": 700
+        }
+      ]
+    },
+    {
+      "id": "width",
+      "say": "Let the article use the full width of the screen.",
+      "steps": [
+        {
+          "do": "click",
+          "target": "css=label[for=\"skin-client-pref-vector-feature-limited-width-value-0\"]"
+        },
+        {
+          "do": "focus",
+          "wide": true
+        },
+        {
+          "do": "pause",
+          "ms": 900
+        }
+      ]
+    },
+    {
+      "id": "dark",
+      "say": "And switch to a dark page for reading at night.",
+      "steps": [
+        {
+          "do": "focus",
+          "target": "css=label[for=\"skin-client-pref-skin-theme-value-night\"]",
+          "pad": 190
+        },
+        {
+          "do": "click",
+          "target": "css=label[for=\"skin-client-pref-skin-theme-value-night\"]"
+        },
+        {
+          "do": "pause",
+          "ms": 700
+        },
+        {
+          "do": "focus",
+          "wide": true
+        },
+        {
+          "do": "pause",
+          "ms": 1300
+        }
+      ]
+    }
+  ]
+}

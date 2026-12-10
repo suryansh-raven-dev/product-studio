@@ -74,6 +74,11 @@ Brave), Node 22 and ffmpeg; the skill checks for them and says what is missing.
 - **A help article** from the same recording: the steps as text, one picture per press
   with the pressed control outlined.
 - **A GIF** for a README, a chat message or a release note, and **a thumbnail**.
+- **Two looks.** `plain` shows the screen as it is. `launch` makes a launch film: the
+  product as a floating card on a backdrop in its own colour, a title card before each
+  part, blur dissolves in place of cuts ([the style](product-demo/references/looks/launch.md),
+  [sample clip](examples/wikipedia/explore-an-article.mp4),
+  [its shot list](examples/wikipedia/explore-an-article.json)).
 - **A slide deck** to present at your own pace: one slide per step with a looping cut of
   that moment, your narration as speaker notes, and a PDF copy to send
   ([sample PDF](examples/harbor/create-a-task-deck/deck.pdf),

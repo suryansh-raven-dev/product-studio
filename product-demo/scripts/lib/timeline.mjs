@@ -18,6 +18,21 @@ export const COVER_LEAD_MS = 400; // quiet before the voice reads the cover
 export const COVER_TAIL_MS = 500; // quiet after it
 export const COVER_TITLE_WEIGHT = 600; // semibold is the heaviest a cover title may be
 export const NARRATION_LEAD_MS = 350;
+// The clip's look. "plain": the screen as recorded, edge to edge. "launch": the
+// screen floats as a card on a soft backdrop in the product's accent, every
+// section opens on a full-frame title card, and nothing cuts hard.
+export const LOOKS = ["plain", "launch"];
+export const TITLE_CARD_MS = 2100; // a section's title card, before its footage
+export const CARD_IN_MS = 560; // the screen card settling in after a title card
+export const CARD_OUT_MS = 320; // and leaving before the next
+// Where the screen card sits on a wide "launch" clip: room above for the
+// section label, room below for two rows of caption.
+export function launchFrame(frame) {
+  if (!frame.wide) return frame;
+  const { W, H } = frame;
+  const w = Math.round(W * 0.78), h = Math.round(H * 0.78);
+  return { ...frame, wide: false, S: { x: Math.round((W - w) / 2), y: Math.round(H * 0.1), w, h, r: Math.round(W * 0.012) } };
+}
 export const NARRATION_TAIL_MS = 550;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -342,6 +357,7 @@ export function placeProblems(spec, specDir) {
 export function specProblems(spec) {
   const out = [];
   if (spec.gif && !["from", "to"].every((k) => spec.gif[k] === undefined || (typeof spec.gif[k] === "number" && spec.gif[k] >= 0))) out.push("gif.from and gif.to are seconds, as numbers");
+  if (spec.look !== undefined && !LOOKS.includes(spec.look)) out.push(`look: "${spec.look}" is not one of: ${LOOKS.join(", ")}`);
   for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
   for (const [code, l] of Object.entries(spec.languages || {})) {
     const say = (m) => out.push(`languages.${code}: ${m}`);

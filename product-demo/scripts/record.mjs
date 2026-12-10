@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -443,12 +443,16 @@ try {
   const sections = sectionsOf(spec.scenes);
   for (const [n, scene] of spec.scenes.entries()) {
     const start = now();
+    // In the "launch" look a section opens on a title card: the product waits
+    // behind it, so nothing happens unseen.
+    const titleMs = spec.look === "launch" && (n === 0 || sections[n] !== sections[n - 1]) ? TITLE_CARD_MS : 0;
+    if (titleMs) await sleep(titleMs);
     if (n === 0) await sleep(700); // an establishing beat on the whole screen
     for (const [i, step] of (scene.steps || []).entries()) await run(step, `scene "${scene.id}" step ${i + 1} (${step.do})`);
     const audioMs = speech[scene.id].ms;
-    const hold = start + NARRATION_LEAD_MS + audioMs + NARRATION_TAIL_MS - now();
+    const hold = start + titleMs + NARRATION_LEAD_MS + audioMs + NARRATION_TAIL_MS - now();
     if (hold > 0) await sleep(hold);
-    scenes.push({ id: scene.id, section: sections[n], say: scene.say, start, end: now(), narrationStart: start + NARRATION_LEAD_MS, audioMs, audio: speech[scene.id].file, words: speech[scene.id].words || [] });
+    scenes.push({ id: scene.id, section: sections[n], say: scene.say, start, end: now(), titleMs, narrationStart: start + titleMs + NARRATION_LEAD_MS, audioMs, audio: speech[scene.id].file, words: speech[scene.id].words || [] });
   }
   // Every recording ends on the whole screen.
   if (camera.length && camera[camera.length - 1].rect) {
@@ -477,7 +481,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {
