@@ -15,7 +15,7 @@ import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor } from "./lib/timeline.mjs";
+import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, localize } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -23,7 +23,7 @@ if (!specPath || (!args.port && !args.headless)) {
   console.error("usage: styles.mjs <demo.json> (--port <n> | --headless) [--work <dir>] [--clip] [--only <style>] [--shape wide|square|vertical]");
   process.exit(2);
 }
-const spec = JSON.parse(readFileSync(specPath, "utf8"));
+const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
 const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
 const viewport = { width: 1400, height: 900, ...(spec.viewport || {}) };
 mkdirSync(join(work, "frames"), { recursive: true });

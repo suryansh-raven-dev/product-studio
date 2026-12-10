@@ -203,6 +203,8 @@ list and run again. Never hand over a failing clip "as a draft", never edit the 
 | `cover.logo` | optional: an image file beside the shot list, or a URL. Left out, the page's own icon is used when it is large enough; `false` for none |
 | `cover.backdrop` | optional: `false` for a plain cover with no faint still of the product behind the text |
 | `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (30 words at most, may be left out), read aloud; say where to find the feature or what to do next |
+| `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide` (default video and thumbnail); see "More from one recording" |
+| `languages` | optional: the same clip in other languages; see "Other languages" |
 | `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
 | `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
 | `viewport` | recorded size in CSS px; footage is captured at twice that so zooms stay sharp |
@@ -234,6 +236,42 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 
 Each scene lasts as long as its steps or its narration, whichever is longer, so the voice
 never runs over the next scene.
+
+## More from one recording
+
+Ask the person which they want before recording; each comes from the same run, after the
+gate passes, and lands beside the video.
+
+- `thumbnail`: the cover slide as an image (`<clip>-thumbnail.jpg`).
+- `gif`: a silent, looping cut of the footage without the cover and closing slides
+  (`<clip>.gif`), for a README, a chat message or a release note. Trim it with
+  `"gif": { "from": 12, "to": 24 }` (seconds in the delivered clip) when only one moment
+  matters; a GIF over about 20 seconds is too heavy to share.
+- `guide`: a written help article (`<clip>-guide/guide.md` and its pictures): the section
+  headings, the narration as the text, and one picture per press with the pressed control
+  outlined, framed as the camera framed it. Read it once before handing it over:
+  narration written for the ear sometimes needs a word changed for the page.
+- One run can be asked for other outputs with `--outputs video,gif,guide`.
+
+## Other languages
+
+- Add `languages` to the shot list: one entry per language code (`es`, `fr`, `pt-BR`),
+  each holding `cover` (`title`, `subtitle`), `closing` when the clip has one, `sections`
+  (each heading as written, mapped to its translation) and `say` (narration by scene id).
+  Steps, targets and coverage are shared; only words change.
+- You write the translations. Keep each title under 4 words in that language too, and
+  show the person the translated text before recording: they approve the words.
+- `voice` is optional per language: left out, a Microsoft neural voice for that language
+  is used (see `references/voices.md`, which also covers what that sends where).
+- `make.mjs` makes the shot list's own language first, then each other language as a run
+  of its own (speech length sets the timing), named `<clip>.<code>.mp4`. `--lang es` makes
+  one language only; `--lang base` only the original.
+- Each language passes the gate on its own. Look at one frame per language: a longer
+  language can overflow a caption or heading that fitted in English.
+- Not supported yet, and refused with a clear message: languages written without spaces
+  (Chinese, Japanese, Thai) and right-to-left languages (Arabic, Hebrew).
+- The product's own screen stays in the language it is in. If the product can switch
+  language, switch it in a first scene or by `url`.
 
 ## Shapes
 

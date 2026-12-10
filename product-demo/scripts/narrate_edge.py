@@ -8,7 +8,7 @@ Microsoft's service, so it needs internet and sends the narration text (only
 the text) to Microsoft. Run by make.mjs:
     uv run --with edge-tts narrate_edge.py <demo.json> <workdir>
     python narrate_edge.py <demo.json> <workdir>      (after: pip install edge-tts)
-    python narrate_edge.py --voices                   list English neural voices
+    python narrate_edge.py --voices                   list the neural voices
 """
 import asyncio
 import json

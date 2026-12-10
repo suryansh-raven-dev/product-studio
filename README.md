@@ -1,31 +1,15 @@
 # Product Studio
 
-Skills that let a coding agent make product media: narrated demo videos, walkthroughs
-and the like, recorded from the real product. They work in Claude Code and any agent that
-reads `SKILL.md` files. Each folder is one skill and stands alone: its instructions, the
-scripts it runs, and notes it opens only when needed.
+Describe a workflow in your product, and get back a finished demo: a narrated video, a
+help article, a GIF and a thumbnail, all from one recording of the real product. No video
+editor, no screen recorder, no voice actor.
 
-| Skill | What it does |
-|---|---|
-| [product-demo](product-demo/SKILL.md) | Records a narrated demo video of any web product: cover slide, section headings, zoom in and out, captions in sixteen styles in sync with a natural voice, and a highlight on every click. macOS, Windows and Linux. |
+It is a set of skills for coding agents (Claude Code, or any agent that reads `SKILL.md`
+files). Today it holds one skill, **Product Demo**.
 
-## Product Demo
+## What it makes
 
-A skill that lets a coding agent record narrated demo videos of your product. Describe a
-workflow, and it films the real app and returns a finished clip.
-
-Every video has:
-
-- A cover slide in your product's own look
-- Section headings, so viewers know what they're watching
-- Zoom in on each action, and back out
-- A natural voiceover with captions in sync, in 16 styles
-- A highlight on every click
-
-A built-in quality check refuses to deliver a clip that misses any of these.
-
-Three clips made by the skill, with sound, recorded from the small sample app in
-[`examples/harbor`](examples/harbor). Each has its shot list beside it.
+Three clips made by the skill, with sound, recorded from a small sample app.
 
 **Create A Task** (wide): a form, a validation message, a dropdown, a confirmation, a closing slide. [Shot list](examples/harbor/create-a-task.json).
 
@@ -39,43 +23,78 @@ https://github.com/user-attachments/assets/160806a6-2be6-4175-a9ea-bf8a3399f636
 
 https://github.com/user-attachments/assets/42a8f971-0531-413e-9e35-a5f824715324
 
+## Start in two minutes
+
+In Claude Code:
+
+```
+/plugin marketplace add suryansh-raven-dev/product-studio
+```
+
+```
+/plugin install product-demo@product-studio
+```
+
+Then say what you want, in plain words:
+
+> Make a demo of how to create a task in my app. Square, for LinkedIn, with a GIF and a
+> help article too.
+
+The agent walks the workflow, shows you the caption styles on your own screen so you pick
+by eye, records, and hands back the files. You need a Chromium browser (Chrome, Edge or
+Brave), Node 22 and ffmpeg; the skill checks for them and says what is missing.
+
+## What you get
+
+- **A narrated video** with a cover slide in your product's own colours, type and logo;
+  section headings; a zoom in on each action and back out; a natural voice with captions
+  in sync; a highlight on every click; keys shown as keycaps; an optional closing slide.
+- **Three shapes:** wide for docs and decks, square and vertical for social feeds.
+- **A help article** from the same recording: the steps as text, one picture per press
+  with the pressed control outlined.
+- **A GIF** for a README, a chat message or a release note, and **a thumbnail**.
+- **Other languages** from the same steps, each with its own voice and timing.
+- **A quality check** that refuses to deliver a clip that misses any of the above.
+
+Works on macOS, Windows and Linux. Free and open source (MIT).
+
 ### Caption styles
 
-All 16 caption styles, one after another, each with its number and name (silent). The
-skill shows this sheet for your own product before recording, so you pick by eye.
+All 16 caption styles, one after another, each with its number and name (silent).
 
 ![The 16 caption styles, played in turn](examples/caption-styles.gif)
 
-Works on macOS, Windows and Linux. No video editor needed. Free and open source (MIT).
+## What it cannot do yet
 
-## Install a skill
+- Desktop and phone apps: it records web products, in a browser.
+- Languages written without spaces (Chinese, Japanese, Thai) and right-to-left languages.
+- Sign in for you: for a product behind a login, you sign in once in the recording
+  browser, yourself.
+- Background music.
 
-Copy its folder into your skills directory:
+## For the technically minded
 
-- one project: `<project>/.claude/skills/<skill>/`
-- every project: `~/.claude/skills/<skill>/`
+| Skill | Instructions | Single file |
+|---|---|---|
+| product-demo | [SKILL.md](product-demo/SKILL.md) | [dist/product-demo.md](dist/product-demo.md) |
 
-Then ask for it by name, for example `/product-demo`.
+- **Other ways to install.** Copy the `product-demo` folder into `<project>/.claude/skills/`
+  (one project) or `~/.claude/skills/` (every project). Or save `dist/product-demo.md` as
+  `<skills directory>/product-demo/SKILL.md`: its first step unpacks the rest beside it.
+- **Update.** `/plugin marketplace update product-studio`. Changes are listed in
+  [CHANGELOG.md](CHANGELOG.md).
+- **Try it without an account.** The built-in self-test records a tiny sample page:
 
-## One file instead of a folder
+  ```bash
+  node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --out demo.mp4
+  ```
 
-`dist/<skill>.md` is the same skill packed into a single file. Save it as
-`<skills directory>/<skill>/SKILL.md`; its first step unpacks the rest beside it.
-Rebuild after changing a skill:
-
-```bash
-node tools/build-single.mjs product-demo
-```
-
-## Adding a skill
-
-- One folder per skill, named like the skill, with a `SKILL.md` at its top.
-- Keep `SKILL.md` short: what the agent must know every time. Put scripts in `scripts/`
-  and anything read only sometimes in `references/`, and say in `SKILL.md` when to open it.
-- Scripts are run, not read: give each a usage line and clear error messages.
-- Give it a self-test that needs no account, and a workflow in `.github/workflows/` that
-  runs it on every system the skill claims to support.
-- No company, client or personal names anywhere in a skill.
+- **Shot lists.** A clip is described by a small JSON file: what to say, what to press,
+  where to zoom. The agent writes it; the [examples](examples/harbor) show what one looks
+  like.
+- **Tests.** Every change runs the self-test, all three shapes, a second language and the
+  example shot lists on Windows and Linux.
+- **Contributing and reporting a problem:** see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

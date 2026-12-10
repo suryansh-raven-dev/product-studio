@@ -1,7 +1,7 @@
 name: product-demo
 on:
   push:
-    paths: ["product-demo/**", "tools/**", ".github/workflows/product-demo.yml"]
+    paths: ["product-demo/**", "examples/**", "tools/**", ".claude-plugin/**", ".github/workflows/product-demo.yml"]
   workflow_dispatch:
 jobs:
   selftest:
@@ -10,7 +10,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,6 +29,20 @@ jobs:
       - name: Full clip, from the folder
         shell: pwsh
         run: node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --work work --out demo-${{ runner.os }}.mp4
+      - name: Square and vertical
+        shell: pwsh
+        run: |
+          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --shape square --work work-sq --out square-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --shape vertical --work work-v --out vertical-${{ runner.os }}.mp4
+      - name: Another language, with a help article, a GIF and a thumbnail
+        shell: pwsh
+        run: |
+          node product-demo/scripts/make.mjs product-demo/selftest/languages.json --headless --lang es --work work-l --out lang-${{ runner.os }}.mp4
+          foreach ($f in "lang-${{ runner.os }}.es.mp4", "lang-${{ runner.os }}.es.gif", "lang-${{ runner.os }}.es-thumbnail.jpg", "lang-${{ runner.os }}.es-guide/guide.md") { if (-not (Test-Path $f)) { throw "missing $f" } }
+      - name: The example shot lists (dialog, dropdown, menu, panel, keys, dark mode)
+        shell: pwsh
+        run: |
+          foreach ($n in "create-a-task", "filter-and-review", "shortcuts-in-dark-mode") { node product-demo/scripts/make.mjs examples/harbor/$n.json --headless --work "work-$n" --out "$n-${{ runner.os }}.mp4"; if ($LASTEXITCODE -ne 0) { throw "$n failed" } }
       - name: The single-file edition is up to date and unpacks
         shell: pwsh
         run: |
@@ -46,5 +60,6 @@ jobs:
         with:
           name: result-${{ runner.os }}
           path: |
-            demo-*.mp4
+            *-${{ runner.os }}*.mp4
+            *-guide/**
             work/caption-styles.jpg

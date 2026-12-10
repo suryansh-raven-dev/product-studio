@@ -10,7 +10,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -48,6 +48,7 @@ const footageEnd = timeline.total + offset;
 const closingMs = closing ? coverMs(closing) : 0;
 const total = footageEnd + closingMs;
 
+const SUB_LANG = { en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita", pt: "por", nl: "nld", hi: "hin", id: "ind", tr: "tur", pl: "pol", sv: "swe", ru: "rus", vi: "vie", ko: "kor" };
 const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background });
 
 const seconds = (total / 1000).toFixed(3);
@@ -67,7 +68,7 @@ ff.push(
   "-map", "0:v", "-map", "[a]", "-map", `${clips.length + 1}:s`,
   "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(fps),
   "-c:a", "aac", "-b:a", "160k", "-ac", "2",
-  "-c:s", "mov_text", "-metadata:s:s:0", "language=eng",
+  "-c:s", "mov_text", "-metadata:s:s:0", `language=${SUB_LANG[(timeline.lang || "en").slice(0, 2)] || "und"}`,
   // Cut by time, never -shortest: the subtitle stream would clip the ending.
   "-t", seconds, "-movflags", "+faststart", out
 );
@@ -79,8 +80,6 @@ const PRESS_MS = 560;
 // A key press has no place on screen, so the key itself is shown: a keycap
 // that drops in over the footage and fades.
 const KEY_MS = 1300;
-const KEY_NAMES = { escape: "Esc", enter: "Enter", tab: "Tab", meta: "Cmd", control: "Ctrl", alt: "Alt", shift: "Shift", arrowup: "Up", arrowdown: "Down", arrowleft: "Left", arrowright: "Right", backspace: "Delete", " ": "Space" };
-const keyLabel = (combo) => String(combo).split("+").map((k) => KEY_NAMES[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k)).join(" + ");
 const widths = [];
 for (const c of captions) c.width = +(await stage.call("measureCaption", style, captionAt(c, c.start).rows)).toFixed(3);
 const frames = timeline.frames;
@@ -116,5 +115,5 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
 console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);

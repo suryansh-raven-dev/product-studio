@@ -1,0 +1,23 @@
+{
+  "name": "product-studio",
+  "description": "Skills that let a coding agent make product media, recorded from the real product.",
+  "owner": {
+    "name": "suryansh-raven-dev"
+  },
+  "plugins": [
+    {
+      "name": "product-demo",
+      "source": "./product-demo",
+      "version": "1.1.0",
+      "description": "Records a narrated demo video of any web product, plus a help article, a GIF and a thumbnail from the same recording, in more than one language.",
+      "license": "MIT",
+      "keywords": [
+        "demo",
+        "video",
+        "screen recording",
+        "captions",
+        "voiceover"
+      ]
+    }
+  ]
+}

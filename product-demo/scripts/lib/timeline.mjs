@@ -273,9 +273,65 @@ export function sectionsOf(scenes) {
   return scenes.map((s) => (current = s.section || current));
 }
 
+// How a pressed key reads on screen and in the help article.
+const KEY_NAMES = { escape: "Esc", enter: "Enter", tab: "Tab", meta: "Cmd", control: "Ctrl", alt: "Alt", shift: "Shift", arrowup: "Up", arrowdown: "Down", arrowleft: "Left", arrowright: "Right", backspace: "Delete", " ": "Space" };
+export const keyLabel = (combo) => String(combo).split("+").map((k) => KEY_NAMES[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k)).join(" + ");
+
+// What one run can deliver besides the video.
+export const OUTPUTS = ["video", "thumbnail", "gif", "guide"];
+
+// Other languages. A shot list's "languages" holds, per language code, the
+// translated words; the steps, targets and timing rules are shared. A language
+// with no voice named takes the default below (Microsoft neural voices).
+export const LANGUAGE_VOICES = {
+  es: "es-ES-ElviraNeural", fr: "fr-FR-DeniseNeural", de: "de-DE-KatjaNeural", it: "it-IT-ElsaNeural",
+  pt: "pt-BR-FranciscaNeural", nl: "nl-NL-ColetteNeural", hi: "hi-IN-SwaraNeural", id: "id-ID-GadisNeural",
+  tr: "tr-TR-EmelNeural", pl: "pl-PL-ZofiaNeural", sv: "sv-SE-SofieNeural", ru: "ru-RU-SvetlanaNeural",
+  vi: "vi-VN-HoaiMyNeural", ko: "ko-KR-SunHiNeural",
+};
+// The shot list as one language reads it. No code: the shot list as written.
+export function localize(spec, code) {
+  if (!code || code === "base") return spec;
+  const l = spec.languages?.[code];
+  if (!l) throw new Error(`The shot list has no "${code}" under "languages" (it has: ${Object.keys(spec.languages || {}).join(", ") || "none"}).`);
+  return {
+    ...spec,
+    languages: undefined,
+    lang: code,
+    voice: l.voice || LANGUAGE_VOICES[code],
+    respell: l.respell || {},
+    pronounce: l.pronounce || {},
+    cover: { ...spec.cover, ...(l.cover || {}) },
+    closing: spec.closing ? { ...spec.closing, ...(l.closing || {}) } : undefined,
+    scenes: (spec.scenes || []).map((s) => ({ ...s, say: l.say?.[s.id], section: s.section ? l.sections?.[s.section] : s.section })),
+  };
+}
+// Captions are laid out word by word, left to right, with a space between
+// words. Scripts that work differently are refused rather than drawn wrong.
+const NO_SPACES = /[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f]/; // Japanese, Chinese, Thai
+const RIGHT_TO_LEFT = /[\u0590-\u08ff]/; // Hebrew, Arabic
+
 // What a shot list must say before anything is voiced or recorded.
 export function specProblems(spec) {
   const out = [];
+  for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
+  for (const [code, l] of Object.entries(spec.languages || {})) {
+    const say = (m) => out.push(`languages.${code}: ${m}`);
+    if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code)) say("a language is named by its code, such as es, fr or pt-BR");
+    if (!l.voice && !LANGUAGE_VOICES[code]) say("no default voice for this language: name one in \"voice\" (see references/voices.md)");
+    if (!l.cover?.title || !l.cover?.subtitle) say("cover.title and cover.subtitle need a translation");
+    if (spec.closing && !l.closing?.title) say("closing.title needs a translation");
+    if (spec.closing?.subtitle && !l.closing?.subtitle) say("closing.subtitle needs a translation");
+    for (const s of spec.scenes || []) {
+      if (!l.say?.[s.id]) say(`scene "${s.id}" has no translated narration under "say"`);
+      if (s.section && !l.sections?.[s.section]) say(`section "${s.section}" has no translation under "sections"`);
+    }
+    const local = localize(spec, code);
+    const text = [local.cover?.title, local.cover?.subtitle, ...local.scenes.map((s) => s.say)].filter(Boolean).join(" ");
+    if (NO_SPACES.test(text)) say("languages written without spaces between words (Chinese, Japanese, Thai) are not supported yet");
+    else if (RIGHT_TO_LEFT.test(text)) say("right-to-left languages (Arabic, Hebrew) are not supported yet");
+    else if (!out.some((p) => p.startsWith(`languages.${code}:`))) for (const p of specProblems(local)) if (!/^coverage|^scene ".*" shows nothing|^captions.style|^outputs|^shape/.test(p)) say(p);
+  }
   const title = words(spec.cover?.title);
   const subtitle = words(spec.cover?.subtitle);
   if (!title.length) out.push('cover.title is missing: every clip opens on a cover slide that names the workflow');

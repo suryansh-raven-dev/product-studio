@@ -1,0 +1,116 @@
+{
+  "name": "find-a-project-languages",
+  "cover": {
+    "title": "Find Any Project",
+    "subtitle": "Search your projects by name and open one to see its team, status and due date in one place."
+  },
+  "closing": {
+    "title": "Try It Yourself",
+    "subtitle": "Search is at the top of the project list."
+  },
+  "captions": {
+    "style": "bar"
+  },
+  "coverage": [
+    {
+      "what": "Where the search box is",
+      "scene": "search"
+    },
+    {
+      "what": "Typing part of a name",
+      "scene": "search"
+    },
+    {
+      "what": "The list narrowing to matching projects",
+      "scene": "search"
+    },
+    {
+      "what": "Clicking a project row",
+      "scene": "open"
+    },
+    {
+      "what": "The details panel filling in on the right",
+      "scene": "open"
+    }
+  ],
+  "url": "app.html",
+  "ready": "text=Projects",
+  "viewport": {
+    "width": 1400,
+    "height": 900
+  },
+  "scenes": [
+    {
+      "id": "search",
+      "say": "Start in the project list. Type a few letters into the search box to narrow it down.",
+      "steps": [
+        {
+          "do": "focus",
+          "target": "css=#search-wrap",
+          "pad": 90
+        },
+        {
+          "do": "type",
+          "target": "css=#search",
+          "text": "Web"
+        },
+        {
+          "do": "focus",
+          "target": "css=#list",
+          "pad": 40
+        }
+      ],
+      "section": "Search The Project List"
+    },
+    {
+      "id": "open",
+      "say": "Open the first project, and its details appear on the right: team, status and due date.",
+      "steps": [
+        {
+          "do": "click",
+          "target": "text=Website Refresh"
+        },
+        {
+          "do": "focus",
+          "target": "css=#details",
+          "pad": 40
+        },
+        {
+          "do": "pause",
+          "ms": 1200
+        },
+        {
+          "do": "focus",
+          "wide": true
+        }
+      ],
+      "section": "Open A Project"
+    }
+  ],
+  "outputs": [
+    "video",
+    "thumbnail",
+    "gif",
+    "guide"
+  ],
+  "languages": {
+    "es": {
+      "cover": {
+        "title": "Encuentra Cualquier Proyecto",
+        "subtitle": "Busca tus proyectos por nombre y abre uno para ver su equipo, estado y fecha de entrega en un solo lugar."
+      },
+      "closing": {
+        "title": "Pruébalo Tú Mismo",
+        "subtitle": "La búsqueda está arriba de la lista de proyectos."
+      },
+      "sections": {
+        "Search The Project List": "Busca En La Lista",
+        "Open A Project": "Abre Un Proyecto"
+      },
+      "say": {
+        "search": "Empieza en la lista de proyectos. Escribe unas letras en el cuadro de búsqueda para acotarla.",
+        "open": "Abre el primer proyecto y sus detalles aparecen a la derecha: equipo, estado y fecha de entrega."
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+# Contributing
+
+Fixes, new skills and reports of clips that came out wrong are all welcome.
+
+## Reporting a problem
+
+Open an issue with the "A clip failed or looked wrong" form. The most useful things to
+attach are the lines the run printed (above all the `gate` lines) and, when you can share
+it, the shot list. Leave out anything private: narration text, product names, screenshots
+of real data.
+
+## Changing a skill
+
+1. Run its self-test before and after your change (no account needed):
+
+   ```bash
+   node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --out demo.mp4
+   ```
+
+   It must end in `gate PASS`. Watch the clip too: the gate checks rules, not taste.
+2. Rebuild the single-file copy, or the tests fail:
+
+   ```bash
+   node tools/build-single.mjs product-demo
+   ```
+
+3. Open a pull request. The tests run the self-test on Windows and Linux.
+
+## Adding a skill
+
+- One folder per skill, named like the skill, with a `SKILL.md` at its top.
+- Keep `SKILL.md` short: what the agent must know every time. Put scripts in `scripts/`
+  and anything read only sometimes in `references/`, and say in `SKILL.md` when to open it.
+- Scripts are run, not read: give each a usage line and clear error messages.
+- Give it a self-test that needs no account, and a workflow in `.github/workflows/` that
+  runs it on every system the skill claims to support.
+- Add it to `.claude-plugin/marketplace.json` and to the table in the README.
+- No company, client or personal names anywhere in a skill.

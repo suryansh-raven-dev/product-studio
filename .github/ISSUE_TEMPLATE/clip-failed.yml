@@ -1,0 +1,38 @@
+name: A clip failed or looked wrong
+description: The run stopped, the gate failed, or the delivered clip is not right.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Leave out anything private (narration text, product names, screenshots of real data).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What the run printed
+      description: The last lines, above all any line starting with FAIL or "gate".
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [macOS, Windows, Linux]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From CHANGELOG.md, or the commit you installed.
+  - type: textarea
+    id: shotlist
+    attributes:
+      label: Shot list (optional)
+      render: json

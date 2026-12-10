@@ -19,6 +19,24 @@
   voice on a Mac: the person picks one once in System Settings > Accessibility > Read &
   Speak > System voice.
 
+## Other languages
+
+A language in the shot list's `languages` with no `voice` takes this Microsoft neural
+voice. Name another in that language's `voice` to change it (list them with `--voices`).
+
+| Code | Voice | Code | Voice |
+|---|---|---|---|
+| es | es-ES-ElviraNeural | hi | hi-IN-SwaraNeural |
+| fr | fr-FR-DeniseNeural | id | id-ID-GadisNeural |
+| de | de-DE-KatjaNeural | tr | tr-TR-EmelNeural |
+| it | it-IT-ElsaNeural | pl | pl-PL-ZofiaNeural |
+| pt | pt-BR-FranciscaNeural | sv | sv-SE-SofieNeural |
+| nl | nl-NL-ColetteNeural | ru | ru-RU-SvetlanaNeural |
+| vi | vi-VN-HoaiMyNeural | ko | ko-KR-SunHiNeural |
+
+On a machine without fonts for a script (a bare Linux server and Hindi, say) captions
+draw as empty boxes: install a font for that script first.
+
 ## Platforms
 
 The self-test passes on macOS (both voices), Windows and Linux (neural voice, headless).

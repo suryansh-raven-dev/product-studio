@@ -2,41 +2,55 @@
 // One command for the whole run: voice, record, edit, gate. Stops at the first
 // step that fails, so a clip that reaches "gate PASS" has all three guarantees.
 //   node make.mjs <demo.json> (--port 9333 | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical]
+//                [--outputs video,thumbnail,gif,guide] [--lang <code>|base]
 //   node make.mjs <demo.json> --clean        delete the work folder when the clip is approved
-import { readFileSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, dirname, resolve } from "node:path";
 import { tmpdir, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "./lib/cdp.mjs";
-import { specProblems, coverSay } from "./lib/timeline.mjs";
+import { specProblems, coverSay, localize, OUTPUTS } from "./lib/timeline.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
 if (!specPath) {
-  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] | --clean");
+  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] [--outputs video,thumbnail,gif,guide] [--lang <code>|base] | --clean");
   process.exit(2);
 }
-const spec = JSON.parse(readFileSync(specPath, "utf8"));
-if (!/^[a-z0-9][a-z0-9-]*$/.test(spec.name || "")) throw new Error('The shot list needs a "name" in lowercase-with-dashes.');
-const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
-const out = resolve(args.out || join(homedir(), "Downloads", `${spec.name}-demo.mp4`));
+const whole = JSON.parse(readFileSync(specPath, "utf8"));
+if (!/^[a-z0-9][a-z0-9-]*$/.test(whole.name || "")) throw new Error('The shot list needs a "name" in lowercase-with-dashes.');
+const codes = Object.keys(whole.languages || {});
+const lang = args.lang && args.lang !== "base" ? String(args.lang) : null;
+const tag = (path, code) => (code ? path.replace(/(\.mp4)?$/i, `.${code}$1`) : path);
+const baseWork = resolve(args.work || join(tmpdir(), "product-demo", whole.name));
+const baseOut = resolve(args.out || join(homedir(), "Downloads", `${whole.name}-demo.mp4`));
+const work = lang ? `${baseWork}.${lang}` : baseWork;
+const out = tag(baseOut, lang);
 
 if (args.clean) {
-  rmSync(work, { recursive: true, force: true });
-  console.log(`Removed ${work}`);
+  for (const w of [baseWork, ...codes.map((c) => `${baseWork}.${c}`)]) rmSync(w, { recursive: true, force: true });
+  console.log(`Removed ${baseWork}${codes.length ? ` and its ${codes.length} language folders` : ""}`);
   process.exit(0);
 }
 if (!args.port && !args.headless) {
   console.error("Say where to record: --port <n> (the signed-in recording browser) or --headless (no sign-in needed).");
   process.exit(2);
 }
-const problems = specProblems(spec);
+const problems = specProblems(whole);
 if (problems.length) {
   console.error(`The shot list is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   process.exit(1);
 }
+const outputs = args.outputs ? String(args.outputs).split(",").map((o) => o.trim()).filter(Boolean) : whole.outputs || ["video", "thumbnail"];
+for (const o of outputs) {
+  if (!OUTPUTS.includes(o)) {
+    console.error(`--outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
+    process.exit(2);
+  }
+}
+const spec = localize(whole, lang);
 mkdirSync(work, { recursive: true });
 const step = (label, cmd, argv) => {
   console.log(`\n== ${label}`);
@@ -59,7 +73,38 @@ if (neural) {
   if (has("uv")) step("voice", "uv", ["run", "--quiet", "--with", "edge-tts", script, voiced, work]);
   else step("voice", has("python3") ? "python3" : "python", [script, voiced, work]);
 } else step("voice", "swift", [join(here, "narrate.swift"), voiced, work]);
-step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : [])]);
+step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : []), ...(lang ? ["--lang", lang] : [])]);
 step("edit", "node", [join(here, "compose.mjs"), "--work", work, "--out", out, ...(args.fps ? ["--fps", String(args.fps)] : []), ...(args.scale ? ["--scale", String(args.scale)] : [])]);
 step("gate", "node", [join(here, "check.mjs"), "--work", work]);
+
+// The same recording, in its other forms. Only after the gate has passed.
+const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
+if (outputs.includes("thumbnail")) {
+  const cover = join(work, "frames", "cover.jpg");
+  if (existsSync(cover)) {
+    copyFileSync(cover, beside("-thumbnail.jpg"));
+    console.log(`\nthumbnail OK: ${beside("-thumbnail.jpg")}`);
+  }
+}
+if (outputs.includes("gif")) {
+  // Silent and looping, for a README, a chat message or a release note: the
+  // footage alone, without the cover and closing slides.
+  const edit = JSON.parse(readFileSync(join(work, "edit.json"), "utf8"));
+  const from = whole.gif?.from ?? edit.offset / 1000;
+  const to = whole.gif?.to ?? edit.footageEnd / 1000;
+  const width = Math.min(edit.width, edit.width >= edit.height ? 720 : 480);
+  step("gif", "ffmpeg", ["-y", "-loglevel", "error", "-ss", String(from), "-t", String(Math.max(1, to - from)), "-i", out, "-vf", `fps=10,scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, "-loop", "0", beside(".gif")]);
+  console.log(`gif OK: ${beside(".gif")}`);
+}
+if (outputs.includes("guide")) step("guide", "node", [join(here, "guide.mjs"), "--work", work, "--out", beside("-guide")]);
 console.log(`\nWork folder (delete with --clean once approved): ${work}`);
+
+// Then each other language: the same steps, its own voice, words and timing.
+if (!args.lang && codes.length) {
+  const pass = process.argv.slice(3).filter((a, i, all) => !["--work", "--out"].includes(a) && !["--work", "--out"].includes(all[i - 1]));
+  for (const code of codes) {
+    console.log(`\n==== language: ${code}`);
+    const r = spawnSync("node", [fileURLToPath(import.meta.url), specPath, ...pass, "--work", baseWork, "--out", baseOut, "--lang", code], { stdio: "inherit" });
+    if (r.status !== 0) process.exit(r.status || 1);
+  }
+}

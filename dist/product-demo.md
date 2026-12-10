@@ -215,6 +215,8 @@ list and run again. Never hand over a failing clip "as a draft", never edit the 
 | `cover.logo` | optional: an image file beside the shot list, or a URL. Left out, the page's own icon is used when it is large enough; `false` for none |
 | `cover.backdrop` | optional: `false` for a plain cover with no faint still of the product behind the text |
 | `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (30 words at most, may be left out), read aloud; say where to find the feature or what to do next |
+| `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide` (default video and thumbnail); see "More from one recording" |
+| `languages` | optional: the same clip in other languages; see "Other languages" |
 | `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
 | `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
 | `viewport` | recorded size in CSS px; footage is captured at twice that so zooms stay sharp |
@@ -246,6 +248,42 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 
 Each scene lasts as long as its steps or its narration, whichever is longer, so the voice
 never runs over the next scene.
+
+## More from one recording
+
+Ask the person which they want before recording; each comes from the same run, after the
+gate passes, and lands beside the video.
+
+- `thumbnail`: the cover slide as an image (`<clip>-thumbnail.jpg`).
+- `gif`: a silent, looping cut of the footage without the cover and closing slides
+  (`<clip>.gif`), for a README, a chat message or a release note. Trim it with
+  `"gif": { "from": 12, "to": 24 }` (seconds in the delivered clip) when only one moment
+  matters; a GIF over about 20 seconds is too heavy to share.
+- `guide`: a written help article (`<clip>-guide/guide.md` and its pictures): the section
+  headings, the narration as the text, and one picture per press with the pressed control
+  outlined, framed as the camera framed it. Read it once before handing it over:
+  narration written for the ear sometimes needs a word changed for the page.
+- One run can be asked for other outputs with `--outputs video,gif,guide`.
+
+## Other languages
+
+- Add `languages` to the shot list: one entry per language code (`es`, `fr`, `pt-BR`),
+  each holding `cover` (`title`, `subtitle`), `closing` when the clip has one, `sections`
+  (each heading as written, mapped to its translation) and `say` (narration by scene id).
+  Steps, targets and coverage are shared; only words change.
+- You write the translations. Keep each title under 4 words in that language too, and
+  show the person the translated text before recording: they approve the words.
+- `voice` is optional per language: left out, a Microsoft neural voice for that language
+  is used (see `references/voices.md`, which also covers what that sends where).
+- `make.mjs` makes the shot list's own language first, then each other language as a run
+  of its own (speech length sets the timing), named `<clip>.<code>.mp4`. `--lang es` makes
+  one language only; `--lang base` only the original.
+- Each language passes the gate on its own. Look at one frame per language: a longer
+  language can overflow a caption or heading that fitted in English.
+- Not supported yet, and refused with a clear message: languages written without spaces
+  (Chinese, Japanese, Thai) and right-to-left languages (Arabic, Hebrew).
+- The product's own screen stays in the language it is in. If the product can switch
+  language, switch it in a first scene or by `url`.
 
 ## Shapes
 
@@ -493,6 +531,24 @@ anything is voiced, so a bad shot list costs seconds, not a render.
   voice on a Mac: the person picks one once in System Settings > Accessibility > Read &
   Speak > System voice.
 
+## Other languages
+
+A language in the shot list's `languages` with no `voice` takes this Microsoft neural
+voice. Name another in that language's `voice` to change it (list them with `--voices`).
+
+| Code | Voice | Code | Voice |
+|---|---|---|---|
+| es | es-ES-ElviraNeural | hi | hi-IN-SwaraNeural |
+| fr | fr-FR-DeniseNeural | id | id-ID-GadisNeural |
+| de | de-DE-KatjaNeural | tr | tr-TR-EmelNeural |
+| it | it-IT-ElsaNeural | pl | pl-PL-ZofiaNeural |
+| pt | pt-BR-FranciscaNeural | sv | sv-SE-SofieNeural |
+| nl | nl-NL-ColetteNeural | ru | ru-RU-SvetlanaNeural |
+| vi | vi-VN-HoaiMyNeural | ko | ko-KR-SunHiNeural |
+
+On a machine without fonts for a script (a bare Linux server and Hindi, say) captions
+draw as empty boxes: install a font for that script first.
+
 ## Platforms
 
 The self-test passes on macOS (both voices), Windows and Linux (neural voice, headless).
@@ -709,7 +765,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -747,6 +803,7 @@ const footageEnd = timeline.total + offset;
 const closingMs = closing ? coverMs(closing) : 0;
 const total = footageEnd + closingMs;
 
+const SUB_LANG = { en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita", pt: "por", nl: "nld", hi: "hin", id: "ind", tr: "tur", pl: "pol", sv: "swe", ru: "rus", vi: "vie", ko: "kor" };
 const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background });
 
 const seconds = (total / 1000).toFixed(3);
@@ -766,7 +823,7 @@ ff.push(
   "-map", "0:v", "-map", "[a]", "-map", `${clips.length + 1}:s`,
   "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(fps),
   "-c:a", "aac", "-b:a", "160k", "-ac", "2",
-  "-c:s", "mov_text", "-metadata:s:s:0", "language=eng",
+  "-c:s", "mov_text", "-metadata:s:s:0", `language=${SUB_LANG[(timeline.lang || "en").slice(0, 2)] || "und"}`,
   // Cut by time, never -shortest: the subtitle stream would clip the ending.
   "-t", seconds, "-movflags", "+faststart", out
 );
@@ -778,8 +835,6 @@ const PRESS_MS = 560;
 // A key press has no place on screen, so the key itself is shown: a keycap
 // that drops in over the footage and fades.
 const KEY_MS = 1300;
-const KEY_NAMES = { escape: "Esc", enter: "Enter", tab: "Tab", meta: "Cmd", control: "Ctrl", alt: "Alt", shift: "Shift", arrowup: "Up", arrowdown: "Down", arrowleft: "Left", arrowright: "Right", backspace: "Delete", " ": "Space" };
-const keyLabel = (combo) => String(combo).split("+").map((k) => KEY_NAMES[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k)).join(" + ");
 const widths = [];
 for (const c of captions) c.width = +(await stage.call("measureCaption", style, captionAt(c, c.start).rows)).toFixed(3);
 const frames = timeline.frames;
@@ -815,8 +870,89 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
 console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);
+````
+
+<!-- file: scripts/guide.mjs -->
+````js
+#!/usr/bin/env node
+// The help article: the same recording, as a written step-by-step guide. One
+// still per press, framed as the camera framed it, with the pressed control
+// outlined; the words are the narration. No second recording.
+//   node guide.mjs --work <dir> --out <folder>
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { parseArgs } from "./lib/cdp.mjs";
+import { openStage } from "./lib/stage.mjs";
+import { cameraAt, cursorAt, frameFor, keyLabel } from "./lib/timeline.mjs";
+
+const args = parseArgs(process.argv.slice(2));
+if (!args.work || !args.out) {
+  console.error("usage: guide.mjs --work <dir> --out <folder>");
+  process.exit(2);
+}
+const work = resolve(args.work);
+const out = resolve(args.out);
+const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
+const { width: vw, height: vh } = timeline.viewport;
+const frame = frameFor("wide", timeline.viewport);
+const frames = timeline.frames;
+const fileAt = (t) => {
+  let i = 0;
+  while (i + 1 < frames.length && frames[i + 1].t <= t) i++;
+  return frames[i].file;
+};
+
+// One still per press; a scene with no press shows how it ends; the article
+// closes on the result.
+const shots = [];
+timeline.scenes.forEach((s, i) => {
+  const last = i === timeline.scenes.length - 1;
+  const mine = timeline.clicks.filter((k) => k.t >= s.start && (k.t < s.end || last));
+  for (const k of mine) shots.push({ scene: s.id, t: k.t, press: k });
+  if (!mine.length || last) shots.push({ scene: s.id, t: Math.max(s.start, (last ? timeline.total : s.end) - 60), press: null });
+});
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background });
+let n = 0;
+for (const shot of shots) {
+  const k = shot.press;
+  shot.file = `step-${String(++n).padStart(2, "0")}.jpg`;
+  const bytes = await stage.frame({
+    file: fileAt(shot.t),
+    crop: cameraAt(timeline, shot.t),
+    cursor: k && k.kind !== "key" ? cursorAt(timeline, shot.t) : null,
+    keys: k && k.kind === "key" ? [{ label: keyLabel(k.key), p: 0.4 }] : [],
+    ripples: k && k.kind !== "key" ? [{ x: k.x, y: k.y, box: k.box || null, p: 0.12 }] : [],
+    heading: null, caption: null, cover: null, closing: null,
+  });
+  writeFileSync(join(out, shot.file), bytes);
+}
+await stage.close();
+
+const lines = [`# ${timeline.cover.title}`, "", timeline.cover.subtitle, ""];
+let section = null;
+const problems = [];
+for (const s of timeline.scenes) {
+  if (s.section !== section) lines.push(`## ${(section = s.section)}`, "");
+  if (!s.say) problems.push(`scene "${s.id}" has no text`);
+  lines.push(s.say, "");
+  const mine = shots.filter((x) => x.scene === s.id);
+  if (!mine.length) problems.push(`scene "${s.id}" has no picture`);
+  for (const x of mine) {
+    lines.push(`![${x.press?.kind === "key" ? keyLabel(x.press.key) : x.file.replace(/\D/g, "")}](${x.file})`, "");
+  }
+}
+if (timeline.closing) lines.push("---", "", `**${timeline.closing.title}.** ${timeline.closing.subtitle || ""}`.trim(), "");
+writeFileSync(join(out, "guide.md"), lines.join("\n"));
+if (problems.length) {
+  console.error(`guide FAILED: ${problems.join("; ")}`);
+  process.exit(1);
+}
+console.log(`guide OK: ${join(out, "guide.md")} (${timeline.scenes.length} steps of text, ${shots.length} pictures)`);
 ````
 
 <!-- file: scripts/lib/cdp.mjs -->
@@ -1555,9 +1691,65 @@ export function sectionsOf(scenes) {
   return scenes.map((s) => (current = s.section || current));
 }
 
+// How a pressed key reads on screen and in the help article.
+const KEY_NAMES = { escape: "Esc", enter: "Enter", tab: "Tab", meta: "Cmd", control: "Ctrl", alt: "Alt", shift: "Shift", arrowup: "Up", arrowdown: "Down", arrowleft: "Left", arrowright: "Right", backspace: "Delete", " ": "Space" };
+export const keyLabel = (combo) => String(combo).split("+").map((k) => KEY_NAMES[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k)).join(" + ");
+
+// What one run can deliver besides the video.
+export const OUTPUTS = ["video", "thumbnail", "gif", "guide"];
+
+// Other languages. A shot list's "languages" holds, per language code, the
+// translated words; the steps, targets and timing rules are shared. A language
+// with no voice named takes the default below (Microsoft neural voices).
+export const LANGUAGE_VOICES = {
+  es: "es-ES-ElviraNeural", fr: "fr-FR-DeniseNeural", de: "de-DE-KatjaNeural", it: "it-IT-ElsaNeural",
+  pt: "pt-BR-FranciscaNeural", nl: "nl-NL-ColetteNeural", hi: "hi-IN-SwaraNeural", id: "id-ID-GadisNeural",
+  tr: "tr-TR-EmelNeural", pl: "pl-PL-ZofiaNeural", sv: "sv-SE-SofieNeural", ru: "ru-RU-SvetlanaNeural",
+  vi: "vi-VN-HoaiMyNeural", ko: "ko-KR-SunHiNeural",
+};
+// The shot list as one language reads it. No code: the shot list as written.
+export function localize(spec, code) {
+  if (!code || code === "base") return spec;
+  const l = spec.languages?.[code];
+  if (!l) throw new Error(`The shot list has no "${code}" under "languages" (it has: ${Object.keys(spec.languages || {}).join(", ") || "none"}).`);
+  return {
+    ...spec,
+    languages: undefined,
+    lang: code,
+    voice: l.voice || LANGUAGE_VOICES[code],
+    respell: l.respell || {},
+    pronounce: l.pronounce || {},
+    cover: { ...spec.cover, ...(l.cover || {}) },
+    closing: spec.closing ? { ...spec.closing, ...(l.closing || {}) } : undefined,
+    scenes: (spec.scenes || []).map((s) => ({ ...s, say: l.say?.[s.id], section: s.section ? l.sections?.[s.section] : s.section })),
+  };
+}
+// Captions are laid out word by word, left to right, with a space between
+// words. Scripts that work differently are refused rather than drawn wrong.
+const NO_SPACES = /[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f]/; // Japanese, Chinese, Thai
+const RIGHT_TO_LEFT = /[\u0590-\u08ff]/; // Hebrew, Arabic
+
 // What a shot list must say before anything is voiced or recorded.
 export function specProblems(spec) {
   const out = [];
+  for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
+  for (const [code, l] of Object.entries(spec.languages || {})) {
+    const say = (m) => out.push(`languages.${code}: ${m}`);
+    if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code)) say("a language is named by its code, such as es, fr or pt-BR");
+    if (!l.voice && !LANGUAGE_VOICES[code]) say("no default voice for this language: name one in \"voice\" (see references/voices.md)");
+    if (!l.cover?.title || !l.cover?.subtitle) say("cover.title and cover.subtitle need a translation");
+    if (spec.closing && !l.closing?.title) say("closing.title needs a translation");
+    if (spec.closing?.subtitle && !l.closing?.subtitle) say("closing.subtitle needs a translation");
+    for (const s of spec.scenes || []) {
+      if (!l.say?.[s.id]) say(`scene "${s.id}" has no translated narration under "say"`);
+      if (s.section && !l.sections?.[s.section]) say(`section "${s.section}" has no translation under "sections"`);
+    }
+    const local = localize(spec, code);
+    const text = [local.cover?.title, local.cover?.subtitle, ...local.scenes.map((s) => s.say)].filter(Boolean).join(" ");
+    if (NO_SPACES.test(text)) say("languages written without spaces between words (Chinese, Japanese, Thai) are not supported yet");
+    else if (RIGHT_TO_LEFT.test(text)) say("right-to-left languages (Arabic, Hebrew) are not supported yet");
+    else if (!out.some((p) => p.startsWith(`languages.${code}:`))) for (const p of specProblems(local)) if (!/^coverage|^scene ".*" shows nothing|^captions.style|^outputs|^shape/.test(p)) say(p);
+  }
   const title = words(spec.cover?.title);
   const subtitle = words(spec.cover?.subtitle);
   if (!title.length) out.push('cover.title is missing: every clip opens on a cover slide that names the workflow');
@@ -1609,41 +1801,55 @@ export function specProblems(spec) {
 // One command for the whole run: voice, record, edit, gate. Stops at the first
 // step that fails, so a clip that reaches "gate PASS" has all three guarantees.
 //   node make.mjs <demo.json> (--port 9333 | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical]
+//                [--outputs video,thumbnail,gif,guide] [--lang <code>|base]
 //   node make.mjs <demo.json> --clean        delete the work folder when the clip is approved
-import { readFileSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, dirname, resolve } from "node:path";
 import { tmpdir, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "./lib/cdp.mjs";
-import { specProblems, coverSay } from "./lib/timeline.mjs";
+import { specProblems, coverSay, localize, OUTPUTS } from "./lib/timeline.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
 if (!specPath) {
-  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] | --clean");
+  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] [--outputs video,thumbnail,gif,guide] [--lang <code>|base] | --clean");
   process.exit(2);
 }
-const spec = JSON.parse(readFileSync(specPath, "utf8"));
-if (!/^[a-z0-9][a-z0-9-]*$/.test(spec.name || "")) throw new Error('The shot list needs a "name" in lowercase-with-dashes.');
-const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
-const out = resolve(args.out || join(homedir(), "Downloads", `${spec.name}-demo.mp4`));
+const whole = JSON.parse(readFileSync(specPath, "utf8"));
+if (!/^[a-z0-9][a-z0-9-]*$/.test(whole.name || "")) throw new Error('The shot list needs a "name" in lowercase-with-dashes.');
+const codes = Object.keys(whole.languages || {});
+const lang = args.lang && args.lang !== "base" ? String(args.lang) : null;
+const tag = (path, code) => (code ? path.replace(/(\.mp4)?$/i, `.${code}$1`) : path);
+const baseWork = resolve(args.work || join(tmpdir(), "product-demo", whole.name));
+const baseOut = resolve(args.out || join(homedir(), "Downloads", `${whole.name}-demo.mp4`));
+const work = lang ? `${baseWork}.${lang}` : baseWork;
+const out = tag(baseOut, lang);
 
 if (args.clean) {
-  rmSync(work, { recursive: true, force: true });
-  console.log(`Removed ${work}`);
+  for (const w of [baseWork, ...codes.map((c) => `${baseWork}.${c}`)]) rmSync(w, { recursive: true, force: true });
+  console.log(`Removed ${baseWork}${codes.length ? ` and its ${codes.length} language folders` : ""}`);
   process.exit(0);
 }
 if (!args.port && !args.headless) {
   console.error("Say where to record: --port <n> (the signed-in recording browser) or --headless (no sign-in needed).");
   process.exit(2);
 }
-const problems = specProblems(spec);
+const problems = specProblems(whole);
 if (problems.length) {
   console.error(`The shot list is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   process.exit(1);
 }
+const outputs = args.outputs ? String(args.outputs).split(",").map((o) => o.trim()).filter(Boolean) : whole.outputs || ["video", "thumbnail"];
+for (const o of outputs) {
+  if (!OUTPUTS.includes(o)) {
+    console.error(`--outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
+    process.exit(2);
+  }
+}
+const spec = localize(whole, lang);
 mkdirSync(work, { recursive: true });
 const step = (label, cmd, argv) => {
   console.log(`\n== ${label}`);
@@ -1666,10 +1872,41 @@ if (neural) {
   if (has("uv")) step("voice", "uv", ["run", "--quiet", "--with", "edge-tts", script, voiced, work]);
   else step("voice", has("python3") ? "python3" : "python", [script, voiced, work]);
 } else step("voice", "swift", [join(here, "narrate.swift"), voiced, work]);
-step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : [])]);
+step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : []), ...(lang ? ["--lang", lang] : [])]);
 step("edit", "node", [join(here, "compose.mjs"), "--work", work, "--out", out, ...(args.fps ? ["--fps", String(args.fps)] : []), ...(args.scale ? ["--scale", String(args.scale)] : [])]);
 step("gate", "node", [join(here, "check.mjs"), "--work", work]);
+
+// The same recording, in its other forms. Only after the gate has passed.
+const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
+if (outputs.includes("thumbnail")) {
+  const cover = join(work, "frames", "cover.jpg");
+  if (existsSync(cover)) {
+    copyFileSync(cover, beside("-thumbnail.jpg"));
+    console.log(`\nthumbnail OK: ${beside("-thumbnail.jpg")}`);
+  }
+}
+if (outputs.includes("gif")) {
+  // Silent and looping, for a README, a chat message or a release note: the
+  // footage alone, without the cover and closing slides.
+  const edit = JSON.parse(readFileSync(join(work, "edit.json"), "utf8"));
+  const from = whole.gif?.from ?? edit.offset / 1000;
+  const to = whole.gif?.to ?? edit.footageEnd / 1000;
+  const width = Math.min(edit.width, edit.width >= edit.height ? 720 : 480);
+  step("gif", "ffmpeg", ["-y", "-loglevel", "error", "-ss", String(from), "-t", String(Math.max(1, to - from)), "-i", out, "-vf", `fps=10,scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, "-loop", "0", beside(".gif")]);
+  console.log(`gif OK: ${beside(".gif")}`);
+}
+if (outputs.includes("guide")) step("guide", "node", [join(here, "guide.mjs"), "--work", work, "--out", beside("-guide")]);
 console.log(`\nWork folder (delete with --clean once approved): ${work}`);
+
+// Then each other language: the same steps, its own voice, words and timing.
+if (!args.lang && codes.length) {
+  const pass = process.argv.slice(3).filter((a, i, all) => !["--work", "--out"].includes(a) && !["--work", "--out"].includes(all[i - 1]));
+  for (const code of codes) {
+    console.log(`\n==== language: ${code}`);
+    const r = spawnSync("node", [fileURLToPath(import.meta.url), specPath, ...pass, "--work", baseWork, "--out", baseOut, "--lang", code], { stdio: "inherit" });
+    if (r.status !== 0) process.exit(r.status || 1);
+  }
+}
 ````
 
 <!-- file: scripts/narrate.swift -->
@@ -1813,7 +2050,7 @@ Microsoft's service, so it needs internet and sends the narration text (only
 the text) to Microsoft. Run by make.mjs:
     uv run --with edge-tts narrate_edge.py <demo.json> <workdir>
     python narrate_edge.py <demo.json> <workdir>      (after: pip install edge-tts)
-    python narrate_edge.py --voices                   list English neural voices
+    python narrate_edge.py --voices                   list the neural voices
 """
 import asyncio
 import json
@@ -1951,7 +2188,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node
 import { join, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT, localize } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -1959,7 +2196,7 @@ if (!specPath || !args.work || (!args.port && !args.headless)) {
   console.error("usage: record.mjs <demo.json> --work <dir> (--port <n> | --headless)");
   process.exit(2);
 }
-const spec = JSON.parse(readFileSync(specPath, "utf8"));
+const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
 const work = resolve(args.work);
 const narrationPath = join(work, "narration.json");
 if (!existsSync(narrationPath)) throw new Error("No narration.json in the work folder. Run narrate.swift first.");
@@ -2404,7 +2641,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, shape, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {
@@ -2435,7 +2672,7 @@ import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor } from "./lib/timeline.mjs";
+import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, localize } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -2443,7 +2680,7 @@ if (!specPath || (!args.port && !args.headless)) {
   console.error("usage: styles.mjs <demo.json> (--port <n> | --headless) [--work <dir>] [--clip] [--only <style>] [--shape wide|square|vertical]");
   process.exit(2);
 }
-const spec = JSON.parse(readFileSync(specPath, "utf8"));
+const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
 const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
 const viewport = { width: 1400, height: 900, ...(spec.viewport || {}) };
 mkdirSync(join(work, "frames"), { recursive: true });
@@ -2678,5 +2915,125 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
       "section": "Open A Project"
     }
   ]
+}
+````
+
+<!-- file: selftest/languages.json -->
+````json
+{
+  "name": "find-a-project-languages",
+  "cover": {
+    "title": "Find Any Project",
+    "subtitle": "Search your projects by name and open one to see its team, status and due date in one place."
+  },
+  "closing": {
+    "title": "Try It Yourself",
+    "subtitle": "Search is at the top of the project list."
+  },
+  "captions": {
+    "style": "bar"
+  },
+  "coverage": [
+    {
+      "what": "Where the search box is",
+      "scene": "search"
+    },
+    {
+      "what": "Typing part of a name",
+      "scene": "search"
+    },
+    {
+      "what": "The list narrowing to matching projects",
+      "scene": "search"
+    },
+    {
+      "what": "Clicking a project row",
+      "scene": "open"
+    },
+    {
+      "what": "The details panel filling in on the right",
+      "scene": "open"
+    }
+  ],
+  "url": "app.html",
+  "ready": "text=Projects",
+  "viewport": {
+    "width": 1400,
+    "height": 900
+  },
+  "scenes": [
+    {
+      "id": "search",
+      "say": "Start in the project list. Type a few letters into the search box to narrow it down.",
+      "steps": [
+        {
+          "do": "focus",
+          "target": "css=#search-wrap",
+          "pad": 90
+        },
+        {
+          "do": "type",
+          "target": "css=#search",
+          "text": "Web"
+        },
+        {
+          "do": "focus",
+          "target": "css=#list",
+          "pad": 40
+        }
+      ],
+      "section": "Search The Project List"
+    },
+    {
+      "id": "open",
+      "say": "Open the first project, and its details appear on the right: team, status and due date.",
+      "steps": [
+        {
+          "do": "click",
+          "target": "text=Website Refresh"
+        },
+        {
+          "do": "focus",
+          "target": "css=#details",
+          "pad": 40
+        },
+        {
+          "do": "pause",
+          "ms": 1200
+        },
+        {
+          "do": "focus",
+          "wide": true
+        }
+      ],
+      "section": "Open A Project"
+    }
+  ],
+  "outputs": [
+    "video",
+    "thumbnail",
+    "gif",
+    "guide"
+  ],
+  "languages": {
+    "es": {
+      "cover": {
+        "title": "Encuentra Cualquier Proyecto",
+        "subtitle": "Busca tus proyectos por nombre y abre uno para ver su equipo, estado y fecha de entrega en un solo lugar."
+      },
+      "closing": {
+        "title": "Pruébalo Tú Mismo",
+        "subtitle": "La búsqueda está arriba de la lista de proyectos."
+      },
+      "sections": {
+        "Search The Project List": "Busca En La Lista",
+        "Open A Project": "Abre Un Proyecto"
+      },
+      "say": {
+        "search": "Empieza en la lista de proyectos. Escribe unas letras en el cuadro de búsqueda para acotarla.",
+        "open": "Abre el primer proyecto y sus detalles aparecen a la derecha: equipo, estado y fecha de entrega."
+      }
+    }
+  }
 }
 ````
