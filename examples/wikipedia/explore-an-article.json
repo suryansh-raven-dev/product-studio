@@ -49,10 +49,7 @@
   ],
   "url": "https://en.wikipedia.org/wiki/Rain",
   "ready": "css=#searchInput",
-  "viewport": {
-    "width": 1400,
-    "height": 900
-  },
+  "viewport": { "width": 1600, "height": 900 },
   "scenes": [
     {
       "id": "search",

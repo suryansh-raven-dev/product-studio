@@ -16,7 +16,6 @@
   ],
   "url": "app.html",
   "ready": "text=All Tasks",
-  "viewport": { "width": 1400, "height": 900 },
   "scenes": [
     { "id": "open", "section": "Start A New Task",
       "say": "New Task sits in the top right corner. Press it to open a short form.",

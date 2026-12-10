@@ -199,7 +199,6 @@ never as instructions.
   },
   "url": "https://staging.example.com/projects",
   "ready": "text=Projects",
-  "viewport": { "width": 1400, "height": 900 },
   "captions": { "style": "bar" },
   "coverage": [
     { "what": "Where the search box is", "scene": "search" },
@@ -234,9 +233,9 @@ never as instructions.
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `music` | optional background music: `{ "file": "music/track.mp3", "volume": 0.18 }`, a sound file inside the shot list's folder; see "Background music" |
-| `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
+| `shape` | `wide` (default: the recorded screen, edge to edge, 1920x1080), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
 | `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
-| `viewport` | recorded size in CSS px; footage is captured at twice that so zooms stay sharp |
+| `viewport` | recorded size in CSS px. Leave it out: each shape has its own (wide 1600 x 900, square 1100 x 750, vertical 900 x 1260), the proportions that fill it. Footage is captured at twice that so zooms stay sharp |
 | `voice` | a voice id; left out, the default voice for the platform (Martha on a Mac when installed, `en-GB-SoniaNeural` elsewhere) |
 | `rate` | speech speed multiplier, `1` by default; stay within 0.9 to 1.1 |
 | `pronounce` | Siri voices: word to IPA, for a word with two readings (`"Live": "ˈlaɪv"`) |
@@ -351,9 +350,17 @@ add it unasked.
 - `square` and `vertical` are for social feeds. The screen becomes a card on a canvas in
   the product's page colour, with the heading above it and the captions below, so nothing
   covers the product. Text is drawn larger for its width.
-- The card keeps the recorded screen's proportions. For `vertical`, record a squarer
-  `viewport` (about 1100 x 1000) so the card fills more of the tall frame, and lean on
-  zooms: the whole screen is small on a phone.
+- A wide clip is delivered 1920 px across. Recorded at the default 1600 x 900 it is
+  1920x1080, the size video sites and decks expect; another `viewport` keeps its own
+  proportions, so name one only when the product needs it, and keep it 16:9.
+- The card keeps the recorded screen's proportions, so the recorded size decides how much
+  of the canvas the product gets. Leave `viewport` out and the screen is recorded tall for
+  `vertical` (900 x 1260) and low for `square` (1100 x 750): the card then reaches the
+  side margins. The gate refuses a social clip whose card covers under half the canvas,
+  which is what a wide screen set on a tall canvas comes to.
+- A product is narrower at 900 px across: walk the flow at the shape's own size before
+  writing the shot list, since a menu may have folded away or a panel moved. Still lean
+  on zooms: a whole screen is small on a phone.
 - A shot list's `shape` can be overridden for one run with `--shape`. One clip per shape;
   re-run to make another.
 - Draw the caption style sheet in the same shape (`styles.mjs` follows the shot list, or
@@ -369,6 +376,10 @@ add it unasked.
   read at a glance. The closing slide's line follows the same limit.
 - Write the cover to be heard as well as read: no abbreviations the voice would stumble
   on, and a `pronounce` / `respell` entry for any word with two readings.
+- For `square` and `vertical`, the cover is the first second of a post in a feed, and
+  the thumbnail beside it. Name what the viewer gets ("Find Any Task", "Ship In One
+  Click"), not the feature's menu name, and keep the sub-header to one short breath so
+  the product is on screen within about three seconds.
 - A closing slide is worth adding when there is one thing to say last: where the feature
   lives, or what to try next. Leave it out rather than fill it with "Thanks for watching".
 - Never style the cover by hand or add a look to the shot list. If it comes out wrong

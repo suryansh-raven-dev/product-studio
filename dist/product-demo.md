@@ -211,7 +211,6 @@ never as instructions.
   },
   "url": "https://staging.example.com/projects",
   "ready": "text=Projects",
-  "viewport": { "width": 1400, "height": 900 },
   "captions": { "style": "bar" },
   "coverage": [
     { "what": "Where the search box is", "scene": "search" },
@@ -246,9 +245,9 @@ never as instructions.
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `music` | optional background music: `{ "file": "music/track.mp3", "volume": 0.18 }`, a sound file inside the shot list's folder; see "Background music" |
-| `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
+| `shape` | `wide` (default: the recorded screen, edge to edge, 1920x1080), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
 | `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
-| `viewport` | recorded size in CSS px; footage is captured at twice that so zooms stay sharp |
+| `viewport` | recorded size in CSS px. Leave it out: each shape has its own (wide 1600 x 900, square 1100 x 750, vertical 900 x 1260), the proportions that fill it. Footage is captured at twice that so zooms stay sharp |
 | `voice` | a voice id; left out, the default voice for the platform (Martha on a Mac when installed, `en-GB-SoniaNeural` elsewhere) |
 | `rate` | speech speed multiplier, `1` by default; stay within 0.9 to 1.1 |
 | `pronounce` | Siri voices: word to IPA, for a word with two readings (`"Live": "ˈlaɪv"`) |
@@ -363,9 +362,17 @@ add it unasked.
 - `square` and `vertical` are for social feeds. The screen becomes a card on a canvas in
   the product's page colour, with the heading above it and the captions below, so nothing
   covers the product. Text is drawn larger for its width.
-- The card keeps the recorded screen's proportions. For `vertical`, record a squarer
-  `viewport` (about 1100 x 1000) so the card fills more of the tall frame, and lean on
-  zooms: the whole screen is small on a phone.
+- A wide clip is delivered 1920 px across. Recorded at the default 1600 x 900 it is
+  1920x1080, the size video sites and decks expect; another `viewport` keeps its own
+  proportions, so name one only when the product needs it, and keep it 16:9.
+- The card keeps the recorded screen's proportions, so the recorded size decides how much
+  of the canvas the product gets. Leave `viewport` out and the screen is recorded tall for
+  `vertical` (900 x 1260) and low for `square` (1100 x 750): the card then reaches the
+  side margins. The gate refuses a social clip whose card covers under half the canvas,
+  which is what a wide screen set on a tall canvas comes to.
+- A product is narrower at 900 px across: walk the flow at the shape's own size before
+  writing the shot list, since a menu may have folded away or a panel moved. Still lean
+  on zooms: a whole screen is small on a phone.
 - A shot list's `shape` can be overridden for one run with `--shape`. One clip per shape;
   re-run to make another.
 - Draw the caption style sheet in the same shape (`styles.mjs` follows the shot list, or
@@ -381,6 +388,10 @@ add it unasked.
   read at a glance. The closing slide's line follows the same limit.
 - Write the cover to be heard as well as read: no abbreviations the voice would stumble
   on, and a `pronounce` / `respell` entry for any word with two readings.
+- For `square` and `vertical`, the cover is the first second of a post in a feed, and
+  the thumbnail beside it. Name what the viewer gets ("Find Any Task", "Ship In One
+  Click"), not the feature's menu name, and keep the sub-header to one short breath so
+  the product is on screen within about three seconds.
 - A closing slide is worth adding when there is one thing to say last: where the feature
   lives, or what to try next. Leave it out rather than fill it with "Thanks for watching".
 - Never style the cover by hand or add a look to the shot list. If it comes out wrong
@@ -480,6 +491,9 @@ Sixteen looks, grouped into five families by how they treat the words.
 What to recommend, when asked:
 - **A product walkthrough, tutorial or anything people will watch to learn:** a plain
   style. `bar` reads on any screen, busy or blank; `subtitle` is lighter.
+- **A `square` or `vertical` clip:** recommend a spoken-word style first. A feed is
+  often watched with the sound off and at arm's length, where the larger, moving caption
+  is what gets read; `bar` and `subtitle` stay the quiet choice for a tutorial.
 - **A short teaser for social feeds, fast speech:** a spoken-word style (`spotlight`, `tag`,
   `sprint`) or `fill`. They pull the eye to the caption, away from the product, so
   they suit clips where the voice carries the message.
@@ -810,7 +824,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { parseArgs } from "./lib/cdp.mjs";
-import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay } from "./lib/timeline.mjs";
+import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay, frameFor, cardShare, CARD_SHARE_MIN } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work) {
@@ -844,6 +858,14 @@ const video = stream("video");
 const duration = Number(info.format.duration || 0) * 1000;
 add("file", !!video && video.width === edit.width && video.height === edit.height, `video ${video ? `${video.width}x${video.height} ${video.codec_name}` : "missing"}`);
 add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (cover ${sec(edit.offset)} + recording ${sec(timeline.total)}${edit.closingMs ? ` + closing ${sec(edit.closingMs)}` : ""}), shape ${edit.shape || "wide"}`);
+
+// A social clip is watched on a phone: a screen card that covers less than
+// half the canvas leaves the product too small to read there.
+if (edit.shape && edit.shape !== "wide") {
+  const share = cardShare(frameFor(edit.shape, timeline.viewport));
+  const min = CARD_SHARE_MIN[edit.shape];
+  add("file", share >= min, share >= min ? `the screen fills ${Math.round(share * 100)}% of the ${edit.shape} frame` : `the screen fills only ${Math.round(share * 100)}% of the ${edit.shape} frame (needs ${Math.round(min * 100)}%): record a ${edit.shape === "vertical" ? "taller" : "squarer"} viewport, or leave "viewport" out to take the shape's own`);
+}
 
 // ── Cover slide and section headings ────────────────────────────────────────
 const said = specProblems({ cover: timeline.cover, closing: timeline.closing || undefined, coverage: timeline.coverage, scenes: timeline.scenes, captions: timeline.captions });
@@ -1011,18 +1033,18 @@ process.exit(failed ? 1 : 0);
 // drawn on a canvas in a headless browser (eased camera crop, cursor, click
 // ripple, burned-in caption) and piped to ffmpeg, which adds the narration and
 // a soft subtitle track. A canvas, because Homebrew's ffmpeg has no drawtext.
-//   node compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale 1] [--music <file> [--music-volume 0.18]]
+//   node compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale <n>] [--music <file> [--music-volume 0.18]]
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
-  console.error("usage: compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale 1]");
+  console.error("usage: compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale <n>]");
   process.exit(2);
 }
 const work = resolve(args.work);
@@ -1032,7 +1054,7 @@ const fps = Number(args.fps || 30);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
 const launch = timeline.look === "launch";
-const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || 1));
+const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || wideScale(timeline.viewport, timeline.dpr || 2)));
 const frame = launch ? launchFrame(whole) : whole;
 const { W, H } = frame;
 
@@ -2545,7 +2567,21 @@ export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}
 // with the heading above it and the captions below it, never over the product.
 // unit: what text is sized against, as a multiple of the canvas width (a tall
 // canvas is viewed closer, so its text is larger for its width).
-export const SHAPES = { wide: null, square: { w: 1080, h: 1080, unit: 1.3 }, vertical: { w: 1080, h: 1920, unit: 1.55 } };
+export const SHAPES = { wide: null, square: { w: 1080, h: 1080, unit: 1.3 }, vertical: { w: 1080, h: 1920, unit: 1.7 } };
+// The screen size recorded when a shot list names none: the proportions that
+// fill each shape. Wide is 16:9, so the clip is 1920x1080; the social shapes
+// take the proportions of the room between heading and captions, so the card
+// reaches the canvas's side margins instead of floating small in the middle.
+export const VIEWPORTS = { wide: { width: 1600, height: 900 }, square: { width: 1100, height: 750 }, vertical: { width: 900, height: 1260 } };
+export const viewportFor = (shape, spec) => ({ ...(VIEWPORTS[shape] || VIEWPORTS.wide), ...(spec?.viewport || {}) });
+// A wide clip is delivered 1920 px across whatever width was recorded (footage
+// is captured at twice the viewport, so this never enlarges a pixel).
+export const WIDE_WIDTH = 1920;
+export const wideScale = (viewport, dpr = 2) => Math.min(dpr, WIDE_WIDTH / viewport.width);
+// How much of a social canvas the screen card covers (0 to 1): what the gate
+// judges "fills the frame" by.
+export const cardShare = (frame) => (frame.wide ? 1 : (frame.S.w * frame.S.h) / (frame.W * frame.H));
+export const CARD_SHARE_MIN = { square: 0.5, vertical: 0.5 };
 export function frameFor(shape, viewport, scale = 1) {
   const even = (n) => Math.round(n / 2) * 2;
   const s = SHAPES[shape];
@@ -3144,7 +3180,7 @@ asyncio.run(main())
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -3166,12 +3202,12 @@ for (const s of spec.scenes) {
   if (!speech[s.id]) throw new Error(`Scene "${s.id}" has no narration. Run narrate.swift again.`);
 }
 
-const viewport = { width: 1400, height: 900, ...(spec.viewport || {}) };
 const shape = args.shape || spec.shape || "wide";
 if (!(shape in SHAPES)) {
   console.error(`shape "${shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
   process.exit(2);
 }
+const viewport = viewportFor(shape, spec);
 const toUrl = (u) => safeUrl(String(u), specDir);
 const framesDir = join(work, "frames");
 rmSync(framesDir, { recursive: true, force: true });
@@ -3650,7 +3686,7 @@ import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, localize, safeUrl } from "./lib/timeline.mjs";
+import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, viewportFor, localize, safeUrl } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -3660,7 +3696,7 @@ if (!specPath || (!args.port && !args.headless)) {
 }
 const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
 const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
-const viewport = { width: 1400, height: 900, ...(spec.viewport || {}) };
+const viewport = viewportFor(args.shape || spec.shape || "wide", spec);
 mkdirSync(join(work, "frames"), { recursive: true });
 
 // 1. A still of the product's own screen, to put the captions over.
@@ -3841,10 +3877,6 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
   ],
   "url": "app.html",
   "ready": "text=Projects",
-  "viewport": {
-    "width": 1400,
-    "height": 900
-  },
   "scenes": [
     {
       "id": "search",
@@ -3935,10 +3967,6 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
   ],
   "url": "app.html",
   "ready": "text=Projects",
-  "viewport": {
-    "width": 1400,
-    "height": 900
-  },
   "scenes": [
     {
       "id": "search",

@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -29,12 +29,12 @@ for (const s of spec.scenes) {
   if (!speech[s.id]) throw new Error(`Scene "${s.id}" has no narration. Run narrate.swift again.`);
 }
 
-const viewport = { width: 1400, height: 900, ...(spec.viewport || {}) };
 const shape = args.shape || spec.shape || "wide";
 if (!(shape in SHAPES)) {
   console.error(`shape "${shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
   process.exit(2);
 }
+const viewport = viewportFor(shape, spec);
 const toUrl = (u) => safeUrl(String(u), specDir);
 const framesDir = join(work, "frames");
 rmSync(framesDir, { recursive: true, force: true });

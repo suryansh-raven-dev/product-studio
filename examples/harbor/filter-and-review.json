@@ -15,7 +15,6 @@
   ],
   "url": "app.html",
   "ready": "text=All Tasks",
-  "viewport": { "width": 1200, "height": 900 },
   "scenes": [
     { "id": "filter", "section": "Filter By Status",
       "say": "Open the Status menu and choose Blocked. The list narrows and the count updates.",
@@ -53,7 +52,7 @@
       "steps": [
         { "do": "click", "target": "css=.tabs button[data-t=\"activity\"]" },
         { "do": "pause", "ms": 1300 },
-        { "do": "focus", "target": "css=#d-close", "pad": 220 },
+        { "do": "focus", "target": "css=#d-close", "pad": 150 },
         { "do": "click", "target": "css=#d-close" },
         { "do": "focus", "wide": true }
       ] }

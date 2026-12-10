@@ -1,49 +1,30 @@
 # Product Studio
 
 Describe a workflow in your product, and get back a finished demo: a narrated video, a
-help article, a slide deck, a GIF and a thumbnail, all from one recording of the real product. No video
-editor, no screen recorder, no voice actor.
+help article, a slide deck, a GIF and a thumbnail, all from one recording of the real
+product. No video editor, no screen recorder, no voice actor.
 
-It is a set of skills for AI agents: Claude Code, Codex, Cursor, Gemini CLI, or any agent
-that can run commands on your computer and read a `SKILL.md` file. Today it holds one
-skill, **Product Demo**.
+![A demo made by Product Studio: sending a request in Hoppscotch](examples/hoppscotch/send-a-request.gif)
 
-## Contents
+*Made from one sentence: "Show how to send a request." The full clip, with voice, is
+[below](#what-it-makes).*
 
-0. [Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini)
-1. [What it makes](#what-it-makes)
-2. [Start in two minutes](#start-in-two-minutes)
-3. [What you get](#what-you-get)
-4. [What it is built with](#what-it-is-built-with)
-5. [How it is put together](#how-it-is-put-together)
-6. [Folder layout](#folder-layout)
-7. [How it works, step by step](#how-it-works-step-by-step)
-8. [Install what it needs](#install-what-it-needs)
-9. [Things you can ask for](#things-you-can-ask-for)
-10. [What you get back](#what-you-get-back)
-11. [When something goes wrong](#when-something-goes-wrong)
-12. [What people use it for](#what-people-use-it-for)
-13. [What it cannot do yet](#what-it-cannot-do-yet)
-14. [For the technically minded](#for-the-technically-minded)
+**One recording, three shapes.** Wide for YouTube, docs and decks (1920x1080), square for
+LinkedIn, vertical for Reels and Shorts.
 
-## Use it in a chat app (ChatGPT, Claude, Gemini)
+| Wide | Square | Vertical |
+|:---:|:---:|:---:|
+| <img src="examples/stills/wide.jpg" alt="A wide clip in the launch look" height="250"> | <img src="examples/stills/square.jpg" alt="A square clip" height="250"> | <img src="examples/stills/vertical.jpg" alt="A vertical clip" height="250"> |
 
-No coding tools needed. A chat app cannot open your product, so you record the screen
-yourself and the assistant polishes it:
+**And the rest of the post, from the same recording:** a
+[help article](examples/hoppscotch/guide/guide.md), a
+[slide deck](examples/harbor/create-a-task-deck/deck.pdf), a
+[GIF](examples/hoppscotch/send-a-request.gif) and a thumbnail.
 
-1. Paste this repository's link.
-2. Drop a screen recording of the workflow.
-3. Say what it shows: "This is how to create a task. Make it a tidy demo with captions."
-
-The assistant follows [CHAT.md](CHAT.md) and edits the recording with one small script,
-[chat/chat_video.py](chat/chat_video.py): a cover card, trimmed steps, zooms, headings,
-captions and a closing card. If the assistant says it cannot fetch the script, download
-that one file and drop it in the chat too.
-
-Chat mode has no generated voice, click highlights, help article or slide deck; those
-need the full skill below. It runs on a computer and in this repository's tests; inside
-the three chat apps it depends on what each app's sandbox allows, and Gemini's is the
-most limited.
+It is free and open source, and it runs on your own computer: no account, no API key, no
+subscription. It works through an AI coding agent (Claude Code, Codex, Cursor, Gemini CLI
+or any agent that can run commands on your computer). Today it holds one skill,
+**Product Demo**.
 
 ## What it makes
 
@@ -84,6 +65,16 @@ https://github.com/user-attachments/assets/5989fc2c-57e2-42cb-b35f-73fa69794d5e
 
 ## Start in two minutes
 
+**Never used a coding agent?** Install one (Claude Code, Codex, Cursor and Gemini CLI all
+work), open it in any empty folder, and paste this, with your own workflow and address:
+
+> Clone https://github.com/suryansh-raven-dev/product-studio and follow its AGENTS.md.
+> Make a vertical demo, for Reels, of how to create a task at https://my-product.example.
+
+The agent fetches the skill, tells you if anything is missing on your computer and how to
+install it, opens your product, and comes back with the files. If your product needs a
+login, it opens a browser window and you sign in there yourself.
+
 **Claude Code**
 
 ```
@@ -113,12 +104,50 @@ by eye, records, and hands back the files. You need a Chromium browser (Chrome, 
 Brave), Node 22 and ffmpeg; the skill checks for them and says what is missing
 ([how to install them](#install-what-it-needs)).
 
+## Use it in a chat app (ChatGPT, Claude, Gemini)
+
+A lighter mode, with no coding tools. A chat app cannot open your product, so you record
+the screen yourself and the assistant polishes it:
+
+1. Paste this repository's link.
+2. Drop a screen recording of the workflow.
+3. Say what it shows: "This is how to create a task. Make it a tidy demo with captions."
+
+The assistant follows [CHAT.md](CHAT.md) and edits the recording with one small script,
+[chat/chat_video.py](chat/chat_video.py): a cover card, trimmed steps, zooms, headings,
+captions and a closing card. If the assistant says it cannot fetch the script, download
+that one file and drop it in the chat too.
+
+Chat mode has no generated voice, click highlights, help article or slide deck; those
+need the full skill below. It runs on a computer and in this repository's tests; inside
+the three chat apps it depends on what each app's sandbox allows, and Gemini's is the
+most limited.
+
+## Contents
+
+0. [What it makes](#what-it-makes)
+1. [Start in two minutes](#start-in-two-minutes)
+2. [Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini)
+3. [What you get](#what-you-get)
+4. [What it is built with](#what-it-is-built-with)
+5. [How it is put together](#how-it-is-put-together)
+6. [Folder layout](#folder-layout)
+7. [How it works, step by step](#how-it-works-step-by-step)
+8. [Install what it needs](#install-what-it-needs)
+9. [Things you can ask for](#things-you-can-ask-for)
+10. [What you get back](#what-you-get-back)
+11. [When something goes wrong](#when-something-goes-wrong)
+12. [What people use it for](#what-people-use-it-for)
+13. [What it cannot do yet](#what-it-cannot-do-yet)
+14. [For the technically minded](#for-the-technically-minded)
+
 ## What you get
 
 - **A narrated video** with a cover slide in your product's own colours, type and logo;
   section headings; a zoom in on each action and back out; a natural voice with captions
   in sync; a highlight on every click; keys shown as keycaps; an optional closing slide.
-- **Three shapes:** wide for docs and decks, square and vertical for social feeds.
+- **Three shapes:** wide for docs, decks and video sites (1920x1080), square and vertical
+  for social feeds, with the product filling the frame in each.
 - **A help article** from the same recording: the steps as text, one picture per press
   with the pressed control outlined.
 - **A GIF** for a README, a chat message or a release note, and **a thumbnail**.

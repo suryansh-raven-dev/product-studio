@@ -35,10 +35,6 @@
   ],
   "url": "app.html",
   "ready": "text=Projects",
-  "viewport": {
-    "width": 1400,
-    "height": 900
-  },
   "scenes": [
     {
       "id": "search",
