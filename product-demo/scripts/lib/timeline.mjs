@@ -1,5 +1,5 @@
 import { resolve, relative, isAbsolute } from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { pathToFileURL, fileURLToPath } from "node:url";
 // Camera, cursor and caption maths shared by compose.mjs (which draws them)
 // and check.mjs (which gates on them), so the gate judges what was drawn.
@@ -383,6 +383,11 @@ export function placeProblems(spec, specDir) {
     if (!r || r.startsWith("..") || isAbsolute(r) || /^[a-z]+:\/\//i.test(music)) out.push(`music.file "${music}" must be a sound file inside the shot list's folder, not a web address.`);
     else if (!MUSIC_TYPES.test(music)) out.push(`music.file "${music}" is not a sound file (mp3, m4a, aac, wav, ogg, oga, opus, flac).`);
     else if (!existsSync(resolve(specDir, music))) out.push(`music.file "${music}" was not found beside the shot list.`);
+    else {
+      // A link inside the folder that points outside it is outside it.
+      const real = relative(realpathSync(resolve(specDir)), realpathSync(resolve(specDir, music)));
+      if (!real || real.startsWith("..") || isAbsolute(real)) out.push(`music.file "${music}" points outside the shot list's folder.`);
+    }
   }
   return out;
 }

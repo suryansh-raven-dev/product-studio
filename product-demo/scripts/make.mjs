@@ -86,7 +86,7 @@ if (musicFile) {
   let credit = null;
   try { credit = JSON.parse(readFileSync(join(dirname(musicFile), "credits.json"), "utf8"))[basename(musicFile)]; } catch { /* the user's own track: nothing to credit */ }
   if (credit) {
-    writeFileSync(beside("-credits.txt"), ["Credit for the music in this video. Paste it where the video is posted.", "", `"${credit.title}" by ${credit.author}, ${String(credit.licenceName).replace(/ \(.*/, "")}. ${credit.page}`, ...(credit.shareAlike ? ["", "This track is share-alike (CC BY-SA): a video that uses it is shared under the same licence."] : [])].join("\n") + "\n");
+    writeFileSync(beside("-credits.txt"), ["Credit for the music in this video. Paste it where the video is posted.", "", `"${credit.title}" by ${credit.author}, ${String(credit.licenceName).replace(/ \(.*/, "")}${credit.licenceUrl ? ` (${credit.licenceUrl})` : ""}. ${credit.page}`, ...(credit.shareAlike ? ["", "This track is share-alike (CC BY-SA): a video that uses it is shared under the same licence."] : [])].join("\n") + "\n");
     console.log(`\ncredits OK: ${beside("-credits.txt")}`);
   } else console.log("\nmusic: no credit recorded beside the track, so none was written (your own track needs none).");
 }

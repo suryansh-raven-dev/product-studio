@@ -1499,7 +1499,7 @@ await Promise.all(items.map(async (c, i) => {
 }));
 writeFileSync(join(dir, "candidates.json"), JSON.stringify({ query, kind, slug: slug(query), items }, null, 2));
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br><a href="${esc(c.page)}">source page</a></p></div>`).join(""));
+writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}audio{width:300px}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}${kind === "music" && /^https:\/\//.test(c.url) ? `<audio controls preload="none" src="${esc(c.url)}"></audio>` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br><a href="${esc(c.page)}">source page</a></p></div>`).join(""));
 console.log(`${items.length} reusable ${kind === "music" ? "tracks" : kind + "s"} for "${query}". Nothing is taken yet.\n`);
 items.forEach((c, i) => console.log(`${String(i + 1).padStart(2)}. ${c.title}\n    by ${c.author} · ${LICENCE_NAME[c.licence]} · ${c.library}${c.width ? ` · ${c.width} x ${c.height}` : ""}${c.seconds ? ` · ${Math.round(c.seconds)}s` : ""}\n    ${c.page}${c.thumb ? `\n    preview: ${join(dir, c.thumb)}` : ""}`));
 console.log(`\nAll previews on one page: ${join(dir, "picks.html")}\nTo take some: node find.mjs --take "${dir}" --pick 1,3 --out <media folder>`);
@@ -2232,7 +2232,7 @@ export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)"
 <!-- file: scripts/lib/timeline.mjs -->
 ````js
 import { resolve, relative, isAbsolute } from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { pathToFileURL, fileURLToPath } from "node:url";
 // Camera, cursor and caption maths shared by compose.mjs (which draws them)
 // and check.mjs (which gates on them), so the gate judges what was drawn.
@@ -2616,6 +2616,11 @@ export function placeProblems(spec, specDir) {
     if (!r || r.startsWith("..") || isAbsolute(r) || /^[a-z]+:\/\//i.test(music)) out.push(`music.file "${music}" must be a sound file inside the shot list's folder, not a web address.`);
     else if (!MUSIC_TYPES.test(music)) out.push(`music.file "${music}" is not a sound file (mp3, m4a, aac, wav, ogg, oga, opus, flac).`);
     else if (!existsSync(resolve(specDir, music))) out.push(`music.file "${music}" was not found beside the shot list.`);
+    else {
+      // A link inside the folder that points outside it is outside it.
+      const real = relative(realpathSync(resolve(specDir)), realpathSync(resolve(specDir, music)));
+      if (!real || real.startsWith("..") || isAbsolute(real)) out.push(`music.file "${music}" points outside the shot list's folder.`);
+    }
   }
   return out;
 }
@@ -2782,7 +2787,7 @@ if (musicFile) {
   let credit = null;
   try { credit = JSON.parse(readFileSync(join(dirname(musicFile), "credits.json"), "utf8"))[basename(musicFile)]; } catch { /* the user's own track: nothing to credit */ }
   if (credit) {
-    writeFileSync(beside("-credits.txt"), ["Credit for the music in this video. Paste it where the video is posted.", "", `"${credit.title}" by ${credit.author}, ${String(credit.licenceName).replace(/ \(.*/, "")}. ${credit.page}`, ...(credit.shareAlike ? ["", "This track is share-alike (CC BY-SA): a video that uses it is shared under the same licence."] : [])].join("\n") + "\n");
+    writeFileSync(beside("-credits.txt"), ["Credit for the music in this video. Paste it where the video is posted.", "", `"${credit.title}" by ${credit.author}, ${String(credit.licenceName).replace(/ \(.*/, "")}${credit.licenceUrl ? ` (${credit.licenceUrl})` : ""}. ${credit.page}`, ...(credit.shareAlike ? ["", "This track is share-alike (CC BY-SA): a video that uses it is shared under the same licence."] : [])].join("\n") + "\n");
     console.log(`\ncredits OK: ${beside("-credits.txt")}`);
   } else console.log("\nmusic: no credit recorded beside the track, so none was written (your own track needs none).");
 }
