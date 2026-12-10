@@ -1,0 +1,43 @@
+name: selftest
+on: [push, workflow_dispatch]
+jobs:
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v5
+      - name: ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Unpack the tools, as the skill's step 0 says
+        shell: pwsh
+        run: |
+          $md = Get-Content SKILL.md -Raw
+          $m = [regex]::Match($md, "(?m)^\s+(node -e '.*?') ""\$\{CLAUDE_SKILL_DIR\}/SKILL.md""")
+          if (-not $m.Success) { throw "unpack command not found" }
+          Invoke-Expression ($m.Groups[1].Value + " SKILL.md tools")
+      - name: Caption style sheet
+        shell: pwsh
+        run: node tools/scripts/styles.mjs tools/selftest/demo.json --headless --clip --work work
+      - name: Full clip
+        shell: pwsh
+        run: node tools/scripts/make.mjs tools/selftest/demo.json --headless --work work --out demo-${{ runner.os }}.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ runner.os }}
+          path: |
+            demo-*.mp4
+            work/caption-styles.jpg
+            work/*.json
+            work/*.srt
