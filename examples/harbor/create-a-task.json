@@ -1,0 +1,56 @@
+{
+  "name": "create-a-task",
+  "cover": { "title": "Create A Task", "subtitle": "Add a task in seconds: give it a title, an owner and a due date, and it lands at the top of your list." },
+  "closing": { "title": "That Is It", "subtitle": "New Task is always in the top right corner." },
+  "captions": { "style": "bar" },
+  "coverage": [
+    { "what": "Where New Task lives", "scene": "open" },
+    { "what": "The dialog opening", "scene": "open" },
+    { "what": "Create refusing an empty title, with its message", "scene": "validate" },
+    { "what": "Typing the title", "scene": "fill" },
+    { "what": "Choosing an owner", "scene": "fill" },
+    { "what": "Typing a due date", "scene": "fill" },
+    { "what": "Pressing Create Task", "scene": "done" },
+    { "what": "The confirmation message", "scene": "done" },
+    { "what": "The new task at the top of the list", "scene": "done" }
+  ],
+  "url": "app.html",
+  "ready": "text=All Tasks",
+  "viewport": { "width": 1400, "height": 900 },
+  "scenes": [
+    { "id": "open", "section": "Start A New Task",
+      "say": "New Task sits in the top right corner. Press it to open a short form.",
+      "steps": [
+        { "do": "focus", "target": "css=#new", "pad": 220 },
+        { "do": "click", "target": "css=#new" },
+        { "do": "wait", "for": "css=.shade.open .dialog" },
+        { "do": "focus", "target": "css=.dialog", "pad": 60 }
+      ] },
+    { "id": "validate",
+      "say": "A task needs a title. Try to create one without it, and the form tells you what is missing.",
+      "steps": [
+        { "do": "click", "target": "css=#create" },
+        { "do": "wait", "for": "css=#f-title.bad .error" },
+        { "do": "focus", "target": "css=#f-title", "pad": 70 },
+        { "do": "pause", "ms": 1400 }
+      ] },
+    { "id": "fill", "section": "Fill In The Details",
+      "say": "Type a title, choose who owns it, and add a due date.",
+      "steps": [
+        { "do": "type", "target": "css=#t-title", "text": "Book venue for launch" },
+        { "do": "focus", "target": "css=.dialog", "pad": 60 },
+        { "do": "select", "target": "css=#t-owner", "value": "Chen" },
+        { "do": "type", "target": "css=#t-due", "text": "21 Mar" }
+      ] },
+    { "id": "done", "section": "Create It",
+      "say": "Press Create Task. A message confirms it, and the task appears at the top of your list.",
+      "steps": [
+        { "do": "click", "target": "css=#create" },
+        { "do": "wait", "for": "css=.toast.show" },
+        { "do": "focus", "wide": true },
+        { "do": "pause", "ms": 900 },
+        { "do": "focus", "target": "css=#rows tr td", "pad": 120 },
+        { "do": "pause", "ms": 1500 }
+      ] }
+  ]
+}

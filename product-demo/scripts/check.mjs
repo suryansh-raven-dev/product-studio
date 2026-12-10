@@ -38,10 +38,10 @@ const stream = (type) => info.streams.find((s) => s.codec_type === type);
 const video = stream("video");
 const duration = Number(info.format.duration || 0) * 1000;
 add("file", !!video && video.width === edit.width && video.height === edit.height, `video ${video ? `${video.width}x${video.height} ${video.codec_name}` : "missing"}`);
-add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (cover ${sec(edit.offset)} + recording ${sec(timeline.total)})`);
+add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (cover ${sec(edit.offset)} + recording ${sec(timeline.total)}${edit.closingMs ? ` + closing ${sec(edit.closingMs)}` : ""}), shape ${edit.shape || "wide"}`);
 
 // ── Cover slide and section headings ────────────────────────────────────────
-const said = specProblems({ cover: timeline.cover, coverage: timeline.coverage, scenes: timeline.scenes });
+const said = specProblems({ cover: timeline.cover, closing: timeline.closing || undefined, coverage: timeline.coverage, scenes: timeline.scenes, captions: timeline.captions });
 const uncovered = said.filter((p) => /coverage/.test(p));
 add("coverage", !uncovered.length, uncovered.length ? uncovered[0] : `all ${timeline.coverage.length} interactions the viewer must see are shown by a scene`);
 const count = (s) => (s || "").trim().split(/\s+/).filter(Boolean).length;
@@ -54,10 +54,20 @@ add("cover", held + 1 >= coverReadMs(cover) && held + 1 >= coverSpokenMs(cover),
 const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(COVER_LEAD_MS / 1000), "-t", String(cover.audioMs / 1000), "-i", edit.out, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
 add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
 const st = cover.style;
-add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
+add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product${st.logo ? ", with its logo" : ""}: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
+// The closing slide is optional; when there is one it is held and read like the cover.
+const closing = timeline.closing;
+if (closing) {
+  const heldEnd = edit.closingMs - COVER_FADE_MS;
+  add("cover", !said.some((p) => p.startsWith("closing.")), said.find((p) => p.startsWith("closing.")) || `closing slide "${closing.title}" (${count(closing.title)} words, must be under 4)`);
+  add("cover", heldEnd + 1 >= coverReadMs(closing) && heldEnd + 1 >= coverSpokenMs(closing), `closing slide holds ${sec(heldEnd)}: reading it takes ${sec(coverReadMs(closing))}, the voice takes ${sec(coverSpokenMs(closing))}`);
+  const at = (edit.footageEnd + COVER_FADE_MS + COVER_LEAD_MS) / 1000;
+  const level = closing.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(at), "-t", String(closing.audioMs / 1000), "-i", edit.out, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1] ?? -91) : -91;
+  add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
+}
 add("cover", !!st && st.titleWeight <= COVER_TITLE_WEIGHT, `title weight ${st?.titleWeight ?? "?"} (semibold, ${COVER_TITLE_WEIGHT}, is the heaviest allowed)`);
 add("sections", timeline.scenes.every((s) => s.section), timeline.scenes.every((s) => s.section) ? `every scene sits under a heading: ${edit.headings.map((h) => `"${h.text}" from ${sec(h.start)}`).join(", ")}` : "a scene has no section heading");
-const wideHead = edit.headings.filter((h) => !(h.width <= 0.6));
+const wideHead = edit.headings.filter((h) => !(h.width <= (edit.shape && edit.shape !== "wide" ? 0.92 : 0.6)));
 add("sections", wideHead.length === 0, wideHead.length ? `heading too long for the top of the frame: "${wideHead[0].text}"` : "every heading fits one short line");
 const gaps = edit.headings.some((h, i) => i && Math.abs(h.start - edit.headings[i - 1].end) > 1) || edit.headings[0]?.start > edit.offset + 1;
 add("sections", !gaps, gaps ? "a stretch of footage has no heading on screen" : "a heading is on screen for the whole of the footage");
@@ -86,12 +96,16 @@ add("zoom", inFrame, "camera never leaves the recorded frame");
 for (const k of timeline.camera.filter((k) => k.rect && k.zoom < MIN_ZOOM)) {
   add("zoom", false, `focus on ${k.target} at ${sec(k.t)} only reaches ${k.zoom}x: the subject is too large, pick a smaller one or go wide`);
 }
+// Only a click has a place on screen; a key press is shown as a keycap instead.
 const lost = timeline.clicks.filter((k) => {
+  if (k.kind !== "click") return false;
   const c = cameraAt(timeline, k.t);
   const m = 12;
   return k.x < c.x + m || k.y < c.y + m || k.x > c.x + c.w - m || k.y > c.y + c.h - m;
 });
-add("zoom", lost.length === 0, lost.length ? `click off camera: ${lost.map((k) => k.where).join("; ")}. Focus on its area first` : `all ${timeline.clicks.length} clicks happen on camera`);
+add("zoom", lost.length === 0, lost.length ? `click off camera: ${lost.map((k) => k.where).join("; ")}. Focus on its area first` : `all ${timeline.clicks.filter((k) => k.kind === "click").length} clicks happen on camera`);
+const keyed = timeline.clicks.filter((k) => k.kind === "key");
+if (keyed.length) add("press", keyed.every((k) => k.key), `${keyed.length} key press${keyed.length === 1 ? "" : "es"} shown as a keycap: ${keyed.map((k) => k.key).join(", ")}`);
 
 // ── Press highlight ─────────────────────────────────────────────────────────
 const presses = timeline.clicks.filter((k) => k.kind === "click");

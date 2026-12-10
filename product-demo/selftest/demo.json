@@ -4,13 +4,34 @@
     "title": "Find Any Project",
     "subtitle": "Search your projects by name and open one to see its team, status and due date in one place."
   },
-  "captions": { "style": "bar" },
+  "closing": {
+    "title": "Try It Yourself",
+    "subtitle": "Search is at the top of the project list."
+  },
+  "captions": {
+    "style": "bar"
+  },
   "coverage": [
-    { "what": "Where the search box is", "scene": "search" },
-    { "what": "Typing part of a name", "scene": "search" },
-    { "what": "The list narrowing to matching projects", "scene": "search" },
-    { "what": "Clicking a project row", "scene": "open" },
-    { "what": "The details panel filling in on the right", "scene": "open" }
+    {
+      "what": "Where the search box is",
+      "scene": "search"
+    },
+    {
+      "what": "Typing part of a name",
+      "scene": "search"
+    },
+    {
+      "what": "The list narrowing to matching projects",
+      "scene": "search"
+    },
+    {
+      "what": "Clicking a project row",
+      "scene": "open"
+    },
+    {
+      "what": "The details panel filling in on the right",
+      "scene": "open"
+    }
   ],
   "url": "app.html",
   "ready": "text=Projects",

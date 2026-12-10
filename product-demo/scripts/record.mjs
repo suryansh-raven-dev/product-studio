@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node
 import { join, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -27,6 +27,11 @@ for (const s of spec.scenes) {
 }
 
 const viewport = { width: 1400, height: 900, ...(spec.viewport || {}) };
+const shape = args.shape || spec.shape || "wide";
+if (!(shape in SHAPES)) {
+  console.error(`shape "${shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
+  process.exit(2);
+}
 const toUrl = (u) => (/^[a-z]+:/i.test(u) ? u : pathToFileURL(resolve(dirname(specPath), u)).href);
 const framesDir = join(work, "frames");
 rmSync(framesDir, { recursive: true, force: true });
@@ -75,7 +80,10 @@ const LOCATE = `(loc) => {
 // there, so it wears the product's look by itself: its page colour, its text
 // colour, its heading and body typefaces (web fonts included) and its accent.
 // It is removed again before filming starts.
-const COVER = `(cover, maxWeight) => {
+// The same builder makes the closing slide. A slide may carry the product's
+// logo (given, or found among the page's own icons) and, faintly behind the
+// text, a blurred still of the product's own screen.
+const COVER = `async (cover, maxWeight) => {
   const nums = (c) => (/^rgb/.test(c || "") ? c.match(/[\\d.]+/g).map(Number) : null);
   const solid = (c) => { const p = nums(c); return !!c && c !== "transparent" && (!p || p.length < 4 || p[3] > 0.9); };
   const pageColour = () => {
@@ -88,7 +96,8 @@ const COVER = `(cover, maxWeight) => {
   const hs = heading ? getComputedStyle(heading) : body;
   // The accent: the most used saturated colour on the product's buttons, links and active tabs.
   const tally = new Map();
-  const vivid = (p) => { const hi = Math.max(p[0], p[1], p[2]), lo = Math.min(p[0], p[1], p[2]); return hi > 0 && (hi - lo) / hi > 0.3; };
+  // Vivid means a real colour: a dark ink with a faint tint (a near-black text colour) is not one.
+  const vivid = (p) => { const hi = Math.max(p[0], p[1], p[2]), lo = Math.min(p[0], p[1], p[2]); return hi - lo >= 50 && (hi - lo) / hi > 0.3; };
   for (const el of document.querySelectorAll("button, a, [role=button], [role=tab][aria-selected=true], input[type=submit], .Mui-selected")) {
     if (!shown(el)) continue;
     const s = getComputedStyle(el);
@@ -111,17 +120,47 @@ const COVER = `(cover, maxWeight) => {
   }
   const accent = ([...tally].sort((a, b) => b[1] - a[1])[0] || [body.color])[0];
   const weight = Math.min(maxWeight, Math.max(500, parseInt(hs.fontWeight, 10) || maxWeight));
-  const W = innerWidth, H = innerHeight, background = pageColour();
+  // W is what sizes are measured against; the slide itself is box.w by box.h.
+  const W = cover.unit, H = cover.box.h, background = pageColour();
+  let logo = null;
+  if (cover.logo !== false) {
+    let src = cover.logo;
+    if (!src) {
+      const size = (l) => (/svg/.test(l.type || l.href) ? 4096 : parseInt((l.getAttribute("sizes") || "0").split("x")[0], 10) || 0);
+      const icons = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"], link[rel="mask-icon"]')].filter((l) => l.href).sort((a, b) => size(b) - size(a));
+      src = icons[0] ? icons[0].href : null;
+    }
+    if (src) {
+      const img = new Image();
+      img.src = src;
+      try {
+        await img.decode();
+        // A found icon must be large enough to enlarge cleanly; a given logo is trusted.
+        if (cover.logo || /svg/.test(src) || img.naturalWidth >= 64) logo = img;
+      } catch (e) {}
+    }
+  }
 
   const make = (tag, css, text) => { const el = document.createElement(tag); Object.assign(el.style, css); if (text) el.textContent = text; return el; };
-  const root = make("div", { position: "fixed", left: "0", top: "0", width: W + "px", height: H + "px", zIndex: "2147483647", background, color: body.color,
+  const root = make("div", { position: "fixed", left: "0", top: "0", width: cover.box.w + "px", height: H + "px", zIndex: "2147483647", background, color: body.color, overflow: "hidden",
     display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", boxSizing: "border-box", margin: "0", padding: "0" });
   root.id = "__demo_cover";
+  if (cover.backdrop) {
+    const inset = -W * 0.04 + "px";
+    root.append(make("div", { position: "absolute", left: inset, top: inset, right: inset, bottom: inset, backgroundImage: "url(" + cover.backdrop + ")", backgroundSize: "cover", backgroundPosition: "center top", filter: "blur(" + W * 0.006 + "px)" }));
+    root.append(make("div", { position: "absolute", left: "0", top: "0", right: "0", bottom: "0", background, opacity: "0.86" }));
+  }
   const rule = make("div", { width: W * 0.04 + "px", height: Math.max(3, W * 0.003) + "px", background: accent, borderRadius: "2px", marginBottom: W * 0.022 + "px" });
   const title = make("div", { fontFamily: hs.fontFamily, fontWeight: String(weight), letterSpacing: hs.letterSpacing, lineHeight: "1.15", maxWidth: "86%", margin: "0" }, cover.title.trim());
-  const sub = make("div", { fontFamily: body.fontFamily, fontWeight: "400", lineHeight: "1.5", maxWidth: "62%", opacity: "0.74", marginTop: W * 0.02 + "px" }, cover.subtitle.replace(/\\s+/g, " ").trim());
-  const block = make("div", { display: "flex", flexDirection: "column", alignItems: "center" });
-  block.append(rule, title, sub); root.append(block);
+  const sub = make("div", { fontFamily: body.fontFamily, fontWeight: "400", lineHeight: "1.5", maxWidth: cover.box.w < cover.unit ? "80%" : "62%", opacity: "0.74", marginTop: W * 0.02 + "px" }, (cover.subtitle || "").replace(/\\s+/g, " ").trim());
+  const block = make("div", { display: "flex", flexDirection: "column", alignItems: "center", position: "relative", width: "100%" });
+  if (logo) {
+    Object.assign(logo.style, { height: W * 0.058 + "px", width: "auto", maxWidth: "40%", objectFit: "contain", marginBottom: W * 0.026 + "px", borderRadius: W * 0.008 + "px" });
+    block.append(logo);
+  }
+  block.append(rule, title);
+  if (cover.subtitle) block.append(sub);
+  root.append(block);
   // On the root element, not the body: a product that zooms its body would scale the slide.
   document.documentElement.append(root);
   let t = W * 0.054, s = W * 0.0215;
@@ -130,7 +169,7 @@ const COVER = `(cover, maxWeight) => {
     if (block.getBoundingClientRect().height <= H * 0.72 || s <= W * 0.013) break;
     t *= 0.96; s *= 0.95;
   }
-  return { background, text: body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleWeight: weight };
+  return { logo: !!logo, backdrop: !!cover.backdrop, background, text: body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleWeight: weight };
 }`;
 
 const locate = (loc) => cdp.evaluate(`(${LOCATE})(${JSON.stringify(loc)})`);
@@ -168,14 +207,35 @@ if (spec.url) await cdp.send("Page.navigate", { url: toUrl(spec.url) });
 if (spec.ready) await waitFor(spec.ready, "start", 30000);
 await sleep(600);
 
-const coverStyle = await cdp.evaluate(`(${COVER})(${JSON.stringify(spec.cover)}, ${COVER_TITLE_WEIGHT})`);
-await cdp.evaluate("document.fonts ? document.fonts.ready.then(() => true) : true");
-await sleep(300);
-const coverShot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93 });
-writeFileSync(join(framesDir, "cover.jpg"), Buffer.from(coverShot.data, "base64"));
-await cdp.evaluate('document.getElementById("__demo_cover")?.remove()');
+// Slides are built in a box of the clip's shape and photographed at its size.
+const box = slideBox(shape, viewport);
+// The faint product screen behind a slide's text: a small still of the start page.
+const backdrop =
+  spec.cover.backdrop === false
+    ? null
+    : "data:image/jpeg;base64," + (await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 60, clip: { x: 0, y: 0, width: viewport.width, height: viewport.height, scale: 0.25 } })).data;
+// A logo given as a file beside the shot list travels into the page as data.
+const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml", webp: "image/webp", gif: "image/gif" };
+let logo = spec.cover.logo;
+if (typeof logo === "string" && !/^(https?:|data:)/i.test(logo)) {
+  const file = resolve(dirname(specPath), logo);
+  const type = MIME[file.split(".").pop().toLowerCase()];
+  if (!existsSync(file) || !type) throw new Error(`cover.logo "${logo}" is not an image file beside the shot list (png, jpg, svg, webp or gif).`);
+  logo = `data:${type};base64,${readFileSync(file).toString("base64")}`;
+}
+async function slide(name, text) {
+  const made = await cdp.evaluate(`(${COVER})(${JSON.stringify({ title: text.title, subtitle: text.subtitle || "", box, unit: box.unit, backdrop, logo })}, ${COVER_TITLE_WEIGHT})`);
+  await cdp.evaluate("document.fonts ? document.fonts.ready.then(() => true) : true");
+  await sleep(300);
+  const shot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93, clip: { x: 0, y: 0, width: box.w, height: box.h, scale: box.scale } });
+  writeFileSync(join(framesDir, `${name}.jpg`), Buffer.from(shot.data, "base64"));
+  await cdp.evaluate('document.getElementById("__demo_cover")?.remove()');
+  return made;
+}
+const coverStyle = await slide("cover", spec.cover);
+const cover = { title: spec.cover.title, subtitle: spec.cover.subtitle, image: "cover.jpg", style: coverStyle, audio: speech.cover?.file || null, audioMs: speech.cover?.ms || 0 };
+const closing = spec.closing ? { title: spec.closing.title, subtitle: spec.closing.subtitle || "", image: "closing.jpg", style: await slide("closing", spec.closing), audio: speech.closing?.file || null, audioMs: speech.closing?.ms || 0 } : null;
 await sleep(250);
-const cover = { ...spec.cover, image: "cover.jpg", style: coverStyle, audio: speech.cover?.file || null, audioMs: speech.cover?.ms || 0 };
 
 let t0 = 0;
 const now = () => Date.now() - t0;
@@ -261,7 +321,7 @@ async function press(combo) {
     windowsVirtualKeyCode: letter ? key.toUpperCase().charCodeAt(0) : KEYS[key],
   };
   if (!params.windowsVirtualKeyCode) throw new Error(`Unknown key "${key}".`);
-  clicks.push({ t: now(), x: cur.x, y: cur.y, where: `key ${combo}`, kind: "key" });
+  clicks.push({ t: now(), x: cur.x, y: cur.y, where: `key ${combo}`, kind: "key", key: combo });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...params, ...(key === "Enter" ? { text: "\r" } : {}) });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...params });
   await sleep(300);
@@ -297,6 +357,31 @@ async function run(step, where) {
     case "click":
       await click(step.target, where);
       break;
+    case "select": {
+      // A native dropdown's list is drawn by the system, outside the page, so
+      // it cannot be filmed. The cursor presses the control and the choice is
+      // set on it; the viewer sees the press and the new value.
+      const box = await onScreen(step.target, where);
+      await moveTo(box.cx, box.cy);
+      await sleep(140);
+      clicks.push({ t: now(), x: cur.x, y: cur.y, where, kind: "click", box: box.press });
+      await sleep(260);
+      const picked = await cdp.evaluate(`(() => {
+        const el = document.querySelector(${JSON.stringify(String(step.target).replace(/^css=/, ""))});
+        if (!el || el.tagName !== "SELECT") return "not a dropdown";
+        const want = ${JSON.stringify(String(step.value ?? ""))}.trim().toLowerCase();
+        const opt = [...el.options].find((o) => o.value.trim().toLowerCase() === want || o.text.trim().toLowerCase() === want);
+        if (!opt) return "no option: " + [...el.options].map((o) => o.text.trim()).join(", ");
+        el.value = opt.value;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return "ok";
+      })()`);
+      if (picked === "not a dropdown") throw new Error(`${where}: "${step.target}" is not a native dropdown (a css= target on a <select>). For a custom menu, click it open and click the option.`);
+      if (picked !== "ok") throw new Error(`${where}: "${step.value}" is not among its options (${picked.slice(11)}).`);
+      await sleep(380);
+      break;
+    }
     case "type":
       if (step.target) await click(step.target, where);
       for (const ch of step.text) {
@@ -376,12 +461,13 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, captions: spec.captions, cover, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, shape, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {
   const r = k.rect ? `${Math.round(k.rect.x)},${Math.round(k.rect.y)} ${Math.round(k.rect.w)}x${Math.round(k.rect.h)}` : "whole screen";
   console.log(`camera ${(k.t / 1000).toFixed(1)}s: ${k.target} [${r}] zoom ${k.zoom}x`);
 }
+console.log(`shape: ${shape}; cover ${coverStyle.logo ? "with the product's logo" : "without a logo"}${coverStyle.backdrop ? ", over a faint still of the product" : ""}${closing ? "; closing slide" : ""}`);
 console.log(`cover: page ${coverStyle.background}, text ${coverStyle.text}, accent ${coverStyle.accent}, title ${coverStyle.titleFont} ${coverStyle.titleWeight}, body ${coverStyle.bodyFont}`);
 console.log(`capture OK: ${(total / 1000).toFixed(1)}s, ${frames.length} frames, ${clicks.length} clicks`);

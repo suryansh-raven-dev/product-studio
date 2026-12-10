@@ -10,7 +10,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -22,9 +22,8 @@ const out = resolve(args.out);
 const fps = Number(args.fps || 30);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
-const even = (n) => Math.round(n / 2) * 2;
-const W = even(vw * Number(args.scale || 1));
-const H = even(vh * Number(args.scale || 1));
+const frame = frameFor(timeline.shape, timeline.viewport, Number(args.scale || 1));
+const { W, H } = frame;
 
 // The cover slide runs first; everything recorded shifts later by its length.
 const offset = coverMs(timeline.cover);
@@ -42,9 +41,14 @@ for (const s of timeline.scenes) {
 }
 headings[0].start = offset; // on screen from the first frame of footage
 headings.forEach((h, i) => (h.end = headings[i + 1]?.start ?? timeline.total + offset));
-const total = timeline.total + offset;
+// The optional closing slide fades in over the last frame of footage, is read
+// aloud like the cover, and stays as long as that takes.
+const closing = timeline.closing || null;
+const footageEnd = timeline.total + offset;
+const closingMs = closing ? coverMs(closing) : 0;
+const total = footageEnd + closingMs;
 
-const stage = await openStage({ work, W, H, vw, vh });
+const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background });
 
 const seconds = (total / 1000).toFixed(3);
 const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
@@ -52,6 +56,7 @@ const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String
 const clips = [
   ...(timeline.cover.audio ? [{ file: timeline.cover.audio, at: COVER_LEAD_MS }] : []),
   ...timeline.scenes.map((s) => ({ file: s.audio, at: s.narrationStart + offset })),
+  ...(closing?.audio ? [{ file: closing.audio, at: footageEnd + COVER_FADE_MS + COVER_LEAD_MS }] : []),
 ];
 for (const c of clips) ff.push("-i", join(work, c.file));
 ff.push("-i", join(work, "captions.srt"));
@@ -71,6 +76,11 @@ const ffmpeg = spawn("ffmpeg", ff, { stdio: ["pipe", "inherit", "inherit"] });
 const ffDone = once(ffmpeg, "close");
 
 const PRESS_MS = 560;
+// A key press has no place on screen, so the key itself is shown: a keycap
+// that drops in over the footage and fades.
+const KEY_MS = 1300;
+const KEY_NAMES = { escape: "Esc", enter: "Enter", tab: "Tab", meta: "Cmd", control: "Ctrl", alt: "Alt", shift: "Shift", arrowup: "Up", arrowdown: "Down", arrowleft: "Left", arrowright: "Right", backspace: "Delete", " ": "Space" };
+const keyLabel = (combo) => String(combo).split("+").map((k) => KEY_NAMES[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k)).join(" + ");
 const widths = [];
 for (const c of captions) c.width = +(await stage.call("measureCaption", style, captionAt(c, c.start).rows)).toFixed(3);
 const frames = timeline.frames;
@@ -79,19 +89,21 @@ const count = Math.ceil((total / 1000) * fps);
 let fi = 0;
 for (let i = 0; i < count; i++) {
   const at = (i * 1000) / fps; // time in the delivered clip
-  const t = Math.max(0, at - offset); // time in the recording
+  const t = Math.min(timeline.total, Math.max(0, at - offset)); // time in the recording
   while (fi + 1 < frames.length && frames[fi + 1].t <= t) fi++;
-  const live = at >= offset;
+  const live = at >= offset && at < footageEnd;
   const heading = headings.find((h) => at >= h.start && at < h.end);
   const said = captions.find((c) => at >= c.start && at < c.end);
   const frame = {
     file: frames[fi].file,
     crop: cameraAt(timeline, t),
     cursor: live ? cursorAt(timeline, t) : null,
-    ripples: live ? timeline.clicks.filter((c) => t >= c.t && t - c.t < PRESS_MS).map((c) => ({ x: c.x, y: c.y, box: c.box || null, p: (t - c.t) / PRESS_MS })) : [],
+    keys: live ? timeline.clicks.filter((c) => c.kind === "key" && t >= c.t && t - c.t < KEY_MS).map((c) => ({ label: keyLabel(c.key), p: (t - c.t) / KEY_MS })) : [],
+    ripples: live ? timeline.clicks.filter((c) => c.kind !== "key" && t >= c.t && t - c.t < PRESS_MS).map((c) => ({ x: c.x, y: c.y, box: c.box || null, p: (t - c.t) / PRESS_MS })) : [],
     heading: heading ? { text: heading.text, p: Math.min(1, (at - heading.start) / 380) } : null,
     caption: said ? { style, ...captionAt(said, at) } : null,
     cover: at < offset ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS) } : null,
+    closing: closing && at >= footageEnd ? { alpha: Math.min(1, (at - footageEnd) / COVER_FADE_MS) } : null,
   };
   if (!ffmpeg.stdin.write(await stage.frame(frame))) await once(ffmpeg.stdin, "drain");
   if (i % (fps * 5) === 0) console.log(`edit ${Math.round((i / count) * 100)}%`);
@@ -104,5 +116,5 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, fps, width: W, height: H, frames: count, offset, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
-console.log(`edit OK: ${out} (${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
+console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);

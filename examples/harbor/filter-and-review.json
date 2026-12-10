@@ -1,0 +1,61 @@
+{
+  "name": "filter-and-review",
+  "shape": "square",
+  "cover": { "title": "Review Blocked Work", "subtitle": "Filter the list to what is blocked, scroll through it, and open any task to see its details and history." },
+  "captions": { "style": "spotlight", "accent": "product" },
+  "coverage": [
+    { "what": "Opening the Status menu", "scene": "filter" },
+    { "what": "Choosing Blocked", "scene": "filter" },
+    { "what": "The list and the count narrowing", "scene": "filter" },
+    { "what": "Scrolling a long list", "scene": "scroll" },
+    { "what": "Hovering and opening a task", "scene": "open" },
+    { "what": "The details panel sliding in", "scene": "open" },
+    { "what": "Switching to the Activity tab", "scene": "activity" },
+    { "what": "Closing the panel", "scene": "activity" }
+  ],
+  "url": "app.html",
+  "ready": "text=All Tasks",
+  "viewport": { "width": 1200, "height": 900 },
+  "scenes": [
+    { "id": "filter", "section": "Filter By Status",
+      "say": "Open the Status menu and choose Blocked. The list narrows and the count updates.",
+      "steps": [
+        { "do": "focus", "target": "css=#status-btn", "pad": 200 },
+        { "do": "click", "target": "css=#status-btn" },
+        { "do": "wait", "for": "css=#status-menu.open ul" },
+        { "do": "focus", "target": "css=#status-menu ul", "pad": 110 },
+        { "do": "click", "target": "css=#status-menu li[data-s=\"Blocked\"]" },
+        { "do": "focus", "target": "css=#count", "pad": 150 },
+        { "do": "pause", "ms": 1000 }
+      ] },
+    { "id": "scroll", "section": "Scan The Whole List",
+      "say": "Clear the filter and scroll down to see every task, with the header staying in place.",
+      "steps": [
+        { "do": "focus", "wide": true },
+        { "do": "click", "target": "css=#status-btn" },
+        { "do": "click", "target": "css=#status-menu li[data-s=\"All\"]" },
+        { "do": "move", "target": "css=#rows tr:nth-child(4)" },
+        { "do": "scroll", "dy": 520 },
+        { "do": "pause", "ms": 700 },
+        { "do": "scroll", "dy": -520 }
+      ] },
+    { "id": "open", "section": "Open A Task",
+      "say": "Pick any row to open the task. Its details slide in from the right.",
+      "steps": [
+        { "do": "move", "target": "text=Fix sign-up email" },
+        { "do": "click", "target": "text=Fix sign-up email" },
+        { "do": "wait", "for": "css=#drawer.open" },
+        { "do": "pause", "ms": 400 },
+        { "do": "focus", "target": "css=#d-body", "pad": 70 }
+      ] },
+    { "id": "activity",
+      "say": "Switch to Activity to see its history, then close the panel.",
+      "steps": [
+        { "do": "click", "target": "css=.tabs button[data-t=\"activity\"]" },
+        { "do": "pause", "ms": 1300 },
+        { "do": "focus", "target": "css=#d-close", "pad": 220 },
+        { "do": "click", "target": "css=#d-close" },
+        { "do": "focus", "wide": true }
+      ] }
+  ]
+}

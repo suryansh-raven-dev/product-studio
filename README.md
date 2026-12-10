@@ -24,6 +24,17 @@ Every video has:
 
 A built-in quality check refuses to deliver a clip that misses any of these.
 
+![A clip made by the skill: creating a task, with zooms, captions and click highlights](examples/harbor/clips/create-a-task-preview.gif)
+
+The preview is silent; the clips themselves are narrated. Three full examples, recorded
+from the small sample app in [`examples/harbor`](examples/harbor), each with its shot list:
+
+| Clip | Shape | Shows |
+|---|---|---|
+| [Create A Task](examples/harbor/clips/create-a-task.mp4) ([shot list](examples/harbor/create-a-task.json)) | wide | a form, a validation message, a dropdown, a confirmation, a closing slide |
+| [Review Blocked Work](examples/harbor/clips/filter-and-review.mp4) ([shot list](examples/harbor/filter-and-review.json)) | square | a menu, scrolling, a side panel with tabs, word-by-word captions |
+| [Search By Keyboard](examples/harbor/clips/shortcuts-in-dark-mode.mp4) ([shot list](examples/harbor/shortcuts-in-dark-mode.json)) | vertical | keyboard shortcuts shown as keycaps, dark mode |
+
 Works on macOS, Windows and Linux. No video editor needed. Free and open source (MIT).
 
 ## Install a skill

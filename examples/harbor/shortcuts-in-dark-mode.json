@@ -1,0 +1,44 @@
+{
+  "name": "shortcuts-in-dark-mode",
+  "shape": "vertical",
+  "cover": { "title": "Search By Keyboard", "subtitle": "Press slash to jump to search, type, and press Escape to clear your way back. It works in dark mode too." },
+  "closing": { "title": "Slash To Search" },
+  "captions": { "style": "tag", "accent": "product" },
+  "coverage": [
+    { "what": "Switching to dark mode", "scene": "dark" },
+    { "what": "Pressing slash to focus search", "scene": "slash" },
+    { "what": "Typing a few letters", "scene": "slash" },
+    { "what": "The list narrowing", "scene": "slash" },
+    { "what": "Pressing Escape to leave the search box", "scene": "escape" }
+  ],
+  "url": "app.html",
+  "ready": "text=All Tasks",
+  "viewport": { "width": 1100, "height": 1000 },
+  "scenes": [
+    { "id": "dark", "section": "Switch To Dark Mode",
+      "say": "Prefer a darker screen? Switch themes from the top bar.",
+      "steps": [
+        { "do": "focus", "target": "css=#theme", "pad": 200 },
+        { "do": "click", "target": "css=#theme" },
+        { "do": "pause", "ms": 700 },
+        { "do": "focus", "wide": true }
+      ] },
+    { "id": "slash", "section": "Search From The Keyboard",
+      "say": "Press slash to jump straight to search, then type. The list narrows as you go.",
+      "steps": [
+        { "do": "focus", "target": "css=#search", "pad": 150 },
+        { "do": "key", "key": "/" },
+        { "do": "type", "text": "plan" },
+        { "do": "focus", "wide": true },
+        { "do": "pause", "ms": 1200 }
+      ] },
+    { "id": "escape",
+      "say": "Press Escape to step out of the search box when you are done.",
+      "steps": [
+        { "do": "focus", "target": "css=#search", "pad": 150 },
+        { "do": "key", "key": "Escape" },
+        { "do": "pause", "ms": 900 },
+        { "do": "focus", "wide": true }
+      ] }
+  ]
+}

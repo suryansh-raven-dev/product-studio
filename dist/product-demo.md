@@ -36,7 +36,8 @@ A gate (`scripts/check.mjs`) checks all six on every clip.
 1. **A cover slide in the product's own look.** A title under 4 words and a sub-header
    under 65 words, read aloud; it stays as long as the voice or a silent reader needs
    (no fixed length). It is built inside the product's page, so it takes that page's
-   colours, typefaces and accent by itself; the title is never heavier than semibold.
+   colours, typefaces, accent and logo by itself, over a faint still of the product; the
+   title is never heavier than semibold. An optional closing slide follows the same rules.
 2. **A heading for every section,** at the top for the whole of that part: a light label
    with dark text, no dot or icon, unlike any caption.
 3. **Zoom in, zoom out.** At least one zoom of 1.25x or more onto a measured subject; the
@@ -211,6 +212,10 @@ list and run again. Never hand over a failing clip "as a draft", never edit the 
 | `name` | lowercase-with-dashes; names the work folder and the clip |
 | `cover.title` | what the workflow is, in under 4 words |
 | `cover.subtitle` | what it is about and why it matters, in under 65 words; one or two sentences reads best; read aloud with the title |
+| `cover.logo` | optional: an image file beside the shot list, or a URL. Left out, the page's own icon is used when it is large enough; `false` for none |
+| `cover.backdrop` | optional: `false` for a plain cover with no faint still of the product behind the text |
+| `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (30 words at most, may be left out), read aloud; say where to find the feature or what to do next |
+| `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
 | `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
 | `viewport` | recorded size in CSS px; footage is captured at twice that so zooms stay sharp |
 | `voice` | a voice id; left out, the default voice for the platform (Martha on a Mac when installed, `en-GB-SoniaNeural` elsewhere) |
@@ -231,7 +236,8 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 | `focus` + `target` (`pad`) | camera zooms to that element's measured box; `"wide": true` returns to the whole screen; `"rect": {x,y,w,h}` sets a box by hand |
 | `click` + `target` | cursor travels to it and clicks; the control it presses is highlighted |
 | `type` + `text` (`target`, `delay`) | clicks the target if given, then types; fails if the text lands in no field |
-| `key` + `key` | `Enter`, `Escape`, `Tab`, arrows, or a combo such as `Meta+k` |
+| `select` + `target`, `value` | picks an option in a native dropdown (a `css=` target on a `<select>`) by its text or value; the system-drawn list cannot be filmed, so the viewer sees the press and the new value |
+| `key` + `key` | `Enter`, `Escape`, `Tab`, arrows, `/`, or a combo such as `Meta+k`; the key is shown on screen as a keycap |
 | `move` + `target` | cursor travels there without clicking (hover states) |
 | `scroll` + `dy` (`target`) | wheel scroll at the cursor, or over the target |
 | `wait` + `for` (`timeout`) | holds until a target is on screen; use after anything that loads |
@@ -240,6 +246,21 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 
 Each scene lasts as long as its steps or its narration, whichever is longer, so the voice
 never runs over the next scene.
+
+## Shapes
+
+- `wide` is for docs, help centres and presentations. The heading and captions sit over
+  the top and bottom edges of the screen.
+- `square` and `vertical` are for social feeds. The screen becomes a card on a canvas in
+  the product's page colour, with the heading above it and the captions below, so nothing
+  covers the product. Text is drawn larger for its width.
+- The card keeps the recorded screen's proportions. For `vertical`, record a squarer
+  `viewport` (about 1100 x 1000) so the card fills more of the tall frame, and lean on
+  zooms: the whole screen is small on a phone.
+- A shot list's `shape` can be overridden for one run with `--shape`. One clip per shape;
+  re-run to make another.
+- Draw the caption style sheet in the same shape (`styles.mjs` follows the shot list, or
+  takes `--shape`).
 
 ## Cover and heading rules
 
@@ -250,6 +271,8 @@ never runs over the next scene.
   30 words (about 8 seconds) is usually right, 64 is the ceiling.
 - Write the cover to be heard as well as read: no abbreviations the voice would stumble
   on, and a `pronounce` / `respell` entry for any word with two readings.
+- A closing slide is worth adding when there is one thing to say last: where the feature
+  lives, or what to try next. Leave it out rather than fill it with "Thanks for watching".
 - Never style the cover by hand or add a look to the shot list. If it comes out wrong
   (say the page behind it was mid-load), fix what page the recording starts on (`url`,
   `ready`): the slide copies the page it is built on.
@@ -266,6 +289,8 @@ never runs over the next scene.
   page at that moment and keeps the crop inside the recorded frame and clear of the
   heading at the top and the caption line at the bottom. Reach for `rect` only when no
   element wraps the subject.
+- **A tall, narrow subject cannot zoom either** (a side panel, a whole table): the camera
+  keeps the screen's proportions. Focus on a part of it.
 - **Pick a subject that can zoom.** An element nearly as wide as the screen cannot reach
   1.25x and fails the gate; focus on the part that matters (the field, the row, the panel).
   The camera tops out at 2.2x, where DPR-2 footage is still sharp.
@@ -414,6 +439,15 @@ Read before changing a script.
 - **Every browser call can fail.** A call fails when the tab's connection closes or after
   90 seconds without an answer. A headless browser that died mid-edit once left a run
   waiting for ever; on Linux it also starts with `--disable-dev-shm-usage` so it does not die.
+- **Slides are photographed in a box of the clip's shape that fits inside the viewport,**
+  at the clip's pixel size (`slideBox`). Resizing the viewport to the clip's shape instead
+  would reflow a responsive product into its phone layout.
+- **Square and vertical clips keep the recorded screen's proportions** on a card
+  (`frameFor`). Cropping the screen to a tall shape would cut off the product.
+- **A native dropdown is set from script, not clicked open:** its list is a system widget
+  drawn outside the page, so stills never show it and a real click can stall the run.
+- **The accent must be a real colour** (`vivid`): a near-black text colour with a faint
+  tint once won the tally and gave a black accent.
 ````
 
 <!-- file: references/gate.md -->
@@ -423,11 +457,12 @@ Read before changing a script.
 | Group | Fails when |
 |---|---|
 | File | no video, wrong size, length off from cover + recording, raw footage below twice the viewport |
+| Closing slide (when there is one) | a title of 4 words or more, a line over 30 words, held for less time than the voice or a reader needs, not read aloud |
 | Cover | no title or sub-header, a title of 4 words or more, a sub-header of 65 words or more, held for less time than the voice or a reader needs, not read aloud, not styled from the product's page, a title heavier than semibold |
 | Coverage | no list of interactions, an interaction tied to no scene, a scene that shows none of them |
 | Sections | a scene under no heading, a heading too long for one short line, any stretch of footage with no heading on screen |
 | Zoom | no zoom of 1.25x+, never back to the whole screen, footage not opening and closing wide, above 2.2x, crop leaves the frame, a focus too large to zoom, a click off camera |
-| Press | a click with no control to highlight |
+| Press | a click with no control to highlight, a key press with no key to show |
 | Captions | no style chosen, a scene without a caption, a caption over its style's row limit or wider than the frame, a caption not starting on its first spoken word, a voice that gave no word timings, on screen too briefly to read, a long dash, no subtitle track |
 | Voice | a robotic voice, no audio track, a scene whose narration is silent or longer than its scene |
 
@@ -535,10 +570,10 @@ const stream = (type) => info.streams.find((s) => s.codec_type === type);
 const video = stream("video");
 const duration = Number(info.format.duration || 0) * 1000;
 add("file", !!video && video.width === edit.width && video.height === edit.height, `video ${video ? `${video.width}x${video.height} ${video.codec_name}` : "missing"}`);
-add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (cover ${sec(edit.offset)} + recording ${sec(timeline.total)})`);
+add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (cover ${sec(edit.offset)} + recording ${sec(timeline.total)}${edit.closingMs ? ` + closing ${sec(edit.closingMs)}` : ""}), shape ${edit.shape || "wide"}`);
 
 // ── Cover slide and section headings ────────────────────────────────────────
-const said = specProblems({ cover: timeline.cover, coverage: timeline.coverage, scenes: timeline.scenes });
+const said = specProblems({ cover: timeline.cover, closing: timeline.closing || undefined, coverage: timeline.coverage, scenes: timeline.scenes, captions: timeline.captions });
 const uncovered = said.filter((p) => /coverage/.test(p));
 add("coverage", !uncovered.length, uncovered.length ? uncovered[0] : `all ${timeline.coverage.length} interactions the viewer must see are shown by a scene`);
 const count = (s) => (s || "").trim().split(/\s+/).filter(Boolean).length;
@@ -551,10 +586,20 @@ add("cover", held + 1 >= coverReadMs(cover) && held + 1 >= coverSpokenMs(cover),
 const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(COVER_LEAD_MS / 1000), "-t", String(cover.audioMs / 1000), "-i", edit.out, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
 add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
 const st = cover.style;
-add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
+add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product${st.logo ? ", with its logo" : ""}: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
+// The closing slide is optional; when there is one it is held and read like the cover.
+const closing = timeline.closing;
+if (closing) {
+  const heldEnd = edit.closingMs - COVER_FADE_MS;
+  add("cover", !said.some((p) => p.startsWith("closing.")), said.find((p) => p.startsWith("closing.")) || `closing slide "${closing.title}" (${count(closing.title)} words, must be under 4)`);
+  add("cover", heldEnd + 1 >= coverReadMs(closing) && heldEnd + 1 >= coverSpokenMs(closing), `closing slide holds ${sec(heldEnd)}: reading it takes ${sec(coverReadMs(closing))}, the voice takes ${sec(coverSpokenMs(closing))}`);
+  const at = (edit.footageEnd + COVER_FADE_MS + COVER_LEAD_MS) / 1000;
+  const level = closing.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(at), "-t", String(closing.audioMs / 1000), "-i", edit.out, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1] ?? -91) : -91;
+  add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
+}
 add("cover", !!st && st.titleWeight <= COVER_TITLE_WEIGHT, `title weight ${st?.titleWeight ?? "?"} (semibold, ${COVER_TITLE_WEIGHT}, is the heaviest allowed)`);
 add("sections", timeline.scenes.every((s) => s.section), timeline.scenes.every((s) => s.section) ? `every scene sits under a heading: ${edit.headings.map((h) => `"${h.text}" from ${sec(h.start)}`).join(", ")}` : "a scene has no section heading");
-const wideHead = edit.headings.filter((h) => !(h.width <= 0.6));
+const wideHead = edit.headings.filter((h) => !(h.width <= (edit.shape && edit.shape !== "wide" ? 0.92 : 0.6)));
 add("sections", wideHead.length === 0, wideHead.length ? `heading too long for the top of the frame: "${wideHead[0].text}"` : "every heading fits one short line");
 const gaps = edit.headings.some((h, i) => i && Math.abs(h.start - edit.headings[i - 1].end) > 1) || edit.headings[0]?.start > edit.offset + 1;
 add("sections", !gaps, gaps ? "a stretch of footage has no heading on screen" : "a heading is on screen for the whole of the footage");
@@ -583,12 +628,16 @@ add("zoom", inFrame, "camera never leaves the recorded frame");
 for (const k of timeline.camera.filter((k) => k.rect && k.zoom < MIN_ZOOM)) {
   add("zoom", false, `focus on ${k.target} at ${sec(k.t)} only reaches ${k.zoom}x: the subject is too large, pick a smaller one or go wide`);
 }
+// Only a click has a place on screen; a key press is shown as a keycap instead.
 const lost = timeline.clicks.filter((k) => {
+  if (k.kind !== "click") return false;
   const c = cameraAt(timeline, k.t);
   const m = 12;
   return k.x < c.x + m || k.y < c.y + m || k.x > c.x + c.w - m || k.y > c.y + c.h - m;
 });
-add("zoom", lost.length === 0, lost.length ? `click off camera: ${lost.map((k) => k.where).join("; ")}. Focus on its area first` : `all ${timeline.clicks.length} clicks happen on camera`);
+add("zoom", lost.length === 0, lost.length ? `click off camera: ${lost.map((k) => k.where).join("; ")}. Focus on its area first` : `all ${timeline.clicks.filter((k) => k.kind === "click").length} clicks happen on camera`);
+const keyed = timeline.clicks.filter((k) => k.kind === "key");
+if (keyed.length) add("press", keyed.every((k) => k.key), `${keyed.length} key press${keyed.length === 1 ? "" : "es"} shown as a keycap: ${keyed.map((k) => k.key).join(", ")}`);
 
 // ── Press highlight ─────────────────────────────────────────────────────────
 const presses = timeline.clicks.filter((k) => k.kind === "click");
@@ -660,7 +709,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -672,9 +721,8 @@ const out = resolve(args.out);
 const fps = Number(args.fps || 30);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
-const even = (n) => Math.round(n / 2) * 2;
-const W = even(vw * Number(args.scale || 1));
-const H = even(vh * Number(args.scale || 1));
+const frame = frameFor(timeline.shape, timeline.viewport, Number(args.scale || 1));
+const { W, H } = frame;
 
 // The cover slide runs first; everything recorded shifts later by its length.
 const offset = coverMs(timeline.cover);
@@ -692,9 +740,14 @@ for (const s of timeline.scenes) {
 }
 headings[0].start = offset; // on screen from the first frame of footage
 headings.forEach((h, i) => (h.end = headings[i + 1]?.start ?? timeline.total + offset));
-const total = timeline.total + offset;
+// The optional closing slide fades in over the last frame of footage, is read
+// aloud like the cover, and stays as long as that takes.
+const closing = timeline.closing || null;
+const footageEnd = timeline.total + offset;
+const closingMs = closing ? coverMs(closing) : 0;
+const total = footageEnd + closingMs;
 
-const stage = await openStage({ work, W, H, vw, vh });
+const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background });
 
 const seconds = (total / 1000).toFixed(3);
 const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
@@ -702,6 +755,7 @@ const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String
 const clips = [
   ...(timeline.cover.audio ? [{ file: timeline.cover.audio, at: COVER_LEAD_MS }] : []),
   ...timeline.scenes.map((s) => ({ file: s.audio, at: s.narrationStart + offset })),
+  ...(closing?.audio ? [{ file: closing.audio, at: footageEnd + COVER_FADE_MS + COVER_LEAD_MS }] : []),
 ];
 for (const c of clips) ff.push("-i", join(work, c.file));
 ff.push("-i", join(work, "captions.srt"));
@@ -721,6 +775,11 @@ const ffmpeg = spawn("ffmpeg", ff, { stdio: ["pipe", "inherit", "inherit"] });
 const ffDone = once(ffmpeg, "close");
 
 const PRESS_MS = 560;
+// A key press has no place on screen, so the key itself is shown: a keycap
+// that drops in over the footage and fades.
+const KEY_MS = 1300;
+const KEY_NAMES = { escape: "Esc", enter: "Enter", tab: "Tab", meta: "Cmd", control: "Ctrl", alt: "Alt", shift: "Shift", arrowup: "Up", arrowdown: "Down", arrowleft: "Left", arrowright: "Right", backspace: "Delete", " ": "Space" };
+const keyLabel = (combo) => String(combo).split("+").map((k) => KEY_NAMES[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k)).join(" + ");
 const widths = [];
 for (const c of captions) c.width = +(await stage.call("measureCaption", style, captionAt(c, c.start).rows)).toFixed(3);
 const frames = timeline.frames;
@@ -729,19 +788,21 @@ const count = Math.ceil((total / 1000) * fps);
 let fi = 0;
 for (let i = 0; i < count; i++) {
   const at = (i * 1000) / fps; // time in the delivered clip
-  const t = Math.max(0, at - offset); // time in the recording
+  const t = Math.min(timeline.total, Math.max(0, at - offset)); // time in the recording
   while (fi + 1 < frames.length && frames[fi + 1].t <= t) fi++;
-  const live = at >= offset;
+  const live = at >= offset && at < footageEnd;
   const heading = headings.find((h) => at >= h.start && at < h.end);
   const said = captions.find((c) => at >= c.start && at < c.end);
   const frame = {
     file: frames[fi].file,
     crop: cameraAt(timeline, t),
     cursor: live ? cursorAt(timeline, t) : null,
-    ripples: live ? timeline.clicks.filter((c) => t >= c.t && t - c.t < PRESS_MS).map((c) => ({ x: c.x, y: c.y, box: c.box || null, p: (t - c.t) / PRESS_MS })) : [],
+    keys: live ? timeline.clicks.filter((c) => c.kind === "key" && t >= c.t && t - c.t < KEY_MS).map((c) => ({ label: keyLabel(c.key), p: (t - c.t) / KEY_MS })) : [],
+    ripples: live ? timeline.clicks.filter((c) => c.kind !== "key" && t >= c.t && t - c.t < PRESS_MS).map((c) => ({ x: c.x, y: c.y, box: c.box || null, p: (t - c.t) / PRESS_MS })) : [],
     heading: heading ? { text: heading.text, p: Math.min(1, (at - heading.start) / 380) } : null,
     caption: said ? { style, ...captionAt(said, at) } : null,
     cover: at < offset ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS) } : null,
+    closing: closing && at >= footageEnd ? { alpha: Math.min(1, (at - footageEnd) / COVER_FADE_MS) } : null,
   };
   if (!ffmpeg.stdin.write(await stage.frame(frame))) await once(ffmpeg.stdin, "drain");
   if (i % (fps * 5) === 0) console.log(`edit ${Math.round((i / count) * 100)}%`);
@@ -754,8 +815,8 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, fps, width: W, height: H, frames: count, offset, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
-console.log(`edit OK: ${out} (${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
+console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);
 ````
 
 <!-- file: scripts/lib/cdp.mjs -->
@@ -939,15 +1000,18 @@ import { join, normalize } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
-function stagePage({ W, H, vw, vh }) {
+function stagePage({ W, H, vw, vh, frame, bg }) {
   return `<!doctype html><meta charset="utf-8"><canvas id="c" width="${W}" height="${H}"></canvas><script>
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
 const W = ${W}, H = ${H}, VW = ${vw}, VH = ${vh};
+// S: where the recorded screen sits on the canvas (all of it when the clip is
+// wide; a rounded card otherwise). U: what text is sized against.
+const WIDE = ${frame.wide}, U = ${frame.U}, S = ${JSON.stringify(frame.S)}, BG = ${JSON.stringify(bg)};
 let img = null, file = null;
 const SANS = '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
-const BASE = W * 0.0205; // the plain subtitle's text size
+const BASE = U * 0.0205; // the plain subtitle's text size
 
 // Lays a caption out in its style: every row's words, measured.
 function layout(st, rows) {
@@ -972,7 +1036,8 @@ function drawCaption(cap) {
   const lineH = size * 1.28, blockH = L.rows.length * lineH;
   const padX = size * 0.8, padY = size * 0.42;
   // Bottom captions sit on one baseline band; "upper" and "top" sit clear of the heading.
-  const mid = st.pos === "top" ? H * 0.155 : st.pos === "upper" ? H * 0.27 : H * 0.955 - padY - blockH / 2;
+  // Off the wide shape every caption sits in the band under the screen card.
+  const mid = !WIDE ? S.y + S.h + U * 0.028 + padY + blockH / 2 : st.pos === "top" ? H * 0.155 : st.pos === "upper" ? H * 0.27 : H * 0.955 - padY - blockH / 2;
   const top = mid - blockH / 2;
   ctx.save();
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
@@ -1069,12 +1134,12 @@ function drawPress(b, p, zoom, scale) {
 // The section heading: a pill at the top that slides in when its part begins
 // and stays, so a viewer joining midway knows what they are watching.
 function drawHeading(text, p) {
-  const size = Math.round(W * 0.0175), padX = size * 0.95, boxH = size * 2.1;
+  const size = Math.round(U * 0.0175), padX = size * 0.95, boxH = size * 2.1;
   ctx.font = '600 ' + size + 'px -apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const e = 1 - Math.pow(1 - p, 3);
   const boxW = ctx.measureText(text).width + padX * 2;
-  const x = (W - boxW) / 2, y = H * 0.032 - (1 - e) * size * 1.2;
+  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : S.y - boxH - size * 0.9) - (1 - e) * size * 1.2;
   // The opposite of the caption on purpose: a light, lifted label with dark
   // semibold text, where the caption is a dark flat bar with white regular
   // text. The two must never be mistaken for each other.
@@ -1089,16 +1154,34 @@ function drawHeading(text, p) {
   ctx.restore();
 }
 function measureHeading(text) {
-  ctx.font = '600 ' + Math.round(W * 0.0175) + 'px -apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+  ctx.font = '600 ' + Math.round(U * 0.0175) + 'px -apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
   return ctx.measureText(text).width / W;
 }
 
 // The cover slide is a still photographed inside the product's own page (see
 // record.mjs), so it already wears the product's colours and typefaces.
-let coverImg = null;
-async function drawCover(alpha) {
-  if (!coverImg) coverImg = await createImageBitmap(await (await fetch("/frames/cover.jpg")).blob());
-  ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(coverImg, 0, 0, W, H); ctx.restore();
+const slides = {};
+async function drawSlide(name, alpha) {
+  if (!slides[name]) slides[name] = await createImageBitmap(await (await fetch("/frames/" + name)).blob());
+  ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(slides[name], 0, 0, W, H); ctx.restore();
+}
+
+// A pressed key, shown as a keycap low on the screen: it drops in, holds, fades.
+function drawKey(label, p) {
+  const size = Math.round(U * 0.03), padX = size * 0.75, h = size * 1.9;
+  ctx.save();
+  ctx.font = "600 " + size + "px " + SANS; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const w = Math.max(h, ctx.measureText(label).width + padX * 2);
+  const inn = Math.min(1, p / 0.12), out = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
+  const dip = p < 0.25 ? Math.sin((p / 0.25) * Math.PI) * size * 0.12 : 0;
+  const x = S.x + S.w / 2 - w / 2, y = S.y + S.h * 0.72 - h / 2 + dip;
+  ctx.globalAlpha = inn * out;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.35)"; ctx.shadowBlur = size * 0.7; ctx.shadowOffsetY = size * 0.2 - dip;
+  ctx.fillStyle = "#1f2733"; ctx.beginPath(); ctx.roundRect(x, y, w, h, size * 0.38); ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.lineWidth = Math.max(1.5, size * 0.07); ctx.strokeStyle = "rgba(255, 255, 255, 0.28)"; ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+  ctx.restore();
 }
 
 function drawCursor(x, y, k) {
@@ -1120,33 +1203,48 @@ async function render(f) {
   }
   const sx = img.width / VW, sy = img.height / VH, c = f.crop, zoom = VW / c.w;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, c.x * sx, c.y * sy, c.w * sx, c.h * sy, 0, 0, W, H);
-  const toOut = (p) => ({ x: ((p.x - c.x) / c.w) * W, y: ((p.y - c.y) / c.h) * H });
-  const k = (W / VW) * Math.sqrt(zoom) * 1.35;
+  if (!WIDE) {
+    // The canvas wears the product's page colour; the screen is a lifted card on it.
+    ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008;
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.fill();
+    ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.clip();
+  }
+  ctx.drawImage(img, c.x * sx, c.y * sy, c.w * sx, c.h * sy, S.x, S.y, S.w, S.h);
+  const toOut = (p) => ({ x: S.x + ((p.x - c.x) / c.w) * S.w, y: S.y + ((p.y - c.y) / c.h) * S.h });
+  const k = (S.w / VW) * Math.sqrt(zoom) * 1.35;
   let squeeze = 1;
   for (const r of f.ripples) {
     const p = toOut(r);
     if (r.box) {
       const a = toOut(r.box);
-      drawPress({ x: a.x, y: a.y, w: (r.box.w / c.w) * W, h: (r.box.h / c.h) * H, radius: (r.box.radius / c.w) * W }, r.p, zoom, W / VW);
+      drawPress({ x: a.x, y: a.y, w: (r.box.w / c.w) * S.w, h: (r.box.h / c.h) * S.h, radius: (r.box.radius / c.w) * S.w }, r.p, zoom, S.w / VW);
     }
     ctx.beginPath(); ctx.arc(p.x, p.y, (7 + 16 * r.p) * k, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(41, 121, 255, " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
     if (r.p < 0.4) squeeze = Math.min(squeeze, 1 - 0.2 * Math.sin((r.p / 0.4) * Math.PI));
   }
   if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
+  for (const key of f.keys || []) drawKey(key.label, key.p);
+  if (!WIDE) ctx.restore();
   if (f.heading) drawHeading(f.heading.text, f.heading.p);
   if (f.caption) drawCaption(f.caption);
   if (f.tag) drawTag(f.tag);
-  if (f.cover) await drawCover(f.cover.alpha);
+  if (f.cover) await drawSlide("cover.jpg", f.cover.alpha);
+  if (f.closing) await drawSlide("closing.jpg", f.closing.alpha);
   return canvas.toDataURL("image/jpeg", 0.93);
 }
 window.ready = true;
 </script>`;
 }
 
-export async function openStage({ work, W, H, vw, vh }) {
-  const page = stagePage({ W, H, vw, vh });
+// frame: from frameFor() in timeline.mjs. bg: the canvas colour around the
+// screen card (used only when the clip is not wide).
+export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)" }) {
+  const { W, H } = frame;
+  const page = stagePage({ W, H, vw, vh, frame, bg });
   // A local server so the canvas may read back the frames it draws.
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url.split("?")[0]);
@@ -1404,9 +1502,54 @@ export const coverReadMs = (cover) => 600 + (words(cover?.title).length + words(
 export const coverSpokenMs = (cover) => (cover?.audioMs ? COVER_LEAD_MS + cover.audioMs + COVER_TAIL_MS : 0);
 export const coverMs = (cover) => Math.max(coverReadMs(cover), coverSpokenMs(cover)) + COVER_FADE_MS;
 // What the voice says over the cover: its title, then its sub-header.
-export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}. ${cover.subtitle.replace(/\s+/g, " ").trim()}`;
+export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}. ${(cover.subtitle || "").replace(/\s+/g, " ").trim()}`.trim();
+export const CLOSING_MAX_WORDS = 30; // closing line: 30 words at most
 
 // Every scene belongs to a section: it names one, or continues the last one named.
+// The clip's shape. "wide" is the recorded screen itself, edge to edge. "square"
+// and "vertical" (for social feeds) set the screen on a canvas as a rounded card,
+// with the heading above it and the captions below it, never over the product.
+// unit: what text is sized against, as a multiple of the canvas width (a tall
+// canvas is viewed closer, so its text is larger for its width).
+export const SHAPES = { wide: null, square: { w: 1080, h: 1080, unit: 1.3 }, vertical: { w: 1080, h: 1920, unit: 1.55 } };
+export function frameFor(shape, viewport, scale = 1) {
+  const even = (n) => Math.round(n / 2) * 2;
+  const s = SHAPES[shape];
+  if (!s) {
+    const W = even(viewport.width * scale);
+    const H = even(viewport.height * scale);
+    return { shape: "wide", wide: true, W, H, U: W, S: { x: 0, y: 0, w: W, h: H, r: 0 } };
+  }
+  const W = s.w;
+  const H = s.h;
+  const U = W * s.unit;
+  const margin = W * 0.04;
+  const top = U * 0.075; // room for the heading
+  const bottom = U * 0.15; // room for two rows of the largest caption style
+  let w = W - margin * 2;
+  let h = (w * viewport.height) / viewport.width;
+  if (h > H - top - bottom - margin * 2) {
+    h = H - top - bottom - margin * 2;
+    w = (h * viewport.width) / viewport.height;
+  }
+  const y = (H - (top + h + bottom)) / 2 + top;
+  return { shape, wide: false, W, H, U, S: { x: Math.round((W - w) / 2), y: Math.round(y), w: Math.round(w), h: Math.round(h), r: Math.round(U * 0.012) } };
+}
+// Where a slide (cover, closing) is built inside the product's page: a box of
+// the clip's shape that fits the recorded viewport, photographed at the
+// clip's own pixel size.
+export function slideBox(shape, viewport, dpr = 2) {
+  const s = SHAPES[shape];
+  if (!s) return { w: viewport.width, h: viewport.height, unit: viewport.width, scale: 1 };
+  let h = viewport.height;
+  let w = (h * s.w) / s.h;
+  if (w > viewport.width) {
+    w = viewport.width;
+    h = (w * s.h) / s.w;
+  }
+  return { w: Math.round(w), h: Math.round(h), unit: Math.round(w * s.unit), scale: s.w / (Math.round(w) * dpr) };
+}
+
 export function sectionsOf(scenes) {
   let current = null;
   return scenes.map((s) => (current = s.section || current));
@@ -1428,6 +1571,16 @@ export function specProblems(spec) {
     if (!s.say) out.push(`scene "${s.id}" has no narration ("say")`);
     if (s.id === "cover") out.push('a scene may not be called "cover": that name is the cover slide\'s');
   });
+  if (spec.shape && !(spec.shape in SHAPES)) out.push(`shape "${spec.shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
+  // The closing slide is optional; when there is one it follows the cover's rules.
+  if (spec.closing) {
+    const ct = words(spec.closing.title);
+    const cs = words(spec.closing.subtitle);
+    if (!ct.length) out.push("closing.title is missing: the closing slide needs a title, or drop \"closing\"");
+    else if (ct.length > TITLE_MAX_WORDS) out.push(`closing.title has ${ct.length} words: it must be under 4 ("${spec.closing.title}")`);
+    if (cs.length > CLOSING_MAX_WORDS) out.push(`closing.subtitle has ${cs.length} words: ${CLOSING_MAX_WORDS} at most`);
+  }
+  for (const s of spec.scenes || []) if (s.id === "closing") out.push('a scene may not be called "closing": that name is the closing slide\'s');
   // Coverage: the interactions the viewer must see, each shown by a scene.
   const ids = new Set((spec.scenes || []).map((s) => s.id));
   const coverage = spec.coverage || [];
@@ -1444,7 +1597,7 @@ export function specProblems(spec) {
   // The caption style is a choice the person makes by eye, never a silent default.
   if (!spec.captions?.style) out.push('captions.style is missing: show the person the style sheet (styles.mjs), then write the style they pick');
   else if (!CAPTION_STYLES[spec.captions.style]) out.push(`captions.style "${spec.captions.style}" is not one of: ${Object.keys(CAPTION_STYLES).join(", ")}`);
-  const all = [spec.cover?.title, spec.cover?.subtitle, ...(spec.scenes || []).flatMap((s) => [s.section, s.say])].filter(Boolean);
+  const all = [spec.cover?.title, spec.cover?.subtitle, spec.closing?.title, spec.closing?.subtitle, ...(spec.scenes || []).flatMap((s) => [s.section, s.say])].filter(Boolean);
   if (all.some((t) => /[\u2013\u2014]/.test(t))) out.push("a long dash appears in on-screen text: use a comma, colon or full stop");
   return out;
 }
@@ -1455,7 +1608,7 @@ export function specProblems(spec) {
 #!/usr/bin/env node
 // One command for the whole run: voice, record, edit, gate. Stops at the first
 // step that fails, so a clip that reaches "gate PASS" has all three guarantees.
-//   node make.mjs <demo.json> (--port 9333 | --headless) [--out <file.mp4>] [--work <dir>]
+//   node make.mjs <demo.json> (--port 9333 | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical]
 //   node make.mjs <demo.json> --clean        delete the work folder when the clip is approved
 import { readFileSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -1469,7 +1622,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
 if (!specPath) {
-  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] | --clean");
+  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] | --clean");
   process.exit(2);
 }
 const spec = JSON.parse(readFileSync(specPath, "utf8"));
@@ -1502,7 +1655,7 @@ const step = (label, cmd, argv) => {
 };
 // The voice also reads the cover slide, as a scene of its own ahead of the rest.
 const voiced = join(work, "voiced.json");
-writeFileSync(voiced, JSON.stringify({ ...spec, scenes: [{ id: "cover", say: coverSay(spec.cover) }, ...spec.scenes] }));
+writeFileSync(voiced, JSON.stringify({ ...spec, scenes: [{ id: "cover", say: coverSay(spec.cover) }, ...spec.scenes, ...(spec.closing ? [{ id: "closing", say: coverSay(spec.closing) }] : [])] }));
 // Two voices, one output shape. Siri voices exist only on a Mac; everywhere
 // else, and whenever the shot list names a "...Neural" voice, the Microsoft
 // neural voice is used (through edge-tts, run by uv when present, else python).
@@ -1513,7 +1666,7 @@ if (neural) {
   if (has("uv")) step("voice", "uv", ["run", "--quiet", "--with", "edge-tts", script, voiced, work]);
   else step("voice", has("python3") ? "python3" : "python", [script, voiced, work]);
 } else step("voice", "swift", [join(here, "narrate.swift"), voiced, work]);
-step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)])]);
+step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : [])]);
 step("edit", "node", [join(here, "compose.mjs"), "--work", work, "--out", out, ...(args.fps ? ["--fps", String(args.fps)] : []), ...(args.scale ? ["--scale", String(args.scale)] : [])]);
 step("gate", "node", [join(here, "check.mjs"), "--work", work]);
 console.log(`\nWork folder (delete with --clean once approved): ${work}`);
@@ -1798,7 +1951,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node
 import { join, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -1817,6 +1970,11 @@ for (const s of spec.scenes) {
 }
 
 const viewport = { width: 1400, height: 900, ...(spec.viewport || {}) };
+const shape = args.shape || spec.shape || "wide";
+if (!(shape in SHAPES)) {
+  console.error(`shape "${shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
+  process.exit(2);
+}
 const toUrl = (u) => (/^[a-z]+:/i.test(u) ? u : pathToFileURL(resolve(dirname(specPath), u)).href);
 const framesDir = join(work, "frames");
 rmSync(framesDir, { recursive: true, force: true });
@@ -1865,7 +2023,10 @@ const LOCATE = `(loc) => {
 // there, so it wears the product's look by itself: its page colour, its text
 // colour, its heading and body typefaces (web fonts included) and its accent.
 // It is removed again before filming starts.
-const COVER = `(cover, maxWeight) => {
+// The same builder makes the closing slide. A slide may carry the product's
+// logo (given, or found among the page's own icons) and, faintly behind the
+// text, a blurred still of the product's own screen.
+const COVER = `async (cover, maxWeight) => {
   const nums = (c) => (/^rgb/.test(c || "") ? c.match(/[\\d.]+/g).map(Number) : null);
   const solid = (c) => { const p = nums(c); return !!c && c !== "transparent" && (!p || p.length < 4 || p[3] > 0.9); };
   const pageColour = () => {
@@ -1878,7 +2039,8 @@ const COVER = `(cover, maxWeight) => {
   const hs = heading ? getComputedStyle(heading) : body;
   // The accent: the most used saturated colour on the product's buttons, links and active tabs.
   const tally = new Map();
-  const vivid = (p) => { const hi = Math.max(p[0], p[1], p[2]), lo = Math.min(p[0], p[1], p[2]); return hi > 0 && (hi - lo) / hi > 0.3; };
+  // Vivid means a real colour: a dark ink with a faint tint (a near-black text colour) is not one.
+  const vivid = (p) => { const hi = Math.max(p[0], p[1], p[2]), lo = Math.min(p[0], p[1], p[2]); return hi - lo >= 50 && (hi - lo) / hi > 0.3; };
   for (const el of document.querySelectorAll("button, a, [role=button], [role=tab][aria-selected=true], input[type=submit], .Mui-selected")) {
     if (!shown(el)) continue;
     const s = getComputedStyle(el);
@@ -1901,17 +2063,47 @@ const COVER = `(cover, maxWeight) => {
   }
   const accent = ([...tally].sort((a, b) => b[1] - a[1])[0] || [body.color])[0];
   const weight = Math.min(maxWeight, Math.max(500, parseInt(hs.fontWeight, 10) || maxWeight));
-  const W = innerWidth, H = innerHeight, background = pageColour();
+  // W is what sizes are measured against; the slide itself is box.w by box.h.
+  const W = cover.unit, H = cover.box.h, background = pageColour();
+  let logo = null;
+  if (cover.logo !== false) {
+    let src = cover.logo;
+    if (!src) {
+      const size = (l) => (/svg/.test(l.type || l.href) ? 4096 : parseInt((l.getAttribute("sizes") || "0").split("x")[0], 10) || 0);
+      const icons = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"], link[rel="mask-icon"]')].filter((l) => l.href).sort((a, b) => size(b) - size(a));
+      src = icons[0] ? icons[0].href : null;
+    }
+    if (src) {
+      const img = new Image();
+      img.src = src;
+      try {
+        await img.decode();
+        // A found icon must be large enough to enlarge cleanly; a given logo is trusted.
+        if (cover.logo || /svg/.test(src) || img.naturalWidth >= 64) logo = img;
+      } catch (e) {}
+    }
+  }
 
   const make = (tag, css, text) => { const el = document.createElement(tag); Object.assign(el.style, css); if (text) el.textContent = text; return el; };
-  const root = make("div", { position: "fixed", left: "0", top: "0", width: W + "px", height: H + "px", zIndex: "2147483647", background, color: body.color,
+  const root = make("div", { position: "fixed", left: "0", top: "0", width: cover.box.w + "px", height: H + "px", zIndex: "2147483647", background, color: body.color, overflow: "hidden",
     display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", boxSizing: "border-box", margin: "0", padding: "0" });
   root.id = "__demo_cover";
+  if (cover.backdrop) {
+    const inset = -W * 0.04 + "px";
+    root.append(make("div", { position: "absolute", left: inset, top: inset, right: inset, bottom: inset, backgroundImage: "url(" + cover.backdrop + ")", backgroundSize: "cover", backgroundPosition: "center top", filter: "blur(" + W * 0.006 + "px)" }));
+    root.append(make("div", { position: "absolute", left: "0", top: "0", right: "0", bottom: "0", background, opacity: "0.86" }));
+  }
   const rule = make("div", { width: W * 0.04 + "px", height: Math.max(3, W * 0.003) + "px", background: accent, borderRadius: "2px", marginBottom: W * 0.022 + "px" });
   const title = make("div", { fontFamily: hs.fontFamily, fontWeight: String(weight), letterSpacing: hs.letterSpacing, lineHeight: "1.15", maxWidth: "86%", margin: "0" }, cover.title.trim());
-  const sub = make("div", { fontFamily: body.fontFamily, fontWeight: "400", lineHeight: "1.5", maxWidth: "62%", opacity: "0.74", marginTop: W * 0.02 + "px" }, cover.subtitle.replace(/\\s+/g, " ").trim());
-  const block = make("div", { display: "flex", flexDirection: "column", alignItems: "center" });
-  block.append(rule, title, sub); root.append(block);
+  const sub = make("div", { fontFamily: body.fontFamily, fontWeight: "400", lineHeight: "1.5", maxWidth: cover.box.w < cover.unit ? "80%" : "62%", opacity: "0.74", marginTop: W * 0.02 + "px" }, (cover.subtitle || "").replace(/\\s+/g, " ").trim());
+  const block = make("div", { display: "flex", flexDirection: "column", alignItems: "center", position: "relative", width: "100%" });
+  if (logo) {
+    Object.assign(logo.style, { height: W * 0.058 + "px", width: "auto", maxWidth: "40%", objectFit: "contain", marginBottom: W * 0.026 + "px", borderRadius: W * 0.008 + "px" });
+    block.append(logo);
+  }
+  block.append(rule, title);
+  if (cover.subtitle) block.append(sub);
+  root.append(block);
   // On the root element, not the body: a product that zooms its body would scale the slide.
   document.documentElement.append(root);
   let t = W * 0.054, s = W * 0.0215;
@@ -1920,7 +2112,7 @@ const COVER = `(cover, maxWeight) => {
     if (block.getBoundingClientRect().height <= H * 0.72 || s <= W * 0.013) break;
     t *= 0.96; s *= 0.95;
   }
-  return { background, text: body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleWeight: weight };
+  return { logo: !!logo, backdrop: !!cover.backdrop, background, text: body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleWeight: weight };
 }`;
 
 const locate = (loc) => cdp.evaluate(`(${LOCATE})(${JSON.stringify(loc)})`);
@@ -1958,14 +2150,35 @@ if (spec.url) await cdp.send("Page.navigate", { url: toUrl(spec.url) });
 if (spec.ready) await waitFor(spec.ready, "start", 30000);
 await sleep(600);
 
-const coverStyle = await cdp.evaluate(`(${COVER})(${JSON.stringify(spec.cover)}, ${COVER_TITLE_WEIGHT})`);
-await cdp.evaluate("document.fonts ? document.fonts.ready.then(() => true) : true");
-await sleep(300);
-const coverShot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93 });
-writeFileSync(join(framesDir, "cover.jpg"), Buffer.from(coverShot.data, "base64"));
-await cdp.evaluate('document.getElementById("__demo_cover")?.remove()');
+// Slides are built in a box of the clip's shape and photographed at its size.
+const box = slideBox(shape, viewport);
+// The faint product screen behind a slide's text: a small still of the start page.
+const backdrop =
+  spec.cover.backdrop === false
+    ? null
+    : "data:image/jpeg;base64," + (await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 60, clip: { x: 0, y: 0, width: viewport.width, height: viewport.height, scale: 0.25 } })).data;
+// A logo given as a file beside the shot list travels into the page as data.
+const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml", webp: "image/webp", gif: "image/gif" };
+let logo = spec.cover.logo;
+if (typeof logo === "string" && !/^(https?:|data:)/i.test(logo)) {
+  const file = resolve(dirname(specPath), logo);
+  const type = MIME[file.split(".").pop().toLowerCase()];
+  if (!existsSync(file) || !type) throw new Error(`cover.logo "${logo}" is not an image file beside the shot list (png, jpg, svg, webp or gif).`);
+  logo = `data:${type};base64,${readFileSync(file).toString("base64")}`;
+}
+async function slide(name, text) {
+  const made = await cdp.evaluate(`(${COVER})(${JSON.stringify({ title: text.title, subtitle: text.subtitle || "", box, unit: box.unit, backdrop, logo })}, ${COVER_TITLE_WEIGHT})`);
+  await cdp.evaluate("document.fonts ? document.fonts.ready.then(() => true) : true");
+  await sleep(300);
+  const shot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93, clip: { x: 0, y: 0, width: box.w, height: box.h, scale: box.scale } });
+  writeFileSync(join(framesDir, `${name}.jpg`), Buffer.from(shot.data, "base64"));
+  await cdp.evaluate('document.getElementById("__demo_cover")?.remove()');
+  return made;
+}
+const coverStyle = await slide("cover", spec.cover);
+const cover = { title: spec.cover.title, subtitle: spec.cover.subtitle, image: "cover.jpg", style: coverStyle, audio: speech.cover?.file || null, audioMs: speech.cover?.ms || 0 };
+const closing = spec.closing ? { title: spec.closing.title, subtitle: spec.closing.subtitle || "", image: "closing.jpg", style: await slide("closing", spec.closing), audio: speech.closing?.file || null, audioMs: speech.closing?.ms || 0 } : null;
 await sleep(250);
-const cover = { ...spec.cover, image: "cover.jpg", style: coverStyle, audio: speech.cover?.file || null, audioMs: speech.cover?.ms || 0 };
 
 let t0 = 0;
 const now = () => Date.now() - t0;
@@ -2051,7 +2264,7 @@ async function press(combo) {
     windowsVirtualKeyCode: letter ? key.toUpperCase().charCodeAt(0) : KEYS[key],
   };
   if (!params.windowsVirtualKeyCode) throw new Error(`Unknown key "${key}".`);
-  clicks.push({ t: now(), x: cur.x, y: cur.y, where: `key ${combo}`, kind: "key" });
+  clicks.push({ t: now(), x: cur.x, y: cur.y, where: `key ${combo}`, kind: "key", key: combo });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...params, ...(key === "Enter" ? { text: "\r" } : {}) });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...params });
   await sleep(300);
@@ -2087,6 +2300,31 @@ async function run(step, where) {
     case "click":
       await click(step.target, where);
       break;
+    case "select": {
+      // A native dropdown's list is drawn by the system, outside the page, so
+      // it cannot be filmed. The cursor presses the control and the choice is
+      // set on it; the viewer sees the press and the new value.
+      const box = await onScreen(step.target, where);
+      await moveTo(box.cx, box.cy);
+      await sleep(140);
+      clicks.push({ t: now(), x: cur.x, y: cur.y, where, kind: "click", box: box.press });
+      await sleep(260);
+      const picked = await cdp.evaluate(`(() => {
+        const el = document.querySelector(${JSON.stringify(String(step.target).replace(/^css=/, ""))});
+        if (!el || el.tagName !== "SELECT") return "not a dropdown";
+        const want = ${JSON.stringify(String(step.value ?? ""))}.trim().toLowerCase();
+        const opt = [...el.options].find((o) => o.value.trim().toLowerCase() === want || o.text.trim().toLowerCase() === want);
+        if (!opt) return "no option: " + [...el.options].map((o) => o.text.trim()).join(", ");
+        el.value = opt.value;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return "ok";
+      })()`);
+      if (picked === "not a dropdown") throw new Error(`${where}: "${step.target}" is not a native dropdown (a css= target on a <select>). For a custom menu, click it open and click the option.`);
+      if (picked !== "ok") throw new Error(`${where}: "${step.value}" is not among its options (${picked.slice(11)}).`);
+      await sleep(380);
+      break;
+    }
     case "type":
       if (step.target) await click(step.target, where);
       for (const ch of step.text) {
@@ -2166,13 +2404,14 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, captions: spec.captions, cover, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, shape, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {
   const r = k.rect ? `${Math.round(k.rect.x)},${Math.round(k.rect.y)} ${Math.round(k.rect.w)}x${Math.round(k.rect.h)}` : "whole screen";
   console.log(`camera ${(k.t / 1000).toFixed(1)}s: ${k.target} [${r}] zoom ${k.zoom}x`);
 }
+console.log(`shape: ${shape}; cover ${coverStyle.logo ? "with the product's logo" : "without a logo"}${coverStyle.backdrop ? ", over a faint still of the product" : ""}${closing ? "; closing slide" : ""}`);
 console.log(`cover: page ${coverStyle.background}, text ${coverStyle.text}, accent ${coverStyle.accent}, title ${coverStyle.titleFont} ${coverStyle.titleWeight}, body ${coverStyle.bodyFont}`);
 console.log(`capture OK: ${(total / 1000).toFixed(1)}s, ${frames.length} frames, ${clicks.length} clicks`);
 ````
@@ -2196,12 +2435,12 @@ import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt } from "./lib/timeline.mjs";
+import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
 if (!specPath || (!args.port && !args.headless)) {
-  console.error("usage: styles.mjs <demo.json> (--port <n> | --headless) [--work <dir>] [--clip] [--only <style>]");
+  console.error("usage: styles.mjs <demo.json> (--port <n> | --headless) [--work <dir>] [--clip] [--only <style>] [--shape wide|square|vertical]");
   process.exit(2);
 }
 const spec = JSON.parse(readFileSync(specPath, "utf8"));
@@ -2243,13 +2482,15 @@ const styled = ids.map((id) => {
 const tag = (st) => `${String(st.n).padStart(2, "0")}  ${st.name}`;
 const base = { file: "styles-bg.jpg", crop: { x: 0, y: 0, w: viewport.width, h: viewport.height }, cursor: null, ripples: [], heading: null, cover: null };
 
-const W = viewport.width;
-const H = viewport.height;
-const stage = await openStage({ work, W, H, vw: W, vh: H });
+// Drawn in the clip's own shape, so the pick is made on what will be delivered.
+const frame = frameFor(args.shape || spec.shape, viewport);
+const { W, H } = frame;
+const stage = await openStage({ work, vw: viewport.width, vh: viewport.height, frame });
 
 // 3. The sheet: each style caught mid-line, on the word being spoken.
 const cols = ids.length > 1 ? 4 : 1;
-await stage.call("sheetBegin", cols, Math.ceil(ids.length / cols), ids.length > 1 ? 700 : W, ids.length > 1 ? 450 : H, ids.length > 1 ? 16 : 0);
+const tw = ids.length > 1 ? (frame.wide ? 700 : 420) : W;
+await stage.call("sheetBegin", cols, Math.ceil(ids.length / cols), tw, Math.round((tw * H) / W), ids.length > 1 ? 16 : 0);
 for (const [i, s] of styled.entries()) {
   const c = s.captions[Math.min(1, s.captions.length - 1)];
   const mid = c.words[Math.floor((c.words.length - 1) / 2)];
@@ -2288,6 +2529,7 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
 ````html
 <!doctype html>
 <meta charset="utf-8" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f6feb'/%3E%3Cpath d='M18 20h28v6H18zm0 10h20v6H18zm0 10h28v6H18z' fill='white'/%3E%3C/svg%3E">
 <title>Demo rig self-test</title>
 <style>
   body { margin: 0; font: 15px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1b2430; background: #f4f6f9; }
@@ -2353,13 +2595,34 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
     "title": "Find Any Project",
     "subtitle": "Search your projects by name and open one to see its team, status and due date in one place."
   },
-  "captions": { "style": "bar" },
+  "closing": {
+    "title": "Try It Yourself",
+    "subtitle": "Search is at the top of the project list."
+  },
+  "captions": {
+    "style": "bar"
+  },
   "coverage": [
-    { "what": "Where the search box is", "scene": "search" },
-    { "what": "Typing part of a name", "scene": "search" },
-    { "what": "The list narrowing to matching projects", "scene": "search" },
-    { "what": "Clicking a project row", "scene": "open" },
-    { "what": "The details panel filling in on the right", "scene": "open" }
+    {
+      "what": "Where the search box is",
+      "scene": "search"
+    },
+    {
+      "what": "Typing part of a name",
+      "scene": "search"
+    },
+    {
+      "what": "The list narrowing to matching projects",
+      "scene": "search"
+    },
+    {
+      "what": "Clicking a project row",
+      "scene": "open"
+    },
+    {
+      "what": "The details panel filling in on the right",
+      "scene": "open"
+    }
   ],
   "url": "app.html",
   "ready": "text=Projects",

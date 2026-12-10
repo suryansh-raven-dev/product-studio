@@ -8,15 +8,18 @@ import { join, normalize } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
-function stagePage({ W, H, vw, vh }) {
+function stagePage({ W, H, vw, vh, frame, bg }) {
   return `<!doctype html><meta charset="utf-8"><canvas id="c" width="${W}" height="${H}"></canvas><script>
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
 const W = ${W}, H = ${H}, VW = ${vw}, VH = ${vh};
+// S: where the recorded screen sits on the canvas (all of it when the clip is
+// wide; a rounded card otherwise). U: what text is sized against.
+const WIDE = ${frame.wide}, U = ${frame.U}, S = ${JSON.stringify(frame.S)}, BG = ${JSON.stringify(bg)};
 let img = null, file = null;
 const SANS = '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
-const BASE = W * 0.0205; // the plain subtitle's text size
+const BASE = U * 0.0205; // the plain subtitle's text size
 
 // Lays a caption out in its style: every row's words, measured.
 function layout(st, rows) {
@@ -41,7 +44,8 @@ function drawCaption(cap) {
   const lineH = size * 1.28, blockH = L.rows.length * lineH;
   const padX = size * 0.8, padY = size * 0.42;
   // Bottom captions sit on one baseline band; "upper" and "top" sit clear of the heading.
-  const mid = st.pos === "top" ? H * 0.155 : st.pos === "upper" ? H * 0.27 : H * 0.955 - padY - blockH / 2;
+  // Off the wide shape every caption sits in the band under the screen card.
+  const mid = !WIDE ? S.y + S.h + U * 0.028 + padY + blockH / 2 : st.pos === "top" ? H * 0.155 : st.pos === "upper" ? H * 0.27 : H * 0.955 - padY - blockH / 2;
   const top = mid - blockH / 2;
   ctx.save();
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
@@ -138,12 +142,12 @@ function drawPress(b, p, zoom, scale) {
 // The section heading: a pill at the top that slides in when its part begins
 // and stays, so a viewer joining midway knows what they are watching.
 function drawHeading(text, p) {
-  const size = Math.round(W * 0.0175), padX = size * 0.95, boxH = size * 2.1;
+  const size = Math.round(U * 0.0175), padX = size * 0.95, boxH = size * 2.1;
   ctx.font = '600 ' + size + 'px -apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const e = 1 - Math.pow(1 - p, 3);
   const boxW = ctx.measureText(text).width + padX * 2;
-  const x = (W - boxW) / 2, y = H * 0.032 - (1 - e) * size * 1.2;
+  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : S.y - boxH - size * 0.9) - (1 - e) * size * 1.2;
   // The opposite of the caption on purpose: a light, lifted label with dark
   // semibold text, where the caption is a dark flat bar with white regular
   // text. The two must never be mistaken for each other.
@@ -158,16 +162,34 @@ function drawHeading(text, p) {
   ctx.restore();
 }
 function measureHeading(text) {
-  ctx.font = '600 ' + Math.round(W * 0.0175) + 'px -apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+  ctx.font = '600 ' + Math.round(U * 0.0175) + 'px -apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
   return ctx.measureText(text).width / W;
 }
 
 // The cover slide is a still photographed inside the product's own page (see
 // record.mjs), so it already wears the product's colours and typefaces.
-let coverImg = null;
-async function drawCover(alpha) {
-  if (!coverImg) coverImg = await createImageBitmap(await (await fetch("/frames/cover.jpg")).blob());
-  ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(coverImg, 0, 0, W, H); ctx.restore();
+const slides = {};
+async function drawSlide(name, alpha) {
+  if (!slides[name]) slides[name] = await createImageBitmap(await (await fetch("/frames/" + name)).blob());
+  ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(slides[name], 0, 0, W, H); ctx.restore();
+}
+
+// A pressed key, shown as a keycap low on the screen: it drops in, holds, fades.
+function drawKey(label, p) {
+  const size = Math.round(U * 0.03), padX = size * 0.75, h = size * 1.9;
+  ctx.save();
+  ctx.font = "600 " + size + "px " + SANS; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const w = Math.max(h, ctx.measureText(label).width + padX * 2);
+  const inn = Math.min(1, p / 0.12), out = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
+  const dip = p < 0.25 ? Math.sin((p / 0.25) * Math.PI) * size * 0.12 : 0;
+  const x = S.x + S.w / 2 - w / 2, y = S.y + S.h * 0.72 - h / 2 + dip;
+  ctx.globalAlpha = inn * out;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.35)"; ctx.shadowBlur = size * 0.7; ctx.shadowOffsetY = size * 0.2 - dip;
+  ctx.fillStyle = "#1f2733"; ctx.beginPath(); ctx.roundRect(x, y, w, h, size * 0.38); ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.lineWidth = Math.max(1.5, size * 0.07); ctx.strokeStyle = "rgba(255, 255, 255, 0.28)"; ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+  ctx.restore();
 }
 
 function drawCursor(x, y, k) {
@@ -189,33 +211,48 @@ async function render(f) {
   }
   const sx = img.width / VW, sy = img.height / VH, c = f.crop, zoom = VW / c.w;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, c.x * sx, c.y * sy, c.w * sx, c.h * sy, 0, 0, W, H);
-  const toOut = (p) => ({ x: ((p.x - c.x) / c.w) * W, y: ((p.y - c.y) / c.h) * H });
-  const k = (W / VW) * Math.sqrt(zoom) * 1.35;
+  if (!WIDE) {
+    // The canvas wears the product's page colour; the screen is a lifted card on it.
+    ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008;
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.fill();
+    ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.clip();
+  }
+  ctx.drawImage(img, c.x * sx, c.y * sy, c.w * sx, c.h * sy, S.x, S.y, S.w, S.h);
+  const toOut = (p) => ({ x: S.x + ((p.x - c.x) / c.w) * S.w, y: S.y + ((p.y - c.y) / c.h) * S.h });
+  const k = (S.w / VW) * Math.sqrt(zoom) * 1.35;
   let squeeze = 1;
   for (const r of f.ripples) {
     const p = toOut(r);
     if (r.box) {
       const a = toOut(r.box);
-      drawPress({ x: a.x, y: a.y, w: (r.box.w / c.w) * W, h: (r.box.h / c.h) * H, radius: (r.box.radius / c.w) * W }, r.p, zoom, W / VW);
+      drawPress({ x: a.x, y: a.y, w: (r.box.w / c.w) * S.w, h: (r.box.h / c.h) * S.h, radius: (r.box.radius / c.w) * S.w }, r.p, zoom, S.w / VW);
     }
     ctx.beginPath(); ctx.arc(p.x, p.y, (7 + 16 * r.p) * k, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(41, 121, 255, " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
     if (r.p < 0.4) squeeze = Math.min(squeeze, 1 - 0.2 * Math.sin((r.p / 0.4) * Math.PI));
   }
   if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
+  for (const key of f.keys || []) drawKey(key.label, key.p);
+  if (!WIDE) ctx.restore();
   if (f.heading) drawHeading(f.heading.text, f.heading.p);
   if (f.caption) drawCaption(f.caption);
   if (f.tag) drawTag(f.tag);
-  if (f.cover) await drawCover(f.cover.alpha);
+  if (f.cover) await drawSlide("cover.jpg", f.cover.alpha);
+  if (f.closing) await drawSlide("closing.jpg", f.closing.alpha);
   return canvas.toDataURL("image/jpeg", 0.93);
 }
 window.ready = true;
 </script>`;
 }
 
-export async function openStage({ work, W, H, vw, vh }) {
-  const page = stagePage({ W, H, vw, vh });
+// frame: from frameFor() in timeline.mjs. bg: the canvas colour around the
+// screen card (used only when the clip is not wide).
+export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)" }) {
+  const { W, H } = frame;
+  const page = stagePage({ W, H, vw, vh, frame, bg });
   // A local server so the canvas may read back the frames it draws.
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url.split("?")[0]);

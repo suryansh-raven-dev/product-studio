@@ -53,3 +53,12 @@ Read before changing a script.
 - **Every browser call can fail.** A call fails when the tab's connection closes or after
   90 seconds without an answer. A headless browser that died mid-edit once left a run
   waiting for ever; on Linux it also starts with `--disable-dev-shm-usage` so it does not die.
+- **Slides are photographed in a box of the clip's shape that fits inside the viewport,**
+  at the clip's pixel size (`slideBox`). Resizing the viewport to the clip's shape instead
+  would reflow a responsive product into its phone layout.
+- **Square and vertical clips keep the recorded screen's proportions** on a card
+  (`frameFor`). Cropping the screen to a tall shape would cut off the product.
+- **A native dropdown is set from script, not clicked open:** its list is a system widget
+  drawn outside the page, so stills never show it and a real click can stall the run.
+- **The accent must be a real colour** (`vivid`): a near-black text colour with a faint
+  tint once won the tally and gave a black accent.

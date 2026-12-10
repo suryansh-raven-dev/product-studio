@@ -15,12 +15,12 @@ import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt } from "./lib/timeline.mjs";
+import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
 if (!specPath || (!args.port && !args.headless)) {
-  console.error("usage: styles.mjs <demo.json> (--port <n> | --headless) [--work <dir>] [--clip] [--only <style>]");
+  console.error("usage: styles.mjs <demo.json> (--port <n> | --headless) [--work <dir>] [--clip] [--only <style>] [--shape wide|square|vertical]");
   process.exit(2);
 }
 const spec = JSON.parse(readFileSync(specPath, "utf8"));
@@ -62,13 +62,15 @@ const styled = ids.map((id) => {
 const tag = (st) => `${String(st.n).padStart(2, "0")}  ${st.name}`;
 const base = { file: "styles-bg.jpg", crop: { x: 0, y: 0, w: viewport.width, h: viewport.height }, cursor: null, ripples: [], heading: null, cover: null };
 
-const W = viewport.width;
-const H = viewport.height;
-const stage = await openStage({ work, W, H, vw: W, vh: H });
+// Drawn in the clip's own shape, so the pick is made on what will be delivered.
+const frame = frameFor(args.shape || spec.shape, viewport);
+const { W, H } = frame;
+const stage = await openStage({ work, vw: viewport.width, vh: viewport.height, frame });
 
 // 3. The sheet: each style caught mid-line, on the word being spoken.
 const cols = ids.length > 1 ? 4 : 1;
-await stage.call("sheetBegin", cols, Math.ceil(ids.length / cols), ids.length > 1 ? 700 : W, ids.length > 1 ? 450 : H, ids.length > 1 ? 16 : 0);
+const tw = ids.length > 1 ? (frame.wide ? 700 : 420) : W;
+await stage.call("sheetBegin", cols, Math.ceil(ids.length / cols), tw, Math.round((tw * H) / W), ids.length > 1 ? 16 : 0);
 for (const [i, s] of styled.entries()) {
   const c = s.captions[Math.min(1, s.captions.length - 1)];
   const mid = c.words[Math.floor((c.words.length - 1) / 2)];

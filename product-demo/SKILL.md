@@ -24,7 +24,8 @@ A gate (`scripts/check.mjs`) checks all six on every clip.
 1. **A cover slide in the product's own look.** A title under 4 words and a sub-header
    under 65 words, read aloud; it stays as long as the voice or a silent reader needs
    (no fixed length). It is built inside the product's page, so it takes that page's
-   colours, typefaces and accent by itself; the title is never heavier than semibold.
+   colours, typefaces, accent and logo by itself, over a faint still of the product; the
+   title is never heavier than semibold. An optional closing slide follows the same rules.
 2. **A heading for every section,** at the top for the whole of that part: a light label
    with dark text, no dot or icon, unlike any caption.
 3. **Zoom in, zoom out.** At least one zoom of 1.25x or more onto a measured subject; the
@@ -199,6 +200,10 @@ list and run again. Never hand over a failing clip "as a draft", never edit the 
 | `name` | lowercase-with-dashes; names the work folder and the clip |
 | `cover.title` | what the workflow is, in under 4 words |
 | `cover.subtitle` | what it is about and why it matters, in under 65 words; one or two sentences reads best; read aloud with the title |
+| `cover.logo` | optional: an image file beside the shot list, or a URL. Left out, the page's own icon is used when it is large enough; `false` for none |
+| `cover.backdrop` | optional: `false` for a plain cover with no faint still of the product behind the text |
+| `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (30 words at most, may be left out), read aloud; say where to find the feature or what to do next |
+| `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
 | `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
 | `viewport` | recorded size in CSS px; footage is captured at twice that so zooms stay sharp |
 | `voice` | a voice id; left out, the default voice for the platform (Martha on a Mac when installed, `en-GB-SoniaNeural` elsewhere) |
@@ -219,7 +224,8 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 | `focus` + `target` (`pad`) | camera zooms to that element's measured box; `"wide": true` returns to the whole screen; `"rect": {x,y,w,h}` sets a box by hand |
 | `click` + `target` | cursor travels to it and clicks; the control it presses is highlighted |
 | `type` + `text` (`target`, `delay`) | clicks the target if given, then types; fails if the text lands in no field |
-| `key` + `key` | `Enter`, `Escape`, `Tab`, arrows, or a combo such as `Meta+k` |
+| `select` + `target`, `value` | picks an option in a native dropdown (a `css=` target on a `<select>`) by its text or value; the system-drawn list cannot be filmed, so the viewer sees the press and the new value |
+| `key` + `key` | `Enter`, `Escape`, `Tab`, arrows, `/`, or a combo such as `Meta+k`; the key is shown on screen as a keycap |
 | `move` + `target` | cursor travels there without clicking (hover states) |
 | `scroll` + `dy` (`target`) | wheel scroll at the cursor, or over the target |
 | `wait` + `for` (`timeout`) | holds until a target is on screen; use after anything that loads |
@@ -228,6 +234,21 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 
 Each scene lasts as long as its steps or its narration, whichever is longer, so the voice
 never runs over the next scene.
+
+## Shapes
+
+- `wide` is for docs, help centres and presentations. The heading and captions sit over
+  the top and bottom edges of the screen.
+- `square` and `vertical` are for social feeds. The screen becomes a card on a canvas in
+  the product's page colour, with the heading above it and the captions below, so nothing
+  covers the product. Text is drawn larger for its width.
+- The card keeps the recorded screen's proportions. For `vertical`, record a squarer
+  `viewport` (about 1100 x 1000) so the card fills more of the tall frame, and lean on
+  zooms: the whole screen is small on a phone.
+- A shot list's `shape` can be overridden for one run with `--shape`. One clip per shape;
+  re-run to make another.
+- Draw the caption style sheet in the same shape (`styles.mjs` follows the shot list, or
+  takes `--shape`).
 
 ## Cover and heading rules
 
@@ -238,6 +259,8 @@ never runs over the next scene.
   30 words (about 8 seconds) is usually right, 64 is the ceiling.
 - Write the cover to be heard as well as read: no abbreviations the voice would stumble
   on, and a `pronounce` / `respell` entry for any word with two readings.
+- A closing slide is worth adding when there is one thing to say last: where the feature
+  lives, or what to try next. Leave it out rather than fill it with "Thanks for watching".
 - Never style the cover by hand or add a look to the shot list. If it comes out wrong
   (say the page behind it was mid-load), fix what page the recording starts on (`url`,
   `ready`): the slide copies the page it is built on.
@@ -254,6 +277,8 @@ never runs over the next scene.
   page at that moment and keeps the crop inside the recorded frame and clear of the
   heading at the top and the caption line at the bottom. Reach for `rect` only when no
   element wraps the subject.
+- **A tall, narrow subject cannot zoom either** (a side panel, a whole table): the camera
+  keeps the screen's proportions. Focus on a part of it.
 - **Pick a subject that can zoom.** An element nearly as wide as the screen cannot reach
   1.25x and fails the gate; focus on the part that matters (the field, the row, the panel).
   The camera tops out at 2.2x, where DPR-2 footage is still sharp.

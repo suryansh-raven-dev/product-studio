@@ -220,9 +220,54 @@ export const coverReadMs = (cover) => 600 + (words(cover?.title).length + words(
 export const coverSpokenMs = (cover) => (cover?.audioMs ? COVER_LEAD_MS + cover.audioMs + COVER_TAIL_MS : 0);
 export const coverMs = (cover) => Math.max(coverReadMs(cover), coverSpokenMs(cover)) + COVER_FADE_MS;
 // What the voice says over the cover: its title, then its sub-header.
-export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}. ${cover.subtitle.replace(/\s+/g, " ").trim()}`;
+export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}. ${(cover.subtitle || "").replace(/\s+/g, " ").trim()}`.trim();
+export const CLOSING_MAX_WORDS = 30; // closing line: 30 words at most
 
 // Every scene belongs to a section: it names one, or continues the last one named.
+// The clip's shape. "wide" is the recorded screen itself, edge to edge. "square"
+// and "vertical" (for social feeds) set the screen on a canvas as a rounded card,
+// with the heading above it and the captions below it, never over the product.
+// unit: what text is sized against, as a multiple of the canvas width (a tall
+// canvas is viewed closer, so its text is larger for its width).
+export const SHAPES = { wide: null, square: { w: 1080, h: 1080, unit: 1.3 }, vertical: { w: 1080, h: 1920, unit: 1.55 } };
+export function frameFor(shape, viewport, scale = 1) {
+  const even = (n) => Math.round(n / 2) * 2;
+  const s = SHAPES[shape];
+  if (!s) {
+    const W = even(viewport.width * scale);
+    const H = even(viewport.height * scale);
+    return { shape: "wide", wide: true, W, H, U: W, S: { x: 0, y: 0, w: W, h: H, r: 0 } };
+  }
+  const W = s.w;
+  const H = s.h;
+  const U = W * s.unit;
+  const margin = W * 0.04;
+  const top = U * 0.075; // room for the heading
+  const bottom = U * 0.15; // room for two rows of the largest caption style
+  let w = W - margin * 2;
+  let h = (w * viewport.height) / viewport.width;
+  if (h > H - top - bottom - margin * 2) {
+    h = H - top - bottom - margin * 2;
+    w = (h * viewport.width) / viewport.height;
+  }
+  const y = (H - (top + h + bottom)) / 2 + top;
+  return { shape, wide: false, W, H, U, S: { x: Math.round((W - w) / 2), y: Math.round(y), w: Math.round(w), h: Math.round(h), r: Math.round(U * 0.012) } };
+}
+// Where a slide (cover, closing) is built inside the product's page: a box of
+// the clip's shape that fits the recorded viewport, photographed at the
+// clip's own pixel size.
+export function slideBox(shape, viewport, dpr = 2) {
+  const s = SHAPES[shape];
+  if (!s) return { w: viewport.width, h: viewport.height, unit: viewport.width, scale: 1 };
+  let h = viewport.height;
+  let w = (h * s.w) / s.h;
+  if (w > viewport.width) {
+    w = viewport.width;
+    h = (w * s.h) / s.w;
+  }
+  return { w: Math.round(w), h: Math.round(h), unit: Math.round(w * s.unit), scale: s.w / (Math.round(w) * dpr) };
+}
+
 export function sectionsOf(scenes) {
   let current = null;
   return scenes.map((s) => (current = s.section || current));
@@ -244,6 +289,16 @@ export function specProblems(spec) {
     if (!s.say) out.push(`scene "${s.id}" has no narration ("say")`);
     if (s.id === "cover") out.push('a scene may not be called "cover": that name is the cover slide\'s');
   });
+  if (spec.shape && !(spec.shape in SHAPES)) out.push(`shape "${spec.shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
+  // The closing slide is optional; when there is one it follows the cover's rules.
+  if (spec.closing) {
+    const ct = words(spec.closing.title);
+    const cs = words(spec.closing.subtitle);
+    if (!ct.length) out.push("closing.title is missing: the closing slide needs a title, or drop \"closing\"");
+    else if (ct.length > TITLE_MAX_WORDS) out.push(`closing.title has ${ct.length} words: it must be under 4 ("${spec.closing.title}")`);
+    if (cs.length > CLOSING_MAX_WORDS) out.push(`closing.subtitle has ${cs.length} words: ${CLOSING_MAX_WORDS} at most`);
+  }
+  for (const s of spec.scenes || []) if (s.id === "closing") out.push('a scene may not be called "closing": that name is the closing slide\'s');
   // Coverage: the interactions the viewer must see, each shown by a scene.
   const ids = new Set((spec.scenes || []).map((s) => s.id));
   const coverage = spec.coverage || [];
@@ -260,7 +315,7 @@ export function specProblems(spec) {
   // The caption style is a choice the person makes by eye, never a silent default.
   if (!spec.captions?.style) out.push('captions.style is missing: show the person the style sheet (styles.mjs), then write the style they pick');
   else if (!CAPTION_STYLES[spec.captions.style]) out.push(`captions.style "${spec.captions.style}" is not one of: ${Object.keys(CAPTION_STYLES).join(", ")}`);
-  const all = [spec.cover?.title, spec.cover?.subtitle, ...(spec.scenes || []).flatMap((s) => [s.section, s.say])].filter(Boolean);
+  const all = [spec.cover?.title, spec.cover?.subtitle, spec.closing?.title, spec.closing?.subtitle, ...(spec.scenes || []).flatMap((s) => [s.section, s.say])].filter(Boolean);
   if (all.some((t) => /[\u2013\u2014]/.test(t))) out.push("a long dash appears in on-screen text: use a comma, colon or full stop");
   return out;
 }
