@@ -45,6 +45,13 @@ https://github.com/user-attachments/assets/42a8f971-0531-413e-9e35-a5f824715324
 | Review Blocked Work | square | [clip](examples/harbor/clips/filter-and-review.mp4), [shot list](examples/harbor/filter-and-review.json) |
 | Search By Keyboard | vertical | [clip](examples/harbor/clips/shortcuts-in-dark-mode.mp4), [shot list](examples/harbor/shortcuts-in-dark-mode.json) |
 
+### Caption styles
+
+All 16 caption styles, one after another, each with its number and name (silent). The
+skill shows this sheet for your own product before recording, so you pick by eye.
+
+![The 16 caption styles, played in turn](examples/caption-styles.gif)
+
 Works on macOS, Windows and Linux. No video editor needed. Free and open source (MIT).
 
 ## Install a skill
