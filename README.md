@@ -36,3 +36,7 @@ node tools/build-single.mjs product-demo
 - Give it a self-test that needs no account, and a workflow in `.github/workflows/` that
   runs it on every system the skill claims to support.
 - No company, client or personal names anywhere in a skill.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
