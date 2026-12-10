@@ -297,19 +297,25 @@ add it unasked.
 
 - **Their own track** is best: copy it into the shot list's folder and name it in
   `music.file`.
-- **No track of theirs:** look in two free libraries that need no account or key
-  (Openverse and Wikimedia Commons). Only tracks that may be reused in a public, edited
-  video are listed.
+- **No track of theirs:** look in the free libraries that need no account or key:
+  Jamendo and Freesound (both through Openverse), Wikimedia Commons, and Free Music
+  Archive (the Internet Archive's copy of it). Only tracks that may be reused in a
+  public, edited video are listed; non-commercial and no-edits licences are left out.
   1. `node ${CLAUDE_SKILL_DIR}/scripts/find.mjs "calm ambient" --kind music --licence free`
      lists candidates with author, licence and length, and writes `picks.html` with
      players. `--licence free` keeps tracks with no conditions; without it, tracks that
      ask for a credit are listed too.
   2. Show the person the candidates and have them listen and choose. You cannot hear a
-     track; a title is not proof it suits a demo. These libraries hold many field
-     recordings and few polished tracks, so say so when the picks are weak, and offer to
-     search other words (`"soft piano"`, `"upbeat corporate"`, `"lofi"`).
+     track; a title is not proof it suits a demo. Composed tracks are listed first, but
+     `--licence free` leaves few of them (most ask for a credit), so say so when the picks
+     are weak, and offer to search without it or with other words (`"soft piano"`,
+     `"upbeat corporate"`, `"lofi"`).
   3. `node ${CLAUDE_SKILL_DIR}/scripts/find.mjs --take "<search folder>" --pick 2 --out "<shot list folder>/music"`
      downloads the chosen one and records its credit beside it.
+- **A library that needs a sign-in or a key** (YouTube Audio Library, Pixabay, a paid
+  library such as Epidemic Sound) cannot be searched from here. The person downloads the
+  track there themself and it is used as their own track; remind them to check its
+  licence and keep its credit line.
 - The edit brings every track to one level, plays it at `music.volume` (0.18 when left
   out; 0.1 is barely there, 0.3 is forward), dips it while the voice speaks, loops it if
   it is short, and fades it in and out. The gate checks that the music is heard in the

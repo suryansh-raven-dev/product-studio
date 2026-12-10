@@ -1,5 +1,12 @@
 # Changes
 
+## 1.7.0
+
+- The music search reaches more music. Composed tracks are listed before sound effects
+  and field recordings, Jamendo's tracks are named as such, and Free Music Archive is
+  searched through the Internet Archive's copy of it. Sounds under 15 seconds are left
+  out. Still no account or key.
+
 ## 1.6.0
 
 - Background music, when asked for: `"music": { "file": ..., "volume": ... }` in the shot
