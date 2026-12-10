@@ -9,6 +9,7 @@ files). Today it holds one skill, **Product Demo**.
 
 ## Contents
 
+0. [Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini)
 1. [What it makes](#what-it-makes)
 2. [Start in two minutes](#start-in-two-minutes)
 3. [What you get](#what-you-get)
@@ -23,6 +24,25 @@ files). Today it holds one skill, **Product Demo**.
 12. [What people use it for](#what-people-use-it-for)
 13. [What it cannot do yet](#what-it-cannot-do-yet)
 14. [For the technically minded](#for-the-technically-minded)
+
+## Use it in a chat app (ChatGPT, Claude, Gemini)
+
+No coding tools needed. A chat app cannot open your product, so you record the screen
+yourself and the assistant polishes it:
+
+1. Paste this repository's link.
+2. Drop a screen recording of the workflow.
+3. Say what it shows: "This is how to create a task. Make it a tidy demo with captions."
+
+The assistant follows [CHAT.md](CHAT.md) and edits the recording with one small script,
+[chat/chat_video.py](chat/chat_video.py): a cover card, trimmed steps, zooms, headings,
+captions and a closing card. If the assistant says it cannot fetch the script, download
+that one file and drop it in the chat too.
+
+Chat mode has no generated voice, click highlights, help article or slide deck; those
+need the full skill below. It runs on a computer and in this repository's tests; inside
+the three chat apps it depends on what each app's sandbox allows, and Gemini's is the
+most limited.
 
 ## What it makes
 
@@ -160,6 +180,8 @@ product-studio/
 │   │   └── narrate.swift, narrate_edge.py   the voices
 │   └── selftest/                     a tiny sample page and its shot lists
 ├── examples/                         sample clips, shot lists, a guide, a deck
+├── CHAT.md                           what an assistant in a chat app reads
+├── chat/chat_video.py                the chat engine: one Python file
 └── dist/product-demo.md              the whole skill as one file
 ```
 

@@ -1,5 +1,12 @@
 # Changes
 
+## 1.5.0
+
+- Chat mode: paste the repository link and drop a screen recording in ChatGPT, Claude or
+  Gemini. The assistant follows `CHAT.md` and polishes it with `chat/chat_video.py`
+  (Python, Pillow and ffmpeg): cover card, trimmed steps, zooms, headings, captions,
+  closing card.
+
 ## 1.4.0
 
 - A sub-header is one short line: under 60 characters on the cover and on the closing
