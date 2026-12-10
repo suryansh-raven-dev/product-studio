@@ -26,6 +26,16 @@ of real data.
 
 3. Open a pull request. The tests run the self-test on Windows and Linux.
 
+## Releasing
+
+Installed copies update only when the version changes, so every release:
+
+1. Raise `version` in `.claude-plugin/marketplace.json` and add its notes to
+   `CHANGELOG.md`, in the same commit as the change.
+2. Once the Windows and Linux tests pass, publish a GitHub release tagged `v<version>`
+   with `dist/product-demo.md` attached. People watching releases are notified, and
+   anyone with auto-update on gets it the next time Claude Code starts.
+
 ## Adding a skill
 
 - One folder per skill, named like the skill, with a `SKILL.md` at its top.

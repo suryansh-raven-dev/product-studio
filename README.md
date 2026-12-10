@@ -102,8 +102,13 @@ All 16 caption styles, one after another, each with its number and name (silent)
 - **Other ways to install.** Copy the `product-demo` folder into `<project>/.claude/skills/`
   (one project) or `~/.claude/skills/` (every project). Or save `dist/product-demo.md` as
   `<skills directory>/product-demo/SKILL.md`: its first step unpacks the rest beside it.
-- **Update.** `/plugin marketplace update product-studio`. Changes are listed in
-  [CHANGELOG.md](CHANGELOG.md).
+- **Stay up to date.** Claude Code does not update skills from other people's
+  marketplaces by itself. Either turn on auto-update once (`/plugin`, then
+  Marketplaces, then product-studio), or update by hand with
+  `/plugin marketplace update product-studio`. To hear about new versions, use
+  Watch, then Custom, then Releases on this page. Changes are listed in
+  [CHANGELOG.md](CHANGELOG.md). A copied folder or single file never updates: copy it
+  again.
 - **Try it without an account.** The built-in self-test records a tiny sample page:
 
   ```bash
