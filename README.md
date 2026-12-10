@@ -19,6 +19,17 @@ Hoppscotch is not affiliated with this project.
 
 https://github.com/user-attachments/assets/09279082-b40a-4846-8c8b-c4f7b600599f
 
+**Square, for social feeds:** finding an article on [Wikipedia](https://www.wikipedia.org),
+recorded on the live site, then jumping to a section and switching to dark. The same run
+also wrote this [help article](examples/wikipedia/guide/guide.md) and this
+[GIF](examples/wikipedia/find-an-article.gif). [Shot list](examples/wikipedia/find-an-article.json).
+The page shown is the article
+"[Water cycle](https://en.wikipedia.org/wiki/Water_cycle)" by Wikipedia contributors,
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Wikipedia is a trademark
+of the Wikimedia Foundation, which is not affiliated with this project.
+
+https://github.com/user-attachments/assets/ef81b9e6-1fb1-4ef2-98e5-03cbb694ef01
+
 **On a small sample app**, to show the three shapes and more kinds of interaction:
 
 **Create A Task** (wide): a form, a validation message, a dropdown, a confirmation, a closing slide. [Shot list](examples/harbor/create-a-task.json).
