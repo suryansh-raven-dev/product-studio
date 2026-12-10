@@ -58,8 +58,14 @@ for (const [i, s] of timeline.scenes.entries()) {
   if (video && edit && existsSync(video)) {
     const from = (edit.offset + s.start) / 1000;
     const length = Math.max(1, ((last ? timeline.total : s.end) - s.start) / 1000);
-    const width = Math.min(edit.width, edit.width >= edit.height ? 720 : 420);
-    const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(from), "-t", String(length), "-i", video, "-vf", `fps=8,scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, "-loop", "0", join(images, `${base}.gif`)]);
+    // A square or vertical clip holds the screen as a card; the slide shows
+    // that card alone, so the loop is the screen's own shape at slide size.
+    const card = frameFor(edit.shape, timeline.viewport);
+    const z = edit.width / card.W;
+    const even = (n) => Math.floor((n * z) / 2) * 2;
+    const crop = card.wide ? "" : `crop=${even(card.S.w)}:${even(card.S.h)}:${even(card.S.x)}:${even(card.S.y)},`;
+    const width = Math.min(card.wide ? edit.width : even(card.S.w), 720);
+    const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(from), "-t", String(length), "-i", video, "-vf", `${crop}fps=8,scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, "-loop", "0", join(images, `${base}.gif`)]);
     if (r.status === 0) slide.loop = `${base}.gif`;
   }
   slides.push(slide);
@@ -142,8 +148,9 @@ section.center { align-items: center; justify-content: center; text-align: cente
 section.center i { width: 48px; height: 4px; border-radius: 2px; background: ${accent}; margin-bottom: 24px; }
 section.closing { background: ${accent}; color: ${ink}; }
 h1 { font-size: 54px; font-weight: 600; margin: 0 0 16px; } h2 { font-size: 32px; font-weight: 600; margin: 0 0 18px; }
-p { margin: 0; max-width: 900px; } p.say { margin-top: 16px; font-size: 18px; max-width: none; }
-img { display: block; max-width: 100%; max-height: 480px; object-fit: contain; align-self: center; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+p { margin: 0; max-width: 900px; } p.say { flex: none; margin-top: 16px; font-size: 18px; max-width: none; } h2 { flex: none; }
+/* The picture gives way to the words: long narration is never cut off. */
+img { display: block; flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: 480px; object-fit: contain; align-self: center; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 </style>${pages.join("")}`,
 );
 const port = 9800 + Math.floor(Math.random() * 150);
