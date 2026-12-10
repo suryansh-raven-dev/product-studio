@@ -9,7 +9,17 @@ files). Today it holds one skill, **Product Demo**.
 
 ## What it makes
 
-Three clips made by the skill, with sound, recorded from a small sample app.
+Clips made by the skill, with sound.
+
+**On a real product:** sending a request in [Hoppscotch](https://hoppscotch.io), the
+open-source API tool, recorded on the live site. The same run also wrote this
+[help article](examples/hoppscotch/guide/guide.md) and this
+[GIF](examples/hoppscotch/send-a-request.gif). [Shot list](examples/hoppscotch/send-a-request.json).
+Hoppscotch is not affiliated with this project.
+
+https://github.com/user-attachments/assets/09279082-b40a-4846-8c8b-c4f7b600599f
+
+**On a small sample app**, to show the three shapes and more kinds of interaction:
 
 **Create A Task** (wide): a form, a validation message, a dropdown, a confirmation, a closing slide. [Shot list](examples/harbor/create-a-task.json).
 
