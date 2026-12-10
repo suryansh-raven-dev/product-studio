@@ -60,7 +60,8 @@ for (const [i, s] of timeline.scenes.entries()) {
     const length = Math.max(1, ((last ? timeline.total : s.end) - s.start) / 1000);
     // A square or vertical clip holds the screen as a card; the slide shows
     // that card alone, so the loop is the screen's own shape at slide size.
-    const card = frameFor(edit.shape, timeline.viewport);
+    // The edit records where it put the card (a window bar or the launch look moves it).
+    const card = edit.card ? { wide: false, W: edit.card.W, S: edit.card } : edit.shape === "wide" || !edit.shape ? { wide: true, W: edit.width } : frameFor(edit.shape, timeline.viewport);
     const z = edit.width / card.W;
     const even = (n) => Math.floor((n * z) / 2) * 2;
     const crop = card.wide ? "" : `crop=${even(card.S.w)}:${even(card.S.h)}:${even(card.S.x)}:${even(card.S.y)},`;

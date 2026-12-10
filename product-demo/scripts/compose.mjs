@@ -10,7 +10,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS, framedFrame, effectsAt, STING_MS, SHUTTER_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -25,11 +25,15 @@ const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
 const launch = timeline.look === "launch";
 const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || wideScale(timeline.viewport, timeline.dpr || 2)));
-const frame = launch ? launchFrame(whole) : whole;
+const placed = launch ? launchFrame(whole) : whole;
+// A window bar around the screen, when the shot list asks for one.
+const frame = timeline.frame === "browser" ? framedFrame(placed) : placed;
 const { W, H } = frame;
 
-// The cover slide runs first; everything recorded shifts later by its length.
-const offset = coverMs(timeline.cover);
+// The logo sting (when there is one) runs first, then the cover slide;
+// everything recorded shifts later by their length.
+const stingMs = timeline.sting ? STING_MS : 0;
+const offset = stingMs + coverMs(timeline.cover);
 const style = captionStyle(timeline.captions, timeline.cover?.style?.accent);
 if (!style) throw new Error("The recording names no caption style. Set captions.style in the shot list and record again.");
 const shift = (c) => ({ ...c, start: c.start + offset, end: c.end + offset, words: c.words.map((w) => ({ ...w, at: w.at + offset })) });
@@ -52,7 +56,7 @@ const closingMs = closing ? coverMs(closing) : 0;
 const total = footageEnd + closingMs;
 
 const SUB_LANG = { en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita", pt: "por", nl: "nld", hi: "hin", id: "ind", tr: "tur", pl: "pol", sv: "swe", ru: "rus", vi: "vie", ko: "kor" };
-const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent, palette: timeline.cover?.style });
+const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent, palette: timeline.cover?.style, chrome: { address: timeline.address || "" } });
 // The backdrop follows the product: its accent when the screen wears that colour
 // broadly, its own paper and ink when the accent is only for links and buttons.
 let palette = null;
@@ -70,13 +74,19 @@ const seconds = (total / 1000).toFixed(3);
 const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
 // Narration clips in order: the cover's (when it has one), then each scene's.
 const clips = [
-  ...(timeline.cover.audio ? [{ file: timeline.cover.audio, at: COVER_LEAD_MS }] : []),
+  ...(timeline.cover.audio ? [{ file: timeline.cover.audio, at: stingMs + COVER_LEAD_MS }] : []),
   ...timeline.scenes.map((s) => ({ file: s.audio, at: s.narrationStart + offset })),
   ...(closing?.audio ? [{ file: closing.audio, at: footageEnd + COVER_FADE_MS + COVER_LEAD_MS }] : []),
 ];
 for (const c of clips) ff.push("-i", join(work, c.file));
 ff.push("-i", join(work, "captions.srt"));
 const voices = clips.map((c, i) => `[${i + 1}:a]aresample=48000,adelay=${Math.round(c.at)}:all=1[v${i}]`);
+// The sting's sound: two soft notes, made here (no sound file to ship or licence).
+let extra = 0;
+if (stingMs) {
+  ff.push("-f", "lavfi", "-i", "aevalsrc=0.22*sin(2*PI*659.25*t)*exp(-5*t)+0.2*sin(2*PI*987.77*t)*exp(-5*max(t-0.16\\,0))*gt(t\\,0.16):d=1.4:s=48000");
+  extra = 1;
+}
 // Background music, when the shot list names a track: looped to the clip's length, faded in and
 // out, and dipped while the voice speaks. The voice alone is also kept, so the gate can still tell
 // a silent narration from one the music covers.
@@ -92,14 +102,16 @@ if (music) {
 }
 const voiceOnly = join(work, "voice-only.m4a");
 rmSync(voiceOnly, { force: true });
-const voiceMix = `${clips.map((_, i) => `[v${i}]`).join("")}amix=inputs=${clips.length}:normalize=0`;
+const chime = stingMs ? `[${clips.length + 2}:a]aresample=48000,adelay=120:all=1[chime]` : null;
+if (chime) voices.push(chime);
+const voiceMix = `${clips.map((_, i) => `[v${i}]`).join("")}${chime ? "[chime]" : ""}amix=inputs=${clips.length + extra}:normalize=0`;
 let mix = [`${voiceMix},apad[a]`];
 if (music) {
   ff.push("-stream_loop", "-1", "-i", music.file);
   const fadeOut = Math.max(0, total / 1000 - 1.6).toFixed(2);
   mix = [
     `${voiceMix},aformat=channel_layouts=stereo,apad,asplit=3[vk][vm][vo]`,
-    `[${clips.length + 2}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${music.gainDb}dB,volume=${music.volume},afade=t=in:d=0.8,afade=t=out:st=${fadeOut}:d=1.6[m0]`,
+    `[${clips.length + 2 + extra}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${music.gainDb}dB,volume=${music.volume},afade=t=in:d=0.8,afade=t=out:st=${fadeOut}:d=1.6[m0]`,
     `[m0][vk]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=450[m1]`,
     `[vm][m1]amix=inputs=2:normalize=0:duration=first[a]`,
   ];
@@ -127,6 +139,13 @@ for (const c of captions) c.width = +(await stage.call("measureCaption", style, 
 const frames = timeline.frames;
 for (const h of headings) h.width = +(await stage.call("measureHeading", h.text)).toFixed(3);
 const count = Math.ceil((total / 1000) * fps);
+// Progress: how far through the footage, and where each section begins and ends.
+const span = Math.max(1, footageEnd - offset);
+const cuts = timeline.progress === "chapters" ? headings.map((h) => [(h.start - offset) / span, (h.end - offset) / span]) : [[0, 1]];
+// A "compare" shows an earlier still: the frame that was on screen at its snapshot.
+const fileAt = (ms) => { let k = 0; while (k + 1 < frames.length && frames[k + 1].t <= ms) k++; return frames[k].file; };
+const blur = timeline.motionBlur !== false;
+const moved = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs((a.w ?? 0) - (b.w ?? 0));
 let fi = 0;
 for (let i = 0; i < count; i++) {
   const at = (i * 1000) / fps; // time in the delivered clip
@@ -144,9 +163,20 @@ for (let i = 0; i < count; i++) {
     heading: heading ? { text: heading.text, p: Math.min(1, (at - heading.start) / 380) } : null,
     at,
     caption: said ? { style, ...captionAt(said, at) } : null,
-    cover: at < offset ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS), t: at, title: timeline.cover.title, subtitle: timeline.cover.subtitle } : null,
+    // The cover fades in over the end of the sting, when there is one.
+    cover: at < offset && at >= stingMs - 320 ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS, stingMs ? (at - (stingMs - 320)) / 320 : 1), t: Math.max(0, at - stingMs), title: timeline.cover.title, subtitle: timeline.cover.subtitle } : null,
+    sting: at < stingMs ? { t: at } : null,
+    effects: live ? effectsAt(timeline, t).map((e) => (e.kind === "compare" ? { ...e, file: fileAt(e.beforeT) } : e)) : [],
+    progress: timeline.progress && live ? { p: (at - offset) / span, cuts } : null,
     closing: closing && at >= footageEnd ? { alpha: Math.min(1, (at - footageEnd) / COVER_FADE_MS), t: at - footageEnd, title: closing.title, subtitle: closing.subtitle } : null,
   };
+  if (blur && live) {
+    // Motion blur: where the camera and the pointer were while the shutter was open.
+    const then = cameraAt(timeline, Math.max(0, t - SHUTTER_MS));
+    if (!launch && moved(then, frame.crop) > 1) frame.smear = [7, 6, 5, 4, 3, 2, 1].map((k) => cameraAt(timeline, Math.max(0, t - (SHUTTER_MS * k) / 8)));
+    const was = cursorAt(timeline, Math.max(0, t - SHUTTER_MS));
+    if (frame.cursor && was && moved(was, frame.cursor) > 4) frame.trail = [1, 0.66, 0.33].map((k) => cursorAt(timeline, Math.max(0, t - SHUTTER_MS * k)));
+  }
   if (launch) {
     // A title card starts arriving while the product card (or the cover) is still
     // leaving, so its backdrop dissolves in and never cuts.
@@ -158,7 +188,7 @@ for (let i = 0; i < count; i++) {
     frame.crop = { x: 0, y: 0, w: vw, h: vh };
     frame.lift = live ? liftAt(timeline, t) : null;
     frame.card = { p: before ? Math.min(1, (at - before.end) / CARD_IN_MS) : 0, out: Math.min(1, Math.max(0, 1 - (leave - at) / CARD_OUT_MS)) };
-    frame.title = title ? { text: title.text, t: Math.max(0, at - title.start), in: Math.min(1, (at - (title.start - CARD_OUT_MS)) / CARD_OUT_MS), out: Math.max(0, (at - title.end) / COVER_FADE_MS) } : null;
+    frame.title = title ? { text: title.text, t: Math.max(0, at - title.start), in: Math.min(1, (at - (title.start - CARD_OUT_MS)) / CARD_OUT_MS), out: Math.max(0, (at - title.end) / COVER_FADE_MS), enter: timeline.transition || "dissolve" } : null;
     // The small label takes over once the title card has gone.
     if (frame.heading) frame.heading = before && !(title && at < title.end) ? { text: frame.heading.text, p: Math.max(0, Math.min(1, (at - before.end - 320) / 380)) } : null;
   }
@@ -178,5 +208,5 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, music: music ? { file: music.file, volume: music.volume, gainDb: music.gainDb, voiceOnly } : null, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, music: music ? { file: music.file, volume: music.volume, gainDb: music.gainDb, voiceOnly } : null, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, stingMs, footageEnd, closingMs, total, card: frame.wide ? null : { x: frame.S.x, y: frame.S.y - (frame.S.bar || 0), w: frame.S.w, h: frame.S.h + (frame.S.bar || 0), W: frame.W }, effects: (timeline.effects || []).length, frame: timeline.frame || null, progress: timeline.progress || null, motionBlur: blur, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
 console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);

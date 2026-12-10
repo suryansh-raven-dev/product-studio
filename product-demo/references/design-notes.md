@@ -62,3 +62,11 @@ Read before changing a script.
   drawn outside the page, so stills never show it and a real click can stall the run.
 - **The accent must be a real colour** (`vivid`): a near-black text colour with a faint
   tint once won the tally and gave a black accent.
+- Motion graphics follow the camera's own split: the recorder only notes when an effect
+  begins, where it points (a measured box) and what it says; the edit draws it. So an
+  effect is always in step with the footage, the gate can judge it from the timeline
+  alone, and a new effect is one case in `record.mjs`, one drawing function in
+  `lib/stage.mjs` and one row in `EFFECTS`. Keyframes on a timeline, eased, is also how
+  the open-source recorders (Screenize, OpenScreen) model zooms and click effects.
+- Motion blur is the average of eight camera positions over the time the shutter is open.
+  Fewer positions show as separate ghosts at the fastest part of a move.

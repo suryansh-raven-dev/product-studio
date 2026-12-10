@@ -1,5 +1,23 @@
 # Changes
 
+## 1.9.0
+
+- Motion graphics, each only when the shot list asks for it. As steps: `callout` (a ring
+  on a control with a short label), `spotlight` (the screen dims around one area),
+  `claim` (a few large words), `stat` (a number that counts up), `celebrate` (a tick and
+  a small burst), and `snapshot` with `compare` (before and after, side by side). For the
+  whole clip: `"frame": "browser"` (a window bar), `"progress"` (a line along the foot,
+  whole or by section), `"transition"` (title cards slide or wipe in, launch look) and
+  `"cover": { "sting": true }` (the logo alone, with two soft notes, before the cover).
+  All take the product's own accent colour.
+- Motion blur on camera moves and fast pointer travel, on by default
+  (`"motionBlur": false` turns it off).
+- The gate checks them: an effect that points at a place must be on camera for its whole
+  length, full-screen effects never overlap, a compare has its earlier still, and
+  nothing is hidden behind a lifted detail in the launch look.
+- Words an effect shows are translated under `languages.<code>.effects`.
+- The slide deck's looping cuts follow the screen card wherever the edit put it.
+
 ## 1.8.0
 
 - Vertical and square clips fill the frame. Each shape now records its own screen size

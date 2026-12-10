@@ -160,6 +160,11 @@ most limited.
   part, blur dissolves in place of cuts ([the style](product-demo/references/looks/launch.md),
   [sample clip](examples/wikipedia/explore-an-article.mp4),
   [its shot list](examples/wikipedia/explore-an-article.json)).
+- **Motion graphics, when you ask for them.** A labelled ring around a control, a
+  spotlight, a few large words, a number that counts up, a before and after, a success
+  tick, a browser window bar, a progress line and a logo sting, all drawn in your
+  product's own colour ([the list](product-demo/references/motion-graphics.md)). Camera
+  moves carry motion blur.
 - **A slide deck** to present at your own pace: one slide per step with a looping cut of
   that moment, your narration as speaker notes, and a PDF copy to send
   ([sample PDF](examples/harbor/create-a-task-deck/deck.pdf),
