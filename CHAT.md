@@ -56,3 +56,7 @@ recording's own sound, or a voice recording the user drops, can play under it.
 - If the recording shows a password, a key, a private message or someone's personal
   details, say so and cut that part out, or ask the user for a clean recording.
 - Only files the user dropped go in the video. A plan may not name a web address.
+- Keep `plan.json` in the same folder as the recording: a plan may only name files inside
+  that folder (or the folder given with `--files`).
+- Hindi and other Indian scripts: if `--doctor` says such words cannot be drawn here, a
+  plan with them is refused; say so and use Roman letters.
