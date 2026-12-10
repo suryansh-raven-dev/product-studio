@@ -4,11 +4,13 @@ Describe a workflow in your product, and get back a finished demo: a narrated vi
 help article, a slide deck, a GIF and a thumbnail, all from one recording of the real product. No video
 editor, no screen recorder, no voice actor.
 
-It is a set of skills for coding agents (Claude Code, or any agent that reads `SKILL.md`
-files). Today it holds one skill, **Product Demo**.
+It is a set of skills for AI agents: Claude Code, Codex, Cursor, Gemini CLI, or any agent
+that can run commands on your computer and read a `SKILL.md` file. Today it holds one
+skill, **Product Demo**.
 
 ## Contents
 
+0. [Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini)
 1. [What it makes](#what-it-makes)
 2. [Start in two minutes](#start-in-two-minutes)
 3. [What you get](#what-you-get)
@@ -23,6 +25,25 @@ files). Today it holds one skill, **Product Demo**.
 12. [What people use it for](#what-people-use-it-for)
 13. [What it cannot do yet](#what-it-cannot-do-yet)
 14. [For the technically minded](#for-the-technically-minded)
+
+## Use it in a chat app (ChatGPT, Claude, Gemini)
+
+No coding tools needed. A chat app cannot open your product, so you record the screen
+yourself and the assistant polishes it:
+
+1. Paste this repository's link.
+2. Drop a screen recording of the workflow.
+3. Say what it shows: "This is how to create a task. Make it a tidy demo with captions."
+
+The assistant follows [CHAT.md](CHAT.md) and edits the recording with one small script,
+[chat/chat_video.py](chat/chat_video.py): a cover card, trimmed steps, zooms, headings,
+captions and a closing card. If the assistant says it cannot fetch the script, download
+that one file and drop it in the chat too.
+
+Chat mode has no generated voice, click highlights, help article or slide deck; those
+need the full skill below. It runs on a computer and in this repository's tests; inside
+the three chat apps it depends on what each app's sandbox allows, and Gemini's is the
+most limited.
 
 ## What it makes
 
@@ -63,7 +84,7 @@ https://github.com/user-attachments/assets/5989fc2c-57e2-42cb-b35f-73fa69794d5e
 
 ## Start in two minutes
 
-In Claude Code:
+**Claude Code**
 
 ```
 /plugin marketplace add suryansh-raven-dev/product-studio
@@ -72,6 +93,15 @@ In Claude Code:
 ```
 /plugin install product-demo@product-studio
 ```
+
+**Any other agent** (Codex, Cursor, Gemini CLI, Copilot, Windsurf and the like)
+
+```bash
+git clone https://github.com/suryansh-raven-dev/product-studio
+```
+
+Open the cloned folder in your agent and ask for a demo. The agent reads
+[AGENTS.md](AGENTS.md), which sends it to the skill's instructions.
 
 Then say what you want, in plain words:
 
@@ -145,6 +175,7 @@ flowchart LR
 ```text
 product-studio/
 ├── README.md
+├── AGENTS.md                         where any agent starts
 ├── .claude-plugin/marketplace.json   how Claude Code installs it
 ├── product-demo/                     the skill
 │   ├── SKILL.md                      what the agent reads
@@ -160,6 +191,8 @@ product-studio/
 │   │   └── narrate.swift, narrate_edge.py   the voices
 │   └── selftest/                     a tiny sample page and its shot lists
 ├── examples/                         sample clips, shot lists, a guide, a deck
+├── CHAT.md                           what an assistant in a chat app reads
+├── chat/chat_video.py                the chat engine: one Python file
 └── dist/product-demo.md              the whole skill as one file
 ```
 

@@ -1,0 +1,9 @@
+{
+  "shape": "16:9", "size": "720", "fps": 30,
+  "scenes": [
+    { "card": "Create a task", "sub": "In three steps", "seconds": 2.5 },
+    { "file": "recording.mp4", "from": 0, "to": 3, "text": "Open the board", "caption": "Start on the board where your tasks live", "transition": "fade" },
+    { "file": "recording.mp4", "from": 3, "to": 6.5, "zoom": { "x": 0.75, "y": 0.25, "scale": 2 }, "caption": "Press New task in the top right corner", "transition": "cut" },
+    { "card": "That is all", "sub": "Find it under Tasks", "seconds": 2.5, "transition": "fade" }
+  ]
+}

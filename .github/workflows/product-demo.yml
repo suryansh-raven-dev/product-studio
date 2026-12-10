@@ -88,6 +88,15 @@ jobs:
           if (-not $m.Success) { throw "unpack command not found" }
           Invoke-Expression ($m.Groups[1].Value + " single/SKILL.md")
           node single/scripts/make.mjs single/selftest/demo.json --headless --work work2 --out single-${{ runner.os }}.mp4
+      - name: Chat mode
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow==12.3.0
+          python chat/chat_video.py --doctor
+          if ($LASTEXITCODE -ne 0) { throw "the chat engine is not ready" }
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=s=1280x720:r=30:d=8" -pix_fmt yuv420p chat/recording.mp4
+          python chat/chat_video.py chat/sample-plan.json --out chat-sample.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the chat sample failed" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
