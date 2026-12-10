@@ -17,7 +17,7 @@ open-source API tool, recorded on the live site. The same run also wrote this
 [GIF](examples/hoppscotch/send-a-request.gif). [Shot list](examples/hoppscotch/send-a-request.json).
 Hoppscotch is not affiliated with this project.
 
-https://github.com/user-attachments/assets/09279082-b40a-4846-8c8b-c4f7b600599f
+https://github.com/user-attachments/assets/0f1c0c5c-9517-4ba1-bce0-c2d5f7b14be0
 
 **Square, for social feeds:** finding an article on [Wikipedia](https://www.wikipedia.org),
 recorded on the live site, then jumping to a section and switching to dark. The same run
@@ -28,13 +28,13 @@ The page shown is the article
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Wikipedia is a trademark
 of the Wikimedia Foundation, which is not affiliated with this project.
 
-https://github.com/user-attachments/assets/ef81b9e6-1fb1-4ef2-98e5-03cbb694ef01
+https://github.com/user-attachments/assets/b8ea29b8-51cb-4bc4-83d4-a631be2ee4c6
 
 **On a small sample app**, to show the three shapes and more kinds of interaction:
 
 **Create A Task** (wide): a form, a validation message, a dropdown, a confirmation, a closing slide. [Shot list](examples/harbor/create-a-task.json).
 
-https://github.com/user-attachments/assets/72a36ea1-73fa-479f-9b8f-435f00577787
+https://github.com/user-attachments/assets/be033302-d611-49d9-bfd1-fe3820f79c80
 
 **Review Blocked Work** (square): a menu, scrolling, a side panel with tabs, word-by-word captions. [Shot list](examples/harbor/filter-and-review.json).
 
@@ -42,7 +42,7 @@ https://github.com/user-attachments/assets/160806a6-2be6-4175-a9ea-bf8a3399f636
 
 **Search By Keyboard** (vertical): keyboard shortcuts shown as keycaps, dark mode. [Shot list](examples/harbor/shortcuts-in-dark-mode.json).
 
-https://github.com/user-attachments/assets/42a8f971-0531-413e-9e35-a5f824715324
+https://github.com/user-attachments/assets/98ff9d6d-0f87-47c6-88e8-4c1966eff9c1
 
 ## Start in two minutes
 
