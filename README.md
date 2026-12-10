@@ -27,23 +27,17 @@ A built-in quality check refuses to deliver a clip that misses any of these.
 Three clips made by the skill, with sound, recorded from the small sample app in
 [`examples/harbor`](examples/harbor). Each has its shot list beside it.
 
-**Create A Task** (wide): a form, a validation message, a dropdown, a confirmation, a closing slide.
+**Create A Task** (wide): a form, a validation message, a dropdown, a confirmation, a closing slide. [Shot list](examples/harbor/create-a-task.json).
 
 https://github.com/user-attachments/assets/72a36ea1-73fa-479f-9b8f-435f00577787
 
-**Review Blocked Work** (square): a menu, scrolling, a side panel with tabs, word-by-word captions.
+**Review Blocked Work** (square): a menu, scrolling, a side panel with tabs, word-by-word captions. [Shot list](examples/harbor/filter-and-review.json).
 
 https://github.com/user-attachments/assets/160806a6-2be6-4175-a9ea-bf8a3399f636
 
-**Search By Keyboard** (vertical): keyboard shortcuts shown as keycaps, dark mode.
+**Search By Keyboard** (vertical): keyboard shortcuts shown as keycaps, dark mode. [Shot list](examples/harbor/shortcuts-in-dark-mode.json).
 
 https://github.com/user-attachments/assets/42a8f971-0531-413e-9e35-a5f824715324
-
-| Clip | Shape | Files |
-|---|---|---|
-| Create A Task | wide | [clip](examples/harbor/clips/create-a-task.mp4), [shot list](examples/harbor/create-a-task.json) |
-| Review Blocked Work | square | [clip](examples/harbor/clips/filter-and-review.mp4), [shot list](examples/harbor/filter-and-review.json) |
-| Search By Keyboard | vertical | [clip](examples/harbor/clips/shortcuts-in-dark-mode.mp4), [shot list](examples/harbor/shortcuts-in-dark-mode.json) |
 
 ### Caption styles
 
