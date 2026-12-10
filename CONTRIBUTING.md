@@ -24,7 +24,8 @@ of real data.
    node tools/build-single.mjs product-demo
    ```
 
-3. Open a pull request. The tests run the self-test on Windows and Linux.
+3. Open a pull request. Changes reach `main` only through a pull request whose Windows
+   and Linux tests have passed; nobody can push to `main` directly, force-push or delete it.
 
 ## Releasing
 
