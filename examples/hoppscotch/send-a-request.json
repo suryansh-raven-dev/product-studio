@@ -1,6 +1,6 @@
 {
   "name": "send-a-request",
-  "cover": { "title": "Send A Request", "subtitle": "Call an API from your browser in three steps: set a parameter, press Send, and read what comes back." },
+  "cover": { "title": "Send A Request", "subtitle": "Set a parameter, press Send, and read what comes back." },
   "closing": { "title": "No Sign-In Needed", "subtitle": "Open the app and the first request is ready to send." },
   "captions": { "style": "bar" },
   "coverage": [

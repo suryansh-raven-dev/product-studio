@@ -1,6 +1,6 @@
 {
   "name": "create-a-task",
-  "cover": { "title": "Create A Task", "subtitle": "Add a task in seconds: give it a title, an owner and a due date, and it lands at the top of your list." },
+  "cover": { "title": "Create A Task", "subtitle": "Add a task with a title, an owner and a due date." },
   "closing": { "title": "That Is It", "subtitle": "New Task is always in the top right corner." },
   "captions": { "style": "bar" },
   "coverage": [

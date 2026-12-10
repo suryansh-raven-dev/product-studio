@@ -2,6 +2,8 @@
 
 ## 1.4.0
 
+- A sub-header is one short line: under 60 characters on the cover and on the closing
+  slide (it was 65 words and 30 words). A shot list with a longer one is refused.
 - New look, `"look": "launch"`: a launch film instead of a plain screen recording. The
   product floats as a glass card on a backdrop in its own accent colour, each section
   opens on a title card whose words arrive one at a time, and title cards and product

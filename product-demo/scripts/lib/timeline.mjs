@@ -12,7 +12,9 @@ export const CAPTION_WIDTH = 0.9; // share of the frame width a caption line may
 export const HEADING_BAND = 0.1; // top share of the frame the section heading may cover
 export const HEADING_MAX = 40; // characters: section headings are one short line
 export const TITLE_MAX_WORDS = 3; // cover title: under 4 words
-export const SUBTITLE_MAX_WORDS = 64; // cover sub-header: under 65 words
+// A sub-header (cover or closing) is one short line: under 60 characters.
+export const SUBTITLE_MAX_CHARS = 59;
+export const chars = (s) => [...String(s || "").replace(/\s+/g, " ").trim()].length;
 export const COVER_FADE_MS = 450;
 export const COVER_LEAD_MS = 400; // quiet before the voice reads the cover
 export const COVER_TAIL_MS = 500; // quiet after it
@@ -261,7 +263,6 @@ export const coverSpokenMs = (cover) => (cover?.audioMs ? COVER_LEAD_MS + cover.
 export const coverMs = (cover) => Math.max(coverReadMs(cover), coverSpokenMs(cover)) + COVER_FADE_MS;
 // What the voice says over the cover: its title, then its sub-header.
 export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}. ${(cover.subtitle || "").replace(/\s+/g, " ").trim()}`.trim();
-export const CLOSING_MAX_WORDS = 30; // closing line: 30 words at most
 
 // Every scene belongs to a section: it names one, or continues the last one named.
 // The clip's shape. "wide" is the recorded screen itself, edge to edge. "square"
@@ -405,7 +406,7 @@ export function specProblems(spec) {
   if (!title.length) out.push('cover.title is missing: every clip opens on a cover slide that names the workflow');
   else if (title.length > TITLE_MAX_WORDS) out.push(`cover.title has ${title.length} words: it must be under 4 ("${spec.cover.title}")`);
   if (!subtitle.length) out.push("cover.subtitle is missing: one or two sentences on what this workflow is about");
-  else if (subtitle.length > SUBTITLE_MAX_WORDS) out.push(`cover.subtitle has ${subtitle.length} words: it must be under 65`);
+  else if (chars(spec.cover.subtitle) > SUBTITLE_MAX_CHARS) out.push(`cover.subtitle has ${chars(spec.cover.subtitle)} characters: it must be under 60 ("${spec.cover.subtitle}")`);
   const sections = sectionsOf(spec.scenes || []);
   (spec.scenes || []).forEach((s, i) => {
     if (!sections[i]) out.push(`scene "${s.id}" is in no section: give the first scene of each part a "section" heading`);
@@ -420,7 +421,7 @@ export function specProblems(spec) {
     const cs = words(spec.closing.subtitle);
     if (!ct.length) out.push("closing.title is missing: the closing slide needs a title, or drop \"closing\"");
     else if (ct.length > TITLE_MAX_WORDS) out.push(`closing.title has ${ct.length} words: it must be under 4 ("${spec.closing.title}")`);
-    if (cs.length > CLOSING_MAX_WORDS) out.push(`closing.subtitle has ${cs.length} words: ${CLOSING_MAX_WORDS} at most`);
+    if (chars(spec.closing.subtitle) > SUBTITLE_MAX_CHARS) out.push(`closing.subtitle has ${chars(spec.closing.subtitle)} characters: it must be under 60 ("${spec.closing.subtitle}")`);
   }
   for (const s of spec.scenes || []) if (s.id === "closing") out.push('a scene may not be called "closing": that name is the closing slide\'s');
   // Coverage: the interactions the viewer must see, each shown by a scene.

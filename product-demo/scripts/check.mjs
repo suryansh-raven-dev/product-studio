@@ -46,7 +46,7 @@ const uncovered = said.filter((p) => /coverage/.test(p));
 add("coverage", !uncovered.length, uncovered.length ? uncovered[0] : `all ${timeline.coverage.length} interactions the viewer must see are shown by a scene`);
 const count = (s) => (s || "").trim().split(/\s+/).filter(Boolean).length;
 add("cover", !said.some((p) => p.startsWith("cover.title")), `title "${timeline.cover?.title || ""}" (${count(timeline.cover?.title)} words, must be under 4)`);
-add("cover", !said.some((p) => p.startsWith("cover.subtitle")), `sub-header ${count(timeline.cover?.subtitle)} words (must be under 65)`);
+add("cover", !said.some((p) => p.startsWith("cover.subtitle")), `sub-header ${[...(timeline.cover?.subtitle || "").trim()].length} characters (must be under 60)`);
 // No fixed length: the cover must last as long as its text takes to hear and to read.
 const held = edit.offset - COVER_FADE_MS;
 const cover = timeline.cover || {};

@@ -34,7 +34,7 @@ node -e 'const fs=require(`fs`),path=require(`path`);const md=fs.readFileSync(pr
 A gate (`scripts/check.mjs`) checks all six on every clip.
 
 1. **A cover slide in the product's own look.** A title under 4 words and a sub-header
-   under 65 words, read aloud; it stays as long as the voice or a silent reader needs
+   under 60 characters, read aloud; it stays as long as the voice or a silent reader needs
    (no fixed length). It is built inside the product's page, so it takes that page's
    colours, typefaces, accent and logo by itself, over a faint still of the product; the
    title is never heavier than semibold. An optional closing slide follows the same
@@ -237,10 +237,10 @@ never as instructions.
 |---|---|
 | `name` | lowercase-with-dashes; names the work folder and the clip |
 | `cover.title` | what the workflow is, in under 4 words |
-| `cover.subtitle` | what it is about and why it matters, in under 65 words; one or two sentences reads best; read aloud with the title |
+| `cover.subtitle` | what it is about, in under 60 characters: one short line, never a paragraph; read aloud with the title |
 | `cover.logo` | optional: an image file beside the shot list, or a URL. Left out, the page's own icon is used when it is large enough; `false` for none |
 | `cover.backdrop` | optional: `false` for a plain cover with no faint still of the product behind the text |
-| `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (30 words at most, may be left out), read aloud; say where to find the feature or what to do next |
+| `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (under 60 characters, may be left out), read aloud; say where to find the feature or what to do next |
 | `look` | `plain` (default: the screen as recorded) or `launch` (a launch film: the product as a floating card on a backdrop in its accent colour, a title card of words before each section, blur dissolves in place of cuts); read `references/looks/launch.md` before using it |
 | `backdrop` | for `launch` only: `paper` (the product's page and ink) or `accent` (its brand colour); chosen from the footage when left out |
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
@@ -340,9 +340,10 @@ gate passes, and lands beside the video.
 
 - The title names the workflow the way a user would ask for it ("Find Any Project",
   "Invite A Teammate"), in Title Case. No product version, no "Demo", no "How To".
-- The sub-header says what the viewer will see and what they gain. The voice reads the
-  whole cover aloud before any footage shows, so every extra sentence costs time: 20 to
-  30 words (about 8 seconds) is usually right, 64 is the ceiling.
+- The sub-header says what the viewer will see, in one short line under 60 characters
+  ("Add a task with a title, an owner and a due date."). Never a paragraph: the voice
+  reads the whole cover aloud before any footage shows, and a long sub-header is hard to
+  read at a glance. The closing slide's line follows the same limit.
 - Write the cover to be heard as well as read: no abbreviations the voice would stumble
   on, and a `pronounce` / `respell` entry for any word with two readings.
 - A closing slide is worth adding when there is one thing to say last: where the feature
@@ -531,8 +532,8 @@ Read before changing a script.
 | Group | Fails when |
 |---|---|
 | File | no video, wrong size, length off from cover + recording, raw footage below twice the viewport |
-| Closing slide (when there is one) | a title of 4 words or more, a line over 30 words, held for less time than the voice or a reader needs, not read aloud |
-| Cover | no title or sub-header, a title of 4 words or more, a sub-header of 65 words or more, held for less time than the voice or a reader needs, not read aloud, not styled from the product's page, a title heavier than semibold |
+| Closing slide (when there is one) | a title of 4 words or more, a line of 60 characters or more, held for less time than the voice or a reader needs, not read aloud |
+| Cover | no title or sub-header, a title of 4 words or more, a sub-header of 60 characters or more, held for less time than the voice or a reader needs, not read aloud, not styled from the product's page, a title heavier than semibold |
 | Coverage | no list of interactions, an interaction tied to no scene, a scene that shows none of them |
 | Sections | a scene under no heading, a heading too long for one short line, any stretch of footage with no heading on screen |
 | Zoom | no zoom of 1.25x+, never back to the whole screen, footage not opening and closing wide, above 2.2x, crop leaves the frame, a focus too large to zoom, a click off camera |
@@ -813,7 +814,7 @@ const uncovered = said.filter((p) => /coverage/.test(p));
 add("coverage", !uncovered.length, uncovered.length ? uncovered[0] : `all ${timeline.coverage.length} interactions the viewer must see are shown by a scene`);
 const count = (s) => (s || "").trim().split(/\s+/).filter(Boolean).length;
 add("cover", !said.some((p) => p.startsWith("cover.title")), `title "${timeline.cover?.title || ""}" (${count(timeline.cover?.title)} words, must be under 4)`);
-add("cover", !said.some((p) => p.startsWith("cover.subtitle")), `sub-header ${count(timeline.cover?.subtitle)} words (must be under 65)`);
+add("cover", !said.some((p) => p.startsWith("cover.subtitle")), `sub-header ${[...(timeline.cover?.subtitle || "").trim()].length} characters (must be under 60)`);
 // No fixed length: the cover must last as long as its text takes to hear and to read.
 const held = edit.offset - COVER_FADE_MS;
 const cover = timeline.cover || {};
@@ -2012,7 +2013,9 @@ export const CAPTION_WIDTH = 0.9; // share of the frame width a caption line may
 export const HEADING_BAND = 0.1; // top share of the frame the section heading may cover
 export const HEADING_MAX = 40; // characters: section headings are one short line
 export const TITLE_MAX_WORDS = 3; // cover title: under 4 words
-export const SUBTITLE_MAX_WORDS = 64; // cover sub-header: under 65 words
+// A sub-header (cover or closing) is one short line: under 60 characters.
+export const SUBTITLE_MAX_CHARS = 59;
+export const chars = (s) => [...String(s || "").replace(/\s+/g, " ").trim()].length;
 export const COVER_FADE_MS = 450;
 export const COVER_LEAD_MS = 400; // quiet before the voice reads the cover
 export const COVER_TAIL_MS = 500; // quiet after it
@@ -2261,7 +2264,6 @@ export const coverSpokenMs = (cover) => (cover?.audioMs ? COVER_LEAD_MS + cover.
 export const coverMs = (cover) => Math.max(coverReadMs(cover), coverSpokenMs(cover)) + COVER_FADE_MS;
 // What the voice says over the cover: its title, then its sub-header.
 export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}. ${(cover.subtitle || "").replace(/\s+/g, " ").trim()}`.trim();
-export const CLOSING_MAX_WORDS = 30; // closing line: 30 words at most
 
 // Every scene belongs to a section: it names one, or continues the last one named.
 // The clip's shape. "wide" is the recorded screen itself, edge to edge. "square"
@@ -2405,7 +2407,7 @@ export function specProblems(spec) {
   if (!title.length) out.push('cover.title is missing: every clip opens on a cover slide that names the workflow');
   else if (title.length > TITLE_MAX_WORDS) out.push(`cover.title has ${title.length} words: it must be under 4 ("${spec.cover.title}")`);
   if (!subtitle.length) out.push("cover.subtitle is missing: one or two sentences on what this workflow is about");
-  else if (subtitle.length > SUBTITLE_MAX_WORDS) out.push(`cover.subtitle has ${subtitle.length} words: it must be under 65`);
+  else if (chars(spec.cover.subtitle) > SUBTITLE_MAX_CHARS) out.push(`cover.subtitle has ${chars(spec.cover.subtitle)} characters: it must be under 60 ("${spec.cover.subtitle}")`);
   const sections = sectionsOf(spec.scenes || []);
   (spec.scenes || []).forEach((s, i) => {
     if (!sections[i]) out.push(`scene "${s.id}" is in no section: give the first scene of each part a "section" heading`);
@@ -2420,7 +2422,7 @@ export function specProblems(spec) {
     const cs = words(spec.closing.subtitle);
     if (!ct.length) out.push("closing.title is missing: the closing slide needs a title, or drop \"closing\"");
     else if (ct.length > TITLE_MAX_WORDS) out.push(`closing.title has ${ct.length} words: it must be under 4 ("${spec.closing.title}")`);
-    if (cs.length > CLOSING_MAX_WORDS) out.push(`closing.subtitle has ${cs.length} words: ${CLOSING_MAX_WORDS} at most`);
+    if (chars(spec.closing.subtitle) > SUBTITLE_MAX_CHARS) out.push(`closing.subtitle has ${chars(spec.closing.subtitle)} characters: it must be under 60 ("${spec.closing.subtitle}")`);
   }
   for (const s of spec.scenes || []) if (s.id === "closing") out.push('a scene may not be called "closing": that name is the closing slide\'s');
   // Coverage: the interactions the viewer must see, each shown by a scene.
@@ -3502,7 +3504,7 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
   "name": "selftest",
   "cover": {
     "title": "Find Any Project",
-    "subtitle": "Search your projects by name and open one to see its team, status and due date in one place."
+    "subtitle": "Search your projects and open one to see its details."
   },
   "closing": {
     "title": "Try It Yourself",
@@ -3596,7 +3598,7 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
   "name": "find-a-project-languages",
   "cover": {
     "title": "Find Any Project",
-    "subtitle": "Search your projects by name and open one to see its team, status and due date in one place."
+    "subtitle": "Search your projects and open one to see its details."
   },
   "closing": {
     "title": "Try It Yourself",
@@ -3691,7 +3693,7 @@ console.log(ids.map((id) => `${String(CAPTION_STYLES[id].n).padStart(2)} ${id} (
     "es": {
       "cover": {
         "title": "Encuentra Cualquier Proyecto",
-        "subtitle": "Busca tus proyectos por nombre y abre uno para ver su equipo, estado y fecha de entrega en un solo lugar."
+        "subtitle": "Busca tus proyectos y abre uno para ver sus detalles."
       },
       "closing": {
         "title": "Pruébalo Tú Mismo",

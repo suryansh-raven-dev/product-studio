@@ -3,12 +3,12 @@
   "look": "launch",
   "cover": {
     "title": "Read Your Way",
-    "subtitle": "Six things every Wikipedia article can do: search, cite or download, change language, jump to a section, and set the text, width and colour of the page.",
+    "subtitle": "Six things every Wikipedia article can do.",
     "logo": false
   },
   "closing": {
     "title": "Every Article, Yours",
-    "subtitle": "Search is at the top, the contents list on the left, and Appearance on the right of every page."
+    "subtitle": "Search, contents and Appearance are on every page."
   },
   "captions": {
     "style": "bar"
