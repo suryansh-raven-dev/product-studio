@@ -5,8 +5,8 @@ help article, a slide deck, a GIF and a thumbnail, all from one recording of the
 editor, no screen recorder, no voice actor.
 
 It is a set of skills for AI agents: Claude Code, Codex, Cursor, Gemini CLI, or any agent
-that can run commands on your computer and read a `SKILL.md`
-files). Today it holds one skill, **Product Demo**.
+that can run commands on your computer and read a `SKILL.md` file. Today it holds one
+skill, **Product Demo**.
 
 ## Contents
 
