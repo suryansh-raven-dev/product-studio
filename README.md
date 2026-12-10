@@ -24,16 +24,26 @@ Every video has:
 
 A built-in quality check refuses to deliver a clip that misses any of these.
 
-![A clip made by the skill: creating a task, with zooms, captions and click highlights](examples/harbor/clips/create-a-task-preview.gif)
+Three clips made by the skill, with sound, recorded from the small sample app in
+[`examples/harbor`](examples/harbor). Each has its shot list beside it.
 
-The preview is silent; the clips themselves are narrated. Three full examples, recorded
-from the small sample app in [`examples/harbor`](examples/harbor), each with its shot list:
+**Create A Task** (wide): a form, a validation message, a dropdown, a confirmation, a closing slide.
 
-| Clip | Shape | Shows |
+https://github.com/user-attachments/assets/72a36ea1-73fa-479f-9b8f-435f00577787
+
+**Review Blocked Work** (square): a menu, scrolling, a side panel with tabs, word-by-word captions.
+
+https://github.com/user-attachments/assets/160806a6-2be6-4175-a9ea-bf8a3399f636
+
+**Search By Keyboard** (vertical): keyboard shortcuts shown as keycaps, dark mode.
+
+https://github.com/user-attachments/assets/42a8f971-0531-413e-9e35-a5f824715324
+
+| Clip | Shape | Files |
 |---|---|---|
-| [Create A Task](examples/harbor/clips/create-a-task.mp4) ([shot list](examples/harbor/create-a-task.json)) | wide | a form, a validation message, a dropdown, a confirmation, a closing slide |
-| [Review Blocked Work](examples/harbor/clips/filter-and-review.mp4) ([shot list](examples/harbor/filter-and-review.json)) | square | a menu, scrolling, a side panel with tabs, word-by-word captions |
-| [Search By Keyboard](examples/harbor/clips/shortcuts-in-dark-mode.mp4) ([shot list](examples/harbor/shortcuts-in-dark-mode.json)) | vertical | keyboard shortcuts shown as keycaps, dark mode |
+| Create A Task | wide | [clip](examples/harbor/clips/create-a-task.mp4), [shot list](examples/harbor/create-a-task.json) |
+| Review Blocked Work | square | [clip](examples/harbor/clips/filter-and-review.mp4), [shot list](examples/harbor/filter-and-review.json) |
+| Search By Keyboard | vertical | [clip](examples/harbor/clips/shortcuts-in-dark-mode.mp4), [shot list](examples/harbor/shortcuts-in-dark-mode.json) |
 
 Works on macOS, Windows and Linux. No video editor needed. Free and open source (MIT).
 
