@@ -50,3 +50,6 @@ Read before changing a script.
   the slide's length is measured, not guessed.
 - **Text inside the edit page's script is a template string:** a regex escape written
   there (`\s`) loses its backslash and silently eats letters. Keep text handling in Node.
+- **Every browser call can fail.** A call fails when the tab's connection closes or after
+  90 seconds without an answer. A headless browser that died mid-edit once left a run
+  waiting for ever; on Linux it also starts with `--disable-dev-shm-usage` so it does not die.

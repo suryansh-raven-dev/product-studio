@@ -47,6 +47,9 @@ export async function launch({ port, profile, headless = false, url = "about:bla
     "--disable-background-timer-throttling",
     ...(size ? [`--window-size=${size.width},${size.height}`] : []),
     ...(headless ? ["--headless=new", "--hide-scrollbars", "--mute-audio"] : []),
+    // Small Linux machines and containers give the browser a tiny shared-memory
+    // area; drawing full-size frames overflows it and the browser dies mid-run.
+    ...(process.platform === "linux" ? ["--disable-dev-shm-usage"] : []),
     url,
   ];
   const child = spawn(findBrowser(), args, { detached, stdio: "ignore" });
@@ -58,6 +61,8 @@ export async function launch({ port, profile, headless = false, url = "about:bla
   child.kill();
   throw new Error("The browser did not open its debugging port.");
 }
+
+const CALL_TIMEOUT_MS = 90000;
 
 export async function connect(port, { newTab = false } = {}) {
   if (!(await alive(port))) throw new Error(`No recording browser on port ${port}. Open it with: browser.mjs open <url>`);
@@ -81,14 +86,35 @@ export async function connect(port, { newTab = false } = {}) {
       const p = pending.get(msg.id);
       pending.delete(msg.id);
       if (!p) return;
+      clearTimeout(p.timer);
       if (msg.error) p.reject(new Error(`${p.method}: ${msg.error.message}`));
       else p.resolve(msg.result);
     } else (handlers.get(msg.method) || []).forEach((fn) => fn(msg.params));
   };
+  // A browser that crashes or stops answering must end the run with a reason,
+  // never leave it waiting: every call fails when the tab's connection closes,
+  // and any call unanswered for CALL_TIMEOUT_MS fails by itself.
+  let gone = null;
+  const lost = (why) => {
+    if (gone) return;
+    gone = new Error(why);
+    for (const p of pending.values()) {
+      clearTimeout(p.timer);
+      p.reject(new Error(`${p.method}: ${why}`));
+    }
+    pending.clear();
+  };
+  let closing = false;
+  ws.onclose = () => lost(closing ? "the connection was closed" : "the browser closed or crashed while it was in use. Run again; if it repeats, the machine is short of memory");
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (gone) return reject(new Error(`${method}: ${gone.message}`));
       const id = ++seq;
-      pending.set(id, { resolve, reject, method });
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`${method}: the browser did not answer within ${CALL_TIMEOUT_MS / 1000}s`));
+      }, CALL_TIMEOUT_MS);
+      pending.set(id, { resolve, reject, method, timer });
       ws.send(JSON.stringify({ id, method, params }));
     });
   const on = (method, fn) => handlers.set(method, [...(handlers.get(method) || []), fn]);
@@ -99,7 +125,16 @@ export async function connect(port, { newTab = false } = {}) {
     }
     return r.result.value;
   };
-  return { send, on, evaluate, url: target.url, close: () => ws.close() };
+  return {
+    send,
+    on,
+    evaluate,
+    url: target.url,
+    close: () => {
+      closing = true;
+      ws.close();
+    },
+  };
 }
 
 export function parseArgs(argv) {
