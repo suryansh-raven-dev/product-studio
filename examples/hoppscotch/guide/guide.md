@@ -1,6 +1,6 @@
 # Send A Request
 
-Call an API from your browser in three steps: set a parameter, press Send, and read what comes back.
+Set a parameter, press Send, and read what comes back.
 
 ## Write The Request
 

@@ -1,6 +1,6 @@
 # Find Any Article
 
-Search for a topic, jump straight to the part you need, and switch to a dark page for easier reading.
+Search a topic, jump to a section, switch to dark.
 
 ## Search For A Topic
 
@@ -28,4 +28,4 @@ Prefer a darker page? Choose Dark under Appearance on the right.
 
 ---
 
-**Read Your Way.** Search is at the top of every page, and the contents list stays beside the article.
+**Read Your Way.** Search and the contents list are on every page.
