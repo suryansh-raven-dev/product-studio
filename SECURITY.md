@@ -30,6 +30,10 @@ narration. The things that matter for safety:
 - **Narration and Microsoft.** The Microsoft voices (used on Windows and Linux, or when a
   shot list names one) send the narration text, and only that, to Microsoft. Keep
   confidential words out of narration voiced that way.
+- **Background music from the web.** Only when you ask for it. The search reads two free
+  libraries (Openverse, Wikimedia Commons) and downloads only the track you pick: over
+  https, sound files only, 30 MB at most, into the folder you name. A shot list can only
+  name a sound file inside its own folder, never a web address.
 - **Pinned tools.** The voice package and the test workflow's actions are pinned to
   fixed versions; the workflow runs with read-only access.
 

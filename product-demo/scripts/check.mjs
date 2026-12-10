@@ -25,6 +25,8 @@ const need = (name) => {
 };
 const timeline = need("timeline.json");
 const edit = need("edit.json");
+// With background music the mixed track is never silent, so every narration is measured on the voice alone.
+const voiceTrack = edit.music ? edit.music.voiceOnly : edit.out;
 const { width: vw, height: vh } = timeline.viewport;
 
 const rows = [];
@@ -51,7 +53,7 @@ add("cover", !said.some((p) => p.startsWith("cover.subtitle")), `sub-header ${[.
 const held = edit.offset - COVER_FADE_MS;
 const cover = timeline.cover || {};
 add("cover", held + 1 >= coverReadMs(cover) && held + 1 >= coverSpokenMs(cover), `cover holds ${sec(held)}: reading its ${count(cover.title) + count(cover.subtitle)} words takes ${sec(coverReadMs(cover))}, the voice takes ${sec(coverSpokenMs(cover))}`);
-const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(COVER_LEAD_MS / 1000), "-t", String(cover.audioMs / 1000), "-i", edit.out, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
+const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(COVER_LEAD_MS / 1000), "-t", String(cover.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
 add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
 const st = cover.style;
 add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product${st.logo ? ", with its logo" : ""}: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
@@ -76,7 +78,7 @@ if (closing) {
   add("cover", !said.some((p) => p.startsWith("closing.")), said.find((p) => p.startsWith("closing.")) || `closing slide "${closing.title}" (${count(closing.title)} words, must be under 4)`);
   add("cover", heldEnd + 1 >= coverReadMs(closing) && heldEnd + 1 >= coverSpokenMs(closing), `closing slide holds ${sec(heldEnd)}: reading it takes ${sec(coverReadMs(closing))}, the voice takes ${sec(coverSpokenMs(closing))}`);
   const at = (edit.footageEnd + COVER_FADE_MS + COVER_LEAD_MS) / 1000;
-  const level = closing.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(at), "-t", String(closing.audioMs / 1000), "-i", edit.out, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1] ?? -91) : -91;
+  const level = closing.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(at), "-t", String(closing.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1] ?? -91) : -91;
   add("cover", closing.style?.variant === "closing" && closing.style.background !== timeline.cover?.style?.background, closing.style?.variant === "closing" ? `closing slide looks unlike the cover: filled with ${closing.style.background}, text ${closing.style.text}` : "the closing slide was built like the cover: record again");
   add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
 }
@@ -165,8 +167,25 @@ add("captions", !!stream("subtitle"), stream("subtitle") ? "subtitle track prese
 const natural = /siri|premium|enhanced|Neural$/i.test(timeline.voice || "");
 add("voice", natural, `voice ${timeline.voiceName || "?"} (${timeline.voice || "none"})${natural ? "" : ": a compact voice, sounds robotic"}`);
 add("voice", !!stream("audio"), stream("audio") ? `audio track ${stream("audio").codec_name}` : "audio track missing");
+// With background music the mixed track is never silent, so the narration is measured on the
+// voice alone (kept by the edit), and the music is checked against it.
+const levelOf = (file, fromMs, lengthMs) => Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(fromMs / 1000), "-t", String(lengthMs / 1000), "-i", file, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91);
+if (edit.music) {
+  add("music", existsSync(voiceTrack), existsSync(voiceTrack) ? "the voice was kept on its own, so each narration is still measured without the music" : "the voice-only track is missing: edit again");
+  // Where the voice is silent the music must be heard, and while the voice speaks the mix must
+  // stay close to the voice alone (the music is under it).
+  const quiet = [...(spawnSync("ffmpeg", ["-hide_banner", "-i", voiceTrack, "-af", "silencedetect=noise=-50dB:d=0.5", "-f", "null", "-"], { encoding: "utf8" }).stderr || "").matchAll(/silence_end: ([\d.]+) \| silence_duration: ([\d.]+)/g)]
+    .map((m) => ({ from: (Number(m[1]) - Number(m[2])) * 1000 + 100, ms: Number(m[2]) * 1000 - 200 }))
+    // not the fade in at the start or the fade out at the end
+    .map((g) => { const from = Math.max(g.from, 1000), to = Math.min(g.from + g.ms, edit.total - 1800); return { from, ms: to - from }; })
+    .filter((g) => g.ms >= 300).sort((a, b) => b.ms - a.ms)[0];
+  const between = quiet ? levelOf(edit.out, quiet.from, quiet.ms) : -91;
+  add("music", between > -50, quiet ? `music is heard between the voice's lines (${between.toFixed(0)} dB in the ${sec(quiet.ms)} pause at ${sec(quiet.from)})` : "no pause in the voice long enough to hear the music in");
+  const worst = timeline.scenes.map((s) => ({ id: s.id, over: levelOf(edit.out, edit.offset + s.narrationStart, s.audioMs) - levelOf(voiceTrack, edit.offset + s.narrationStart, s.audioMs) })).sort((a, b) => b.over - a.over)[0];
+  add("music", worst.over < 3, `music stays under the voice (at most ${worst.over.toFixed(1)} dB added while it speaks, in scene ${worst.id}; must be under 3)`);
+}
 for (const s of timeline.scenes) {
-  const r = spawnSync("ffmpeg", ["-hide_banner", "-ss", String((edit.offset + s.narrationStart) / 1000), "-t", String(s.audioMs / 1000), "-i", edit.out, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-ss", String((edit.offset + s.narrationStart) / 1000), "-t", String(s.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
   const mean = Number((r.stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91);
   add("voice", mean > -40, `scene ${s.id}: narration ${sec(s.audioMs)}, level ${mean.toFixed(0)} dB${mean > -40 ? "" : " (silent)"}`);
   add("voice", s.end - s.start >= s.audioMs, `scene ${s.id}: narration fits its scene`);

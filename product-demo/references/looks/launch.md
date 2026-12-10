@@ -115,7 +115,7 @@ job for any product: it never brings colours of its own.
 | Tilted, in-perspective shots | Not yet |
 | Counting numbers, staggered groups of cards | Not yet |
 | Motion blur on camera moves | Not yet |
-| Music | No: the clip carries the voice only; add music in an editor |
+| Music | Yes, when asked for: the person's own track or a free one found by `find.mjs`, under the voice (SKILL.md, "Background music") |
 
 ## Writing a shot list for it
 

@@ -72,6 +72,14 @@ jobs:
           if (-not (Test-Path dist/index.html)) { throw "no built deck" }
           Remove-Item -Recurse -Force node_modules, dist
           Pop-Location
+      - name: Background music under the voice
+        shell: pwsh
+        run: |
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=220:d=6" -f lavfi -i "sine=f=330:d=6" -filter_complex "amix=inputs=2,tremolo=f=2:d=0.5" product-demo/selftest/music.wav
+          node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('product-demo/selftest/demo.json','utf8'));d.name='selftest-music';d.music={file:'music.wav'};fs.writeFileSync('product-demo/selftest/demo-music.json',JSON.stringify(d))"
+          node product-demo/scripts/make.mjs product-demo/selftest/demo-music.json --headless --work work-music --out music-${{ runner.os }}.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the clip with music failed" }
+          Remove-Item product-demo/selftest/music.wav, product-demo/selftest/demo-music.json
       - name: The example shot lists (dialog, dropdown, menu, panel, keys, dark mode)
         shell: pwsh
         run: |

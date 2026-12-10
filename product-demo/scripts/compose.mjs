@@ -3,9 +3,9 @@
 // drawn on a canvas in a headless browser (eased camera crop, cursor, click
 // ripple, burned-in caption) and piped to ffmpeg, which adds the narration and
 // a soft subtitle track. A canvas, because Homebrew's ffmpeg has no drawtext.
-//   node compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale 1]
+//   node compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale 1] [--music <file> [--music-volume 0.18]]
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
@@ -19,6 +19,7 @@ if (!args.work || !args.out) {
 }
 const work = resolve(args.work);
 const out = resolve(args.out);
+const MUSIC_LEVEL_DB = -16; // every track is brought to this average level before its volume applies
 const fps = Number(args.fps || 30);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
@@ -76,15 +77,42 @@ const clips = [
 for (const c of clips) ff.push("-i", join(work, c.file));
 ff.push("-i", join(work, "captions.srt"));
 const voices = clips.map((c, i) => `[${i + 1}:a]aresample=48000,adelay=${Math.round(c.at)}:all=1[v${i}]`);
-const mix = `${clips.map((_, i) => `[v${i}]`).join("")}amix=inputs=${clips.length}:normalize=0,apad[a]`;
+// Background music, when the shot list names a track: looped to the clip's length, faded in and
+// out, and dipped while the voice speaks. The voice alone is also kept, so the gate can still tell
+// a silent narration from one the music covers.
+const music = args.music ? { file: resolve(String(args.music)), volume: Math.min(1, Math.max(0.01, Number(args["music-volume"] || 0.18))) } : null;
+if (music) {
+  // Tracks arrive at very different loudness, so each is first brought to one level; "volume"
+  // then means the same for every track. The lift stops short of clipping the track's peaks.
+  const heard = spawnSync("ffmpeg", ["-hide_banner", "-t", "120", "-i", music.file, "-map", "0:a:0", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr || "";
+  const mean = Number((heard.match(/mean_volume: (-?[\d.]+) dB/) || [])[1]), peak = Number((heard.match(/max_volume: (-?[\d.]+) dB/) || [])[1]);
+  if (!Number.isFinite(mean) || mean < -80) { console.error(`edit FAILED: the music file has no sound that can be read: ${music.file}`); process.exit(1); }
+  music.gainDb = +Math.min(MUSIC_LEVEL_DB - mean, -1 - peak).toFixed(1);
+  console.log(`music: ${music.file} (its own level ${mean.toFixed(0)} dB, brought to ${(mean + music.gainDb).toFixed(0)} dB, then played at ${music.volume})`);
+}
+const voiceOnly = join(work, "voice-only.m4a");
+rmSync(voiceOnly, { force: true });
+const voiceMix = `${clips.map((_, i) => `[v${i}]`).join("")}amix=inputs=${clips.length}:normalize=0`;
+let mix = [`${voiceMix},apad[a]`];
+if (music) {
+  ff.push("-stream_loop", "-1", "-i", music.file);
+  const fadeOut = Math.max(0, total / 1000 - 1.6).toFixed(2);
+  mix = [
+    `${voiceMix},aformat=channel_layouts=stereo,apad,asplit=3[vk][vm][vo]`,
+    `[${clips.length + 2}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${music.gainDb}dB,volume=${music.volume},afade=t=in:d=0.8,afade=t=out:st=${fadeOut}:d=1.6[m0]`,
+    `[m0][vk]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=450[m1]`,
+    `[vm][m1]amix=inputs=2:normalize=0:duration=first[a]`,
+  ];
+}
 ff.push(
-  "-filter_complex", [...voices, mix].join(";"),
+  "-filter_complex", [...voices, ...mix].join(";"),
   "-map", "0:v", "-map", "[a]", "-map", `${clips.length + 1}:s`,
   "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(fps),
   "-c:a", "aac", "-b:a", "160k", "-ac", "2",
   "-c:s", "mov_text", "-metadata:s:s:0", `language=${SUB_LANG[(timeline.lang || "en").slice(0, 2)] || "und"}`,
   // Cut by time, never -shortest: the subtitle stream would clip the ending.
-  "-t", seconds, "-movflags", "+faststart", out
+  "-t", seconds, "-movflags", "+faststart", out,
+  ...(music ? ["-map", "[vo]", "-c:a", "aac", "-b:a", "128k", "-t", seconds, voiceOnly] : [])
 );
 mkdirSync(dirname(out), { recursive: true });
 const ffmpeg = spawn("ffmpeg", ff, { stdio: ["pipe", "inherit", "inherit"] });
@@ -150,5 +178,5 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, music: music ? { file: music.file, volume: music.volume, gainDb: music.gainDb, voiceOnly } : null, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
 console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);

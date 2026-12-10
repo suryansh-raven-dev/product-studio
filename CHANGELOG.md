@@ -1,5 +1,13 @@
 # Changes
 
+## 1.6.0
+
+- Background music, when asked for: `"music": { "file": ..., "volume": ... }` in the shot
+  list. Your own track, or one found by the new `find.mjs` in two free libraries
+  (Openverse, Wikimedia Commons; no account or key), with its credit written beside the
+  video. Every track is brought to one level, dips while the voice speaks, and fades in
+  and out. The gate checks the music is heard and stays under the voice.
+
 ## 1.5.0
 
 - Chat mode: paste the repository link and drop a screen recording in ChatGPT, Claude or

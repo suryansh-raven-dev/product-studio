@@ -6,11 +6,11 @@
 //   node make.mjs <demo.json> --clean        delete the work folder when the clip is approved
 import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { join, dirname, resolve } from "node:path";
+import { join, dirname, resolve, basename } from "node:path";
 import { tmpdir, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "./lib/cdp.mjs";
-import { specProblems, placeProblems, coverSay, localize, OUTPUTS } from "./lib/timeline.mjs";
+import { specProblems, placeProblems, coverSay, localize, OUTPUTS, MUSIC_VOLUME } from "./lib/timeline.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
@@ -51,6 +51,8 @@ for (const o of outputs) {
   }
 }
 const spec = localize(whole, lang);
+// Background music is off unless the shot list names a track (the user's own, or one find.mjs took).
+const musicFile = whole.music?.file ? resolve(dirname(resolve(specPath)), whole.music.file) : null;
 mkdirSync(work, { recursive: true });
 const step = (label, cmd, argv) => {
   console.log(`\n== ${label}`);
@@ -74,11 +76,20 @@ if (neural) {
   else step("voice", has("python3") ? "python3" : "python", [script, voiced, work]);
 } else step("voice", "swift", [join(here, "narrate.swift"), voiced, work]);
 step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : []), ...(lang ? ["--lang", lang] : [])]);
-step("edit", "node", [join(here, "compose.mjs"), "--work", work, "--out", out, ...(args.fps ? ["--fps", String(args.fps)] : []), ...(args.scale ? ["--scale", String(args.scale)] : [])]);
+step("edit", "node", [join(here, "compose.mjs"), "--work", work, "--out", out, ...(args.fps ? ["--fps", String(args.fps)] : []), ...(args.scale ? ["--scale", String(args.scale)] : []), ...(musicFile ? ["--music", musicFile, "--music-volume", String(whole.music.volume ?? MUSIC_VOLUME)] : [])]);
 step("gate", "node", [join(here, "check.mjs"), "--work", work]);
 
 // The same recording, in its other forms. Only after the gate has passed.
 const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
+// A borrowed track carries its credit (find.mjs records it beside the file).
+if (musicFile) {
+  let credit = null;
+  try { credit = JSON.parse(readFileSync(join(dirname(musicFile), "credits.json"), "utf8"))[basename(musicFile)]; } catch { /* the user's own track: nothing to credit */ }
+  if (credit) {
+    writeFileSync(beside("-credits.txt"), ["Credit for the music in this video. Paste it where the video is posted.", "", `"${credit.title}" by ${credit.author}, ${String(credit.licenceName).replace(/ \(.*/, "")}${credit.licenceUrl ? ` (${credit.licenceUrl})` : ""}. ${credit.page}`, ...(credit.shareAlike ? ["", "This track is share-alike (CC BY-SA): a video that uses it is shared under the same licence."] : [])].join("\n") + "\n");
+    console.log(`\ncredits OK: ${beside("-credits.txt")}`);
+  } else console.log("\nmusic: no credit recorded beside the track, so none was written (your own track needs none).");
+}
 if (outputs.includes("thumbnail")) {
   // The cover as the video shows it: the launch look draws its own.
   const drawn = join(work, "launch-cover.jpg");
