@@ -87,10 +87,10 @@ jobs:
           node product-demo/scripts/make.mjs product-demo/selftest/demo-music.json --headless --work work-music --out music-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the clip with music failed" }
           Remove-Item product-demo/selftest/music.wav, product-demo/selftest/demo-music.json
-      - name: The example shot lists (dialog, dropdown, menu, panel, keys, dark mode)
+      - name: The example shot lists (dialog, dropdown, menu, panel, keys, dark mode, motion graphics)
         shell: pwsh
         run: |
-          foreach ($n in "create-a-task", "filter-and-review", "shortcuts-in-dark-mode") { node product-demo/scripts/make.mjs examples/harbor/$n.json --headless --work "work-$n" --out "$n-${{ runner.os }}.mp4"; if ($LASTEXITCODE -ne 0) { throw "$n failed" } }
+          foreach ($n in "create-a-task", "filter-and-review", "shortcuts-in-dark-mode", "motion-graphics") { node product-demo/scripts/make.mjs examples/harbor/$n.json --headless --work "work-$n" --out "$n-${{ runner.os }}.mp4"; if ($LASTEXITCODE -ne 0) { throw "$n failed" } }
       - name: The single-file edition is up to date and unpacks
         shell: pwsh
         run: |
