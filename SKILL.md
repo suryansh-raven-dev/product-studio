@@ -354,6 +354,27 @@ What to recommend, when asked:
   full-size preview against the scenes before agreeing to them.
 - One style per clip, and the same style across a series.
 
+## Recording a real product
+
+Things a real, signed-in app does that a test page does not:
+- **Start from a clean state, and reset it before every run.** A run leaves things behind:
+  open tabs, a recent-searches list, a filled field, a scrolled page. Before each run (the
+  first and every retry) close what the last one opened and return to the start `url`, or
+  the clip opens on leftovers and a `wait` may match something stale.
+- **Walk the workflow by hand first, on the exact server you will record.** A test backend
+  may hold little data: an item that shows up in search can still open to an empty page.
+  Choose an item whose page really loads, and say so if the choice is limited.
+- **Give every load a `wait` with a generous `timeout`.** Real pages take seconds; wait
+  for the content you are about to point at, not for the page shell.
+- **A target wider than about two thirds of the screen cannot be zoomed into.** The gate
+  fails it. Point at something inside it, or give the area by hand with `"rect"`.
+- **Prefer targets that will not change:** a `data-` attribute, an `aria-label`, a
+  placeholder. Use `text=` only for text that appears once on the screen.
+- **Check for page-level zoom.** A product that scales its whole page at some widths
+  shifts every measured box; pick a `viewport` where it does not.
+- **Real data stays private.** A clip of a real account shows real names and records.
+  Record a demo account, or keep the clip out of public places.
+
 ## What is on screen
 
 - Record a demo or test account. A clip that may leave the company shows no customer
@@ -900,6 +921,18 @@ const COVER = `(cover, maxWeight) => {
     for (const [c, weight] of [[s.backgroundColor, 3], [s.color, 1]]) {
       const p = nums(c);
       if (p && solid(c) && vivid(p)) { const key = "rgb(" + p[0] + ", " + p[1] + ", " + p[2] + ")"; tally.set(key, (tally.get(key) || 0) + weight); }
+    }
+  }
+  // A screen whose controls are all neutral (a quiet home page) still shows the
+  // brand somewhere: an icon, a selected tile, a border. Look everywhere before giving up.
+  if (!tally.size) {
+    for (const el of document.querySelectorAll("body *")) {
+      if (!shown(el)) continue;
+      const s = getComputedStyle(el);
+      for (const c of [s.backgroundColor, s.color, s.fill, s.stroke, s.borderTopColor]) {
+        const p = nums(c);
+        if (p && solid(c) && vivid(p)) { const key = "rgb(" + p[0] + ", " + p[1] + ", " + p[2] + ")"; tally.set(key, (tally.get(key) || 0) + 1); }
+      }
     }
   }
   const accent = ([...tally].sort((a, b) => b[1] - a[1])[0] || [body.color])[0];
