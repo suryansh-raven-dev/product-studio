@@ -1,0 +1,49 @@
+name: product-demo
+on:
+  push:
+    paths: ["product-demo/**", "tools/**", ".github/workflows/product-demo.yml"]
+  workflow_dispatch:
+jobs:
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v5
+      - name: ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Caption style sheet, from the folder
+        shell: pwsh
+        run: node product-demo/scripts/styles.mjs product-demo/selftest/demo.json --headless --work work
+      - name: Full clip, from the folder
+        shell: pwsh
+        run: node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --work work --out demo-${{ runner.os }}.mp4
+      - name: The single-file edition is up to date and unpacks
+        shell: pwsh
+        run: |
+          node tools/build-single.mjs product-demo fresh.md
+          if ((Get-FileHash fresh.md).Hash -ne (Get-FileHash dist/product-demo.md).Hash) { throw "dist/product-demo.md is stale: run node tools/build-single.mjs product-demo" }
+          New-Item -ItemType Directory single | Out-Null
+          Copy-Item dist/product-demo.md single/SKILL.md
+          $md = Get-Content single/SKILL.md -Raw
+          $m = [regex]::Match($md, "(?m)^(node -e '.*?') ""\$\{CLAUDE_SKILL_DIR\}/SKILL.md""")
+          if (-not $m.Success) { throw "unpack command not found" }
+          Invoke-Expression ($m.Groups[1].Value + " single/SKILL.md")
+          node single/scripts/make.mjs single/selftest/demo.json --headless --work work2 --out single-${{ runner.os }}.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ runner.os }}
+          path: |
+            demo-*.mp4
+            work/caption-styles.jpg

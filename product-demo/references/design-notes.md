@@ -1,0 +1,52 @@
+# Design notes
+
+Read before changing a script.
+
+## What each file owns
+
+| File | Owns |
+|---|---|
+| `scripts/make.mjs` | the whole run, the shot list pre-check, picking the voice engine, `--clean` |
+| `scripts/browser.mjs` | opening and closing the sign-in recording browser |
+| `scripts/narrate.swift` | the Siri voice (macOS): audio and word timings per scene |
+| `scripts/narrate_edge.py` | the Microsoft neural voice (any OS): the same output |
+| `scripts/record.mjs` | the product-styled cover still, driving the app, footage, cursor path, measured camera and press boxes |
+| `scripts/compose.mjs` | the edit: every frame's content, the audio mix, the subtitle track |
+| `scripts/styles.mjs` | the caption style sheet and preview clip the person picks from |
+| `scripts/lib/stage.mjs` | the canvas every frame is drawn on: cover, heading, cursor, press, and all sixteen caption styles |
+| `scripts/check.mjs` | the gate |
+| `scripts/lib/timeline.mjs` | every limit, and the camera, caption and cover maths the edit and gate share |
+| `scripts/lib/cdp.mjs` | the browser connection and browser discovery per OS (no dependencies) |
+| `selftest/app.html` | a tiny page that proves the toolchain |
+| `selftest/demo.json` | its shot list, and a working example of the format |
+
+## Why it is built this way
+
+- **Footage is full-resolution stills, about 12 a second, not the browser's screencast.**
+  The screencast ignores the emulated size and records the window at 1x, so zooms came out
+  soft and the frame the wrong shape. The camera, cursor, highlights and text are drawn at
+  30 fps in the edit, so motion stays smooth; only in-app animation shows the lower rate.
+- **A click waits for the still in flight.** A press that overlapped a still was swallowed
+  about one run in four: the click landed on nothing and the typing after it went nowhere.
+- **The page is held in focus** (`setFocusEmulationEnabled`), or a field in a background
+  or headless window never takes the caret.
+- **The edit is a canvas in a headless browser, piped to ffmpeg.** Stock ffmpeg builds
+  often lack the `drawtext` and `subtitles` filters, so text cannot be drawn there.
+- **The clip is cut with `-t`, never `-shortest`:** the subtitle stream ends early and
+  would clip the last second.
+- **Caption timing comes from the voice's word marks,** never from character counts: a
+  share-of-the-sentence estimate drifts on every pause.
+- **On a Mac the voice comes from `AVSpeechSynthesizer`, not `say`:** `say` reaches only
+  compact voices and ignores a Siri system voice.
+- **The recording browser runs with three anti-throttle flags.** Without them a covered
+  window runs its timers once a second and every step crawls.
+- **The cursor and the press highlight are drawn in the edit, not injected into the page,**
+  so they survive navigation, never change the product's DOM, and stay crisp under zoom.
+- **The cover is photographed inside the product's page, not drawn in the edit.** Only
+  there are the product's web fonts and computed colours available; the edit page has
+  neither. It is added to the root element (a product that zooms its body would scale it)
+  and removed before filming.
+- **The voice reads the cover as a scene of its own** (`cover`, added by `make.mjs`), so
+  the slide's length is measured, not guessed.
+- **Text inside the edit page's script is a template string:** a regex escape written
+  there (`\s`) loses its backslash and silently eats letters. Keep text handling in Node.

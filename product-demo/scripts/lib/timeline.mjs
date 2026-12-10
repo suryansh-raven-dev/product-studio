@@ -1,0 +1,266 @@
+// Camera, cursor and caption maths shared by compose.mjs (which draws them)
+// and check.mjs (which gates on them), so the gate judges what was drawn.
+
+export const MOVE_MS = 750; // one camera move, eased
+export const MIN_ZOOM = 1.25; // below this a "zoom" does not read as one
+export const MAX_ZOOM = 2.2; // above this DPR-2 footage goes soft
+export const CAPTION_BAND = 0.12; // bottom share of the frame the caption line may cover
+export const CAPTION_MAX = 46; // characters: one line, never two
+export const CAPTION_WIDTH = 0.9; // share of the frame width a caption line may take
+export const HEADING_BAND = 0.1; // top share of the frame the section heading may cover
+export const HEADING_MAX = 40; // characters: section headings are one short line
+export const TITLE_MAX_WORDS = 3; // cover title: under 4 words
+export const SUBTITLE_MAX_WORDS = 64; // cover sub-header: under 65 words
+export const COVER_FADE_MS = 450;
+export const COVER_LEAD_MS = 400; // quiet before the voice reads the cover
+export const COVER_TAIL_MS = 500; // quiet after it
+export const COVER_TITLE_WEIGHT = 600; // semibold is the heaviest a cover title may be
+export const NARRATION_LEAD_MS = 350;
+export const NARRATION_TAIL_MS = 550;
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+export const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+
+// A measured rect (viewport px) becomes a crop with the frame's aspect, kept
+// inside the frame, with the subject clear of the caption band.
+export function cropFor(rect, vw, vh, pad = 28) {
+  if (!rect) return { x: 0, y: 0, w: vw, h: vh };
+  const safe = 1 - CAPTION_BAND - HEADING_BAND;
+  const needW = rect.w + 2 * pad;
+  const needH = (rect.h + 2 * pad) / safe;
+  let w = Math.max(needW, needH * (vw / vh));
+  w = clamp(w, vw / MAX_ZOOM, vw);
+  const h = w * (vh / vw);
+  const x = clamp(rect.x + rect.w / 2 - w / 2, 0, vw - w);
+  const y = clamp(rect.y + rect.h / 2 - h * (HEADING_BAND + safe / 2), 0, vh - h);
+  return { x, y, w, h };
+}
+
+const lerp = (a, b, p) => a + (b - a) * p;
+const mix = (a, b, p) => ({ x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), w: lerp(a.w, b.w, p), h: lerp(a.h, b.h, p) });
+
+export function cameraAt(timeline, t) {
+  const { width: vw, height: vh } = timeline.viewport;
+  const wide = { x: 0, y: 0, w: vw, h: vh };
+  let seg = { from: wide, to: wide, t0: 0 };
+  const at = (s, time) => mix(s.from, s.to, ease(clamp((time - s.t0) / MOVE_MS, 0, 1)));
+  for (const k of timeline.camera) {
+    if (k.t > t) break;
+    seg = { from: at(seg, k.t), to: cropFor(k.rect, vw, vh, k.pad), t0: k.t };
+  }
+  return at(seg, t);
+}
+
+export function cursorAt(timeline, t) {
+  const pts = timeline.cursor;
+  if (!pts.length) return null;
+  if (t <= pts[0].t) return pts[0];
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i].t >= t) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const p = b.t === a.t ? 1 : (t - a.t) / (b.t - a.t);
+      return { x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p) };
+    }
+  }
+  return pts[pts.length - 1];
+}
+
+// Words (as the voice reported them) become one-line captions: a sentence is
+// split into the fewest lines that fit, of even length, never ending on a lone word.
+export function chunkWords(words, max = CAPTION_MAX) {
+  const sentences = [];
+  let cur = [];
+  for (const w of words) {
+    cur.push(w);
+    if (/[.!?]["')]?$/.test(w.text)) {
+      sentences.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length) sentences.push(cur);
+  const len = (ws) => ws.reduce((n, w) => n + w.text.length, 0) + ws.length - 1;
+  const out = [];
+  for (const sentence of sentences) {
+    const target = len(sentence) / Math.ceil(len(sentence) / max);
+    const lines = [[]];
+    for (const w of sentence) {
+      const line = lines[lines.length - 1];
+      const next = len([...line, w]);
+      if (line.length && (next > max || len(line) >= target)) lines.push([w]);
+      else line.push(w);
+    }
+    const last = lines.length - 1;
+    if (last > 0 && lines[last].length === 1) {
+      if (len([...lines[last - 1], ...lines[last]]) <= max) lines.splice(last - 1, 2, [...lines[last - 1], ...lines[last]]);
+      else if (lines[last - 1].length > 2) lines[last].unshift(lines[last - 1].pop());
+    }
+    out.push(...lines);
+  }
+  return out;
+}
+
+// The sixteen caption styles. "background" is the plain subtitle (a dark bar,
+// white regular text, one line); the others trade some calm for energy.
+//   lines   rows a caption may take        max     characters per row
+//   size    text size against the plain subtitle
+//   mode    line      the whole line shows at once
+//           highlight the word being spoken takes the accent colour
+//           box       the word being spoken sits in an accent box
+//           single    one word on screen at a time
+//           fill      words take the accent as they are spoken, and keep it
+//           prompter  words still to come are dim; spoken words light up
+//   stroke  dark outline, as a share of the text size: what keeps a caption
+//           with no background readable over a white product screen
+export const CAPTION_STYLES = {
+  classic: { n: 1, name: "Classic", group: "Clean subtitles", lines: 1, max: 46, size: 1.05, weight: 500, color: "#ffffff", stroke: 0.13, mode: "line", pos: "bottom" },
+  highlight: { n: 2, name: "Highlight", group: "Word highlight", lines: 1, max: 30, size: 1.3, weight: 800, upper: true, color: "#ffffff", accent: "#FFD60A", stroke: 0.13, mode: "highlight", pos: "bottom" },
+  smash: { n: 3, name: "Smash", group: "One word at a time", lines: 1, max: 18, size: 2.5, weight: 900, upper: true, color: "#ffffff", stroke: 0.13, mode: "single", pos: "bottom", pop: true },
+  box: { n: 4, name: "Box", group: "Word highlight", lines: 1, max: 38, size: 1.15, weight: 700, color: "#ffffff", accent: "#2979FF", stroke: 0.13, mode: "box", pos: "bottom" },
+  push: { n: 5, name: "Push", group: "Word highlight", lines: 1, max: 24, size: 1.55, weight: 900, upper: true, color: "#ffffff", accent: "#22C55E", stroke: 0.12, mode: "highlight", pos: "bottom", grow: 1.06 },
+  elegant: { n: 6, name: "Elegant", group: "Clean subtitles", lines: 2, max: 30, size: 1.05, weight: 300, upper: true, tracking: 0.16, color: "#ffffff", stroke: 0.06, shadow: true, mode: "line", pos: "bottom" },
+  ogre: { n: 7, name: "Ogre", group: "Stylized", lines: 1, max: 18, size: 1.7, weight: 900, upper: true, color: "#84CC16", stroke: 0.12, mode: "line", pos: "upper" },
+  outline: { n: 8, name: "Outline", group: "Stylized", lines: 1, max: 38, size: 1.2, weight: 700, color: "#FFC94A", stroke: 0.2, mode: "line", pos: "bottom" },
+  paperink: { n: 9, name: "Paper Ink", group: "Stylized", lines: 1, max: 44, size: 1.05, weight: 600, color: "#111827", bg: "paper", mode: "line", pos: "top" },
+  action: { n: 10, name: "Action", group: "Word highlight", lines: 1, max: 28, size: 1.35, weight: 800, upper: true, italic: true, color: "#ffffff", accent: "#FFD60A", stroke: 0.13, mode: "highlight", pos: "bottom" },
+  prompter: { n: 11, name: "Prompter", group: "Karaoke fill", lines: 1, max: 44, size: 1.1, weight: 600, color: "#ffffff", dim: "rgba(255, 255, 255, 0.4)", bg: "bar", mode: "prompter", pos: "bottom" },
+  storytelling: { n: 12, name: "Storytelling", group: "Stylized", lines: 2, max: 34, size: 1.2, weight: 600, serif: true, color: "#F59E0B", stroke: 0.13, mode: "line", pos: "bottom" },
+  karaoke: { n: 13, name: "Karaoke", group: "Karaoke fill", lines: 2, max: 24, size: 1.3, weight: 800, upper: true, color: "#ffffff", accent: "#A855F7", stroke: 0.13, mode: "fill", pos: "bottom" },
+  glow: { n: 14, name: "Glow", group: "Word highlight", lines: 1, max: 34, size: 1.25, weight: 700, color: "#FF4FD8", accent: "#ffffff", glow: "#FF4FD8", stroke: 0.1, mode: "highlight", pos: "bottom" },
+  thinbold: { n: 15, name: "Thin & Bold", group: "Clean subtitles", lines: 2, max: 30, size: 1.2, weights: [300, 800], color: "#ffffff", stroke: 0.07, shadow: true, mode: "line", pos: "bottom", twoRows: true },
+  background: { n: 16, name: "Background", group: "Clean subtitles", lines: 1, max: CAPTION_MAX, size: 1, weight: 400, color: "#ffffff", bg: "pill", mode: "line", pos: "bottom" },
+};
+
+// The style a clip uses: the one its shot list names, with its accent swapped
+// for the product's own (captions.accent "product") or any colour given.
+export function captionStyle(captions, productAccent) {
+  const base = CAPTION_STYLES[captions?.style];
+  if (!base) return null;
+  const want = captions.accent === "product" ? productAccent : captions.accent;
+  return { id: captions.style, ...base, ...(want && base.accent ? { accent: want } : {}) };
+}
+
+const textLen = (ws) => ws.reduce((n, w) => n + w.text.length, 0) + ws.length - 1;
+
+// Splits a caption's words over two rows of even length, each within the row limit.
+function twoRows(ws, max) {
+  let best = ws.length;
+  let bestScore = Infinity;
+  for (let k = 1; k < ws.length; k++) {
+    const a = textLen(ws.slice(0, k));
+    const b = textLen(ws.slice(k));
+    const score = Math.max(a, b) + (a > max || b > max ? 1000 : 0);
+    if (score < bestScore) [best, bestScore] = [k, score];
+  }
+  return best;
+}
+
+// One word at a time, except that a word spoken too fast to read ("a", "to")
+// rides with the word after it.
+function singles(words, audioMs, max) {
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    const group = [words[i]];
+    while (i + 1 < words.length && (words[i + 1].ms - group[0].ms < 260) && textLen([...group, words[i + 1]]) <= max) group.push(words[++i]);
+    out.push(group);
+  }
+  return out;
+}
+
+// Captions are the narration, in sync by construction: each caption appears at
+// the moment the voice starts its first word and leaves when the next begins,
+// and every word carries the moment it is spoken (for the word-by-word styles).
+export function buildCaptions(timeline, style = captionStyle(timeline.captions, timeline.cover?.style?.accent)) {
+  const out = [];
+  for (const s of timeline.scenes) {
+    const groups = style.mode === "single" ? singles(s.words, s.audioMs, style.max) : chunkWords(s.words, style.max * style.lines);
+    groups.forEach((group, i) => {
+      const next = groups[i + 1];
+      const words = group.map((w, j) => ({ text: style.upper ? w.text.toUpperCase() : w.text, at: s.narrationStart + (i === 0 && j === 0 ? 0 : w.ms) }));
+      const split = style.lines === 2 && words.length > 1 && (style.twoRows || textLen(words) > style.max) ? twoRows(words, style.max) : words.length;
+      out.push({
+        scene: s.id,
+        start: words[0].at,
+        end: s.narrationStart + (next ? next[0].ms : s.audioMs + 250),
+        text: words.map((w) => w.text).join(" "),
+        firstWordMs: group[0].ms,
+        words,
+        split,
+        rows: split < words.length ? 2 : 1,
+      });
+    });
+  }
+  return out;
+}
+
+// What a caption looks like at one moment: its rows of words, each marked as
+// still to come (0), being spoken (1) or already spoken (2).
+export function captionAt(caption, at) {
+  const marked = caption.words.map((w, i) => {
+    const next = caption.words[i + 1];
+    return { t: w.text, s: at < w.at ? 0 : next && at >= next.at ? 2 : 1 };
+  });
+  const rows = caption.split < marked.length ? [marked.slice(0, caption.split), marked.slice(caption.split)] : [marked];
+  return { rows, p: Math.min(1, (at - caption.start) / 150) };
+}
+
+const stamp = (ms) => {
+  const p = (n, l = 2) => String(Math.floor(n)).padStart(l, "0");
+  return `${p(ms / 3600000)}:${p((ms / 60000) % 60)}:${p((ms / 1000) % 60)},${p(ms % 1000, 3)}`;
+};
+export const toSrt = (captions) =>
+  captions.map((c, i) => `${i + 1}\n${stamp(c.start)} --> ${stamp(c.end)}\n${c.text}\n`).join("\n");
+
+const words = (s) => (s || "").trim().split(/\s+/).filter(Boolean);
+
+// The cover has no fixed length. It stays for as long as its text takes: the
+// time the voice needs to read it aloud, or the time a person needs to read it
+// silently (about 230 ms a word), whichever is longer; then it fades.
+export const coverReadMs = (cover) => 600 + (words(cover?.title).length + words(cover?.subtitle).length) * 230;
+export const coverSpokenMs = (cover) => (cover?.audioMs ? COVER_LEAD_MS + cover.audioMs + COVER_TAIL_MS : 0);
+export const coverMs = (cover) => Math.max(coverReadMs(cover), coverSpokenMs(cover)) + COVER_FADE_MS;
+// What the voice says over the cover: its title, then its sub-header.
+export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}. ${cover.subtitle.replace(/\s+/g, " ").trim()}`;
+
+// Every scene belongs to a section: it names one, or continues the last one named.
+export function sectionsOf(scenes) {
+  let current = null;
+  return scenes.map((s) => (current = s.section || current));
+}
+
+// What a shot list must say before anything is voiced or recorded.
+export function specProblems(spec) {
+  const out = [];
+  const title = words(spec.cover?.title);
+  const subtitle = words(spec.cover?.subtitle);
+  if (!title.length) out.push('cover.title is missing: every clip opens on a cover slide that names the workflow');
+  else if (title.length > TITLE_MAX_WORDS) out.push(`cover.title has ${title.length} words: it must be under 4 ("${spec.cover.title}")`);
+  if (!subtitle.length) out.push("cover.subtitle is missing: one or two sentences on what this workflow is about");
+  else if (subtitle.length > SUBTITLE_MAX_WORDS) out.push(`cover.subtitle has ${subtitle.length} words: it must be under 65`);
+  const sections = sectionsOf(spec.scenes || []);
+  (spec.scenes || []).forEach((s, i) => {
+    if (!sections[i]) out.push(`scene "${s.id}" is in no section: give the first scene of each part a "section" heading`);
+    if (s.section && s.section.length > HEADING_MAX) out.push(`section "${s.section}" is over ${HEADING_MAX} characters: a heading is one short line`);
+    if (!s.say) out.push(`scene "${s.id}" has no narration ("say")`);
+    if (s.id === "cover") out.push('a scene may not be called "cover": that name is the cover slide\'s');
+  });
+  // Coverage: the interactions the viewer must see, each shown by a scene.
+  const ids = new Set((spec.scenes || []).map((s) => s.id));
+  const coverage = spec.coverage || [];
+  if (!coverage.length) out.push('coverage is missing: list every interaction the viewer must see, each with the "scene" that shows it');
+  for (const c of coverage) {
+    if (!c.what) out.push("a coverage item has no \"what\"");
+    else if (!ids.has(c.scene)) out.push(`coverage "${c.what}" is shown by no scene (scene "${c.scene ?? ""}" does not exist)`);
+  }
+  if (coverage.length) {
+    for (const s of spec.scenes || []) {
+      if (!coverage.some((c) => c.scene === s.id)) out.push(`scene "${s.id}" shows nothing on the coverage list: add what it shows, or drop the scene`);
+    }
+  }
+  // The caption style is a choice the person makes by eye, never a silent default.
+  if (!spec.captions?.style) out.push('captions.style is missing: show the person the style sheet (styles.mjs), then write the style they pick');
+  else if (!CAPTION_STYLES[spec.captions.style]) out.push(`captions.style "${spec.captions.style}" is not one of: ${Object.keys(CAPTION_STYLES).join(", ")}`);
+  const all = [spec.cover?.title, spec.cover?.subtitle, ...(spec.scenes || []).flatMap((s) => [s.section, s.say])].filter(Boolean);
+  if (all.some((t) => /[\u2013\u2014]/.test(t))) out.push("a long dash appears in on-screen text: use a comma, colon or full stop");
+  return out;
+}

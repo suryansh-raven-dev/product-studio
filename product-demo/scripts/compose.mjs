@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+// The edit: turns raw footage + timeline into the delivered mp4. Each frame is
+// drawn on a canvas in a headless browser (eased camera crop, cursor, click
+// ripple, burned-in caption) and piped to ffmpeg, which adds the narration and
+// a soft subtitle track. A canvas, because Homebrew's ffmpeg has no drawtext.
+//   node compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale 1]
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { join, resolve, dirname } from "node:path";
+import { once } from "node:events";
+import { parseArgs } from "./lib/cdp.mjs";
+import { openStage } from "./lib/stage.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS } from "./lib/timeline.mjs";
+
+const args = parseArgs(process.argv.slice(2));
+if (!args.work || !args.out) {
+  console.error("usage: compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale 1]");
+  process.exit(2);
+}
+const work = resolve(args.work);
+const out = resolve(args.out);
+const fps = Number(args.fps || 30);
+const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
+const { width: vw, height: vh } = timeline.viewport;
+const even = (n) => Math.round(n / 2) * 2;
+const W = even(vw * Number(args.scale || 1));
+const H = even(vh * Number(args.scale || 1));
+
+// The cover slide runs first; everything recorded shifts later by its length.
+const offset = coverMs(timeline.cover);
+const style = captionStyle(timeline.captions, timeline.cover?.style?.accent);
+if (!style) throw new Error("The recording names no caption style. Set captions.style in the shot list and record again.");
+const shift = (c) => ({ ...c, start: c.start + offset, end: c.end + offset, words: c.words.map((w) => ({ ...w, at: w.at + offset })) });
+const captions = buildCaptions(timeline, style).map(shift);
+// The subtitle track is always whole lines, whatever the burned-in style does word by word.
+writeFileSync(join(work, "captions.srt"), toSrt(buildCaptions(timeline, { id: "background", ...CAPTION_STYLES.background }).map(shift)));
+// A heading runs from its section's first scene until the next section begins.
+const headings = [];
+for (const s of timeline.scenes) {
+  if (headings.length && headings[headings.length - 1].text === s.section) headings[headings.length - 1].end = s.end + offset;
+  else headings.push({ text: s.section, start: s.start + offset, end: s.end + offset });
+}
+headings[0].start = offset; // on screen from the first frame of footage
+headings.forEach((h, i) => (h.end = headings[i + 1]?.start ?? timeline.total + offset));
+const total = timeline.total + offset;
+
+const stage = await openStage({ work, W, H, vw, vh });
+
+const seconds = (total / 1000).toFixed(3);
+const ff = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
+// Narration clips in order: the cover's (when it has one), then each scene's.
+const clips = [
+  ...(timeline.cover.audio ? [{ file: timeline.cover.audio, at: COVER_LEAD_MS }] : []),
+  ...timeline.scenes.map((s) => ({ file: s.audio, at: s.narrationStart + offset })),
+];
+for (const c of clips) ff.push("-i", join(work, c.file));
+ff.push("-i", join(work, "captions.srt"));
+const voices = clips.map((c, i) => `[${i + 1}:a]aresample=48000,adelay=${Math.round(c.at)}:all=1[v${i}]`);
+const mix = `${clips.map((_, i) => `[v${i}]`).join("")}amix=inputs=${clips.length}:normalize=0,apad[a]`;
+ff.push(
+  "-filter_complex", [...voices, mix].join(";"),
+  "-map", "0:v", "-map", "[a]", "-map", `${clips.length + 1}:s`,
+  "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(fps),
+  "-c:a", "aac", "-b:a", "160k", "-ac", "2",
+  "-c:s", "mov_text", "-metadata:s:s:0", "language=eng",
+  // Cut by time, never -shortest: the subtitle stream would clip the ending.
+  "-t", seconds, "-movflags", "+faststart", out
+);
+mkdirSync(dirname(out), { recursive: true });
+const ffmpeg = spawn("ffmpeg", ff, { stdio: ["pipe", "inherit", "inherit"] });
+const ffDone = once(ffmpeg, "close");
+
+const PRESS_MS = 560;
+const widths = [];
+for (const c of captions) c.width = +(await stage.call("measureCaption", style, captionAt(c, c.start).rows)).toFixed(3);
+const frames = timeline.frames;
+for (const h of headings) h.width = +(await stage.call("measureHeading", h.text)).toFixed(3);
+const count = Math.ceil((total / 1000) * fps);
+let fi = 0;
+for (let i = 0; i < count; i++) {
+  const at = (i * 1000) / fps; // time in the delivered clip
+  const t = Math.max(0, at - offset); // time in the recording
+  while (fi + 1 < frames.length && frames[fi + 1].t <= t) fi++;
+  const live = at >= offset;
+  const heading = headings.find((h) => at >= h.start && at < h.end);
+  const said = captions.find((c) => at >= c.start && at < c.end);
+  const frame = {
+    file: frames[fi].file,
+    crop: cameraAt(timeline, t),
+    cursor: live ? cursorAt(timeline, t) : null,
+    ripples: live ? timeline.clicks.filter((c) => t >= c.t && t - c.t < PRESS_MS).map((c) => ({ x: c.x, y: c.y, box: c.box || null, p: (t - c.t) / PRESS_MS })) : [],
+    heading: heading ? { text: heading.text, p: Math.min(1, (at - heading.start) / 380) } : null,
+    caption: said ? { style, ...captionAt(said, at) } : null,
+    cover: at < offset ? { alpha: Math.min(1, (offset - at) / COVER_FADE_MS) } : null,
+  };
+  if (!ffmpeg.stdin.write(await stage.frame(frame))) await once(ffmpeg.stdin, "drain");
+  if (i % (fps * 5) === 0) console.log(`edit ${Math.round((i / count) * 100)}%`);
+}
+ffmpeg.stdin.end();
+const [code] = await ffDone;
+
+await stage.close();
+if (code !== 0) {
+  console.error("edit FAILED: ffmpeg exited with " + code);
+  process.exit(1);
+}
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, fps, width: W, height: H, frames: count, offset, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
+console.log(`edit OK: ${out} (${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);

@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Demo rig self-test</title>
+<style>
+  body { margin: 0; font: 15px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1b2430; background: #f4f6f9; }
+  header { height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 28px; background: #fff; border-bottom: 1px solid #dfe4ea; }
+  header b { font-size: 17px; }
+  #add { margin-left: auto; height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; font: inherit; }
+  main { display: grid; grid-template-columns: 1fr 380px; gap: 24px; padding: 24px 28px; }
+  #search-wrap { width: 360px; margin-bottom: 16px; }
+  #search { width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px; border: 1px solid #c5ccd6; border-radius: 8px; font: inherit; }
+  #list { background: #fff; border: 1px solid #dfe4ea; border-radius: 8px; overflow: hidden; width: 640px; }
+  .row { display: flex; justify-content: space-between; padding: 11px 16px; border-bottom: 1px solid #eef1f5; cursor: pointer; }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: #eef4ff; }
+  .row span:last-child { color: #667085; }
+  #details { background: #fff; border: 1px solid #dfe4ea; border-radius: 8px; padding: 20px; min-height: 240px; }
+  #details h2 { margin: 0 0 12px; font-size: 18px; }
+  #details dl { display: grid; grid-template-columns: 120px 1fr; row-gap: 8px; margin: 0; }
+  #details dt { color: #667085; }
+  #details dd { margin: 0; }
+  .empty { color: #98a2b3; }
+</style>
+<header><b>Projects</b><span>Workspace</span><button id="add">New Project</button></header>
+<main>
+  <section>
+    <div id="search-wrap"><input id="search" placeholder="Search projects" /></div>
+    <div id="list"></div>
+  </section>
+  <aside id="details"><p class="empty">Pick a project to see its details.</p></aside>
+</main>
+<script>
+  const projects = [
+    ["Website Refresh", "Design", "On Track", "12 May"],
+    ["Website Audit", "Research", "Paused", "30 May"],
+    ["Mobile Onboarding", "Product", "On Track", "3 June"],
+    ["Billing Migration", "Engineering", "At Risk", "20 June"],
+    ["Help Centre", "Support", "Done", "1 April"],
+    ["Brand Guidelines", "Design", "On Track", "15 July"],
+  ];
+  const list = document.getElementById("list");
+  const details = document.getElementById("details");
+  function draw(filter) {
+    list.innerHTML = "";
+    projects.filter((a) => a[0].toLowerCase().includes(filter.toLowerCase())).forEach((a) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = "<span>" + a[0] + "</span><span>" + a[2] + "</span>";
+      row.onclick = () => {
+        details.innerHTML = "<h2>" + a[0] + "</h2><dl><dt>Team</dt><dd>" + a[1] + "</dd><dt>Status</dt><dd>" + a[2] + "</dd><dt>Due</dt><dd>" + a[3] + "</dd></dl>";
+      };
+      list.appendChild(row);
+    });
+  }
+  document.getElementById("search").oninput = (e) => draw(e.target.value);
+  draw("");
+</script>

@@ -1,0 +1,302 @@
+---
+name: product-demo
+description: Use when the user wants a product demo video, a narrated screen recording, a feature walkthrough clip or a "Screen Studio style" demo of any web product (e.g. "/product-demo", "record a demo of the app", "make a walkthrough video of the new search"). Produces an mp4 of the real app with a cover slide, section headings, zoom in and zoom out, captions in sixteen styles in sync with a natural-sounding voiceover, and a press highlight on every click, on macOS, Windows and Linux, and refuses to deliver one that is missing any of them.
+---
+
+# Product Demo
+
+Makes `<name>-demo.mp4`: a cover slide, then real footage of the running product with a
+camera that zooms in on each action and back out, a drawn cursor, captions in step with a
+narrated voice. The scripts in `${CLAUDE_SKILL_DIR}/scripts` do the work: run them, do not read them or
+rewrite them. Read a file in `references/` only when its line below says to.
+
+| Read | When |
+|---|---|
+| `references/caption-styles.md` | at recipe step 3, to name and recommend the sixteen caption styles |
+| `references/voices.md` | when choosing or listing a voice, on Windows or Linux, or when the voice step fails |
+| `references/gate.md` | when the gate fails and its message is not enough |
+| `references/design-notes.md` | before changing any script |
+
+## The six guarantees
+
+A gate (`scripts/check.mjs`) checks all six on every clip.
+
+1. **A cover slide in the product's own look.** A title under 4 words and a sub-header
+   under 65 words, read aloud; it stays as long as the voice or a silent reader needs
+   (no fixed length). It is built inside the product's page, so it takes that page's
+   colours, typefaces and accent by itself; the title is never heavier than semibold.
+2. **A heading for every section,** at the top for the whole of that part: a light label
+   with dark text, no dot or icon, unlike any caption.
+3. **Zoom in, zoom out.** At least one zoom of 1.25x or more onto a measured subject; the
+   footage opens and closes on the whole screen.
+4. **Captions in sync, in the style the person chose by eye.** Cut on the voice's own word
+   timings. Sixteen styles; the plain one, Background, is one line of regular-weight text,
+   never two lines and never bold. No style is a silent default.
+5. **A human-sounding voice** in every scene. A robotic voice is refused before recording.
+6. **Every press is felt.** The control the cursor clicks dips and tints, and a ring
+   springs out from it.
+
+**Deliver a clip only when the run ends in `gate PASS`.** On `gate FAIL`, fix the shot
+list and run again. Never hand over a failing clip "as a draft", never edit the limits in
+`lib/timeline.mjs` or `check.mjs` to get one through, and never skip the gate.
+
+## Needs
+
+- Node 22+, `ffmpeg` and `ffprobe` with libx264 on the PATH, and a Chromium browser
+  (Chrome, Edge, Brave or Chromium; `DEMO_BROWSER` overrides the one it finds).
+- A voice. On a Mac: Swift and one Siri voice installed (offline). Anywhere else, or for a
+  shot list whose `voice` ends in `Neural`: `uv`, or Python with `edge-tts`, and internet.
+  **Before the first neural run, tell the person** it is an unofficial route to
+  Microsoft's service and sends the narration text there; never voice anything
+  confidential that way. Details in `references/voices.md`.
+- First time on a machine, prove the toolchain (about 40 seconds, no sign-in). It must end
+  in `gate PASS`; delete the clip afterwards.
+
+  ```bash
+  node "${CLAUDE_SKILL_DIR}/scripts/make.mjs" "${CLAUDE_SKILL_DIR}/selftest/demo.json" --headless --out "<temp folder>/product-demo-selftest.mp4"
+  ```
+
+## Recipe
+
+1. **Agree the story before touching the app.** Confirm in one short brief: who the clip is
+   for, the one thing it should leave them knowing, the cover title and sub-header, and
+   the sections and scenes in order (3 to 7 scenes, 30 to 90 seconds). Write the narration
+   at this step and show it; wording is cheaper to change now than after a render.
+2. **Walk the workflow and list every interaction the viewer must see.** When someone
+   names a workflow, do it yourself end to end on the live app before writing a scene, and
+   write down each thing an end user has to see or notice to repeat it alone:
+   - **where it starts:** the page, menu or button they enter from;
+   - **every action:** each click, each thing typed or picked, each shortcut, each scroll
+     needed to reach something, in order; a step skipped on screen is a step the viewer
+     cannot do;
+   - **every response:** what the product shows back (a list narrowing, a panel opening, a
+     loading state, a toast, a badge or status changing, a validation message);
+   - **every choice point:** a dialog, a confirmation, a required field, a permission or
+     mode the flow depends on;
+   - **the outcome:** the finished state, and where the result lives afterwards.
+
+   This list goes into the shot list as `coverage`, each item tied to the scene that shows
+   it, and is shown to the person with the story. The run refuses a shot list with no
+   coverage list, an item no scene shows, or a scene that shows nothing on the list. If the
+   list is too long for one clip, split the workflow into two clips; never cut an action
+   the viewer needs. Leave out only what they do not need (sign-in, unrelated settings).
+3. **Let the person choose the caption style by eye.** Never pick it for them and never
+   describe the styles in words instead of showing them. This needs the recording
+   browser open on the product (steps 4 and 5) and the first line of narration written;
+   do those first, then draw the style sheet before writing the rest of the shot list:
+
+   ```bash
+   node "${CLAUDE_SKILL_DIR}/scripts/styles.mjs" "<name>.json" --port 9333 --clip
+   ```
+
+   (`--headless` for a page with no sign-in.) It writes two files to the work folder:
+   - `caption-styles.jpg`: all sixteen styles in a 4x4 grid, numbered and named, each
+     drawn over **their product's own screen** saying **their clip's own first line**;
+   - `caption-styles.mp4`: the same sixteen playing in turn (about 50 seconds), which
+     shows what a still cannot, how the word-by-word styles move.
+
+   **Ask:** show the sheet (and offer the clip), then ask which number they want. Offer a
+   recommendation with a reason (`references/caption-styles.md`), but the pick is theirs.
+   **Verify:** draw their pick alone at full size and show it before recording:
+
+   ```bash
+   node "${CLAUDE_SKILL_DIR}/scripts/styles.mjs" "<name>.json" --port 9333 --only <style> --clip
+   ```
+
+   Only on their yes, write `"captions": { "style": "<style>" }` into the shot list. The
+   run refuses a shot list with no caption style, the gate names the style in its report,
+   and the delivery message says which style was used. Ask about the accent colour only
+   for a style that has one: keep the style's own, use the product's (`"accent":
+   "product"`), or a colour they name. Reuse a style the person already chose for an
+   earlier clip in the same series without asking again; say that you did.
+4. **Find the running app.** Record a deployed test URL or the dev server that is already
+   up; ask which. Never start, restart or reconfigure the person's stack for a recording.
+5. **Open the recording browser and let the person sign in.**
+
+   ```bash
+   node "${CLAUDE_SKILL_DIR}/scripts/browser.mjs" open "<app url>" --work "<work folder>" --port 9333
+   ```
+
+   It is a separate window with an empty profile. The person signs in there themself.
+   Never copy cookies, tokens or local storage out of their everyday browser, and never
+   type their password. A page that needs no sign-in skips this step (`--headless` below).
+   The work folder is `<system temp>/product-demo/<name>` unless `--work` says otherwise.
+6. **Write the shot list** (`<name>.json`, format below) in the work folder, not the repo.
+   Take every target from the live page (read the DOM of the recording browser tab); a
+   guessed selector fails the capture with the step that could not find it.
+7. **Run it.**
+
+   ```bash
+   node "${CLAUDE_SKILL_DIR}/scripts/make.mjs" "<name>.json" --port 9333
+   ```
+
+   It checks the shot list, then voice, record, edit, gate, in that order; it stops at the
+   first failure and says which step and why. The capture prints the look the cover took from the
+   product (`cover: page …, text …, accent …, title …`) and each camera move with its
+   measured box and zoom, e.g. `camera 3.3s: css=#list [28,137 642x91] zoom 1.94x`: read
+   these to tune framing without opening the video. A re-run takes about a minute.
+8. **Look once at delivery size.** Pull one frame of the cover and one per zoomed scene
+   from the mp4, read them, and check the cover reads well, the action is legible, the
+   subject is not under the heading or the caption, and nothing private is on screen.
+   Go down the `coverage` list once more against the clip: each response (the toast, the
+   changed status, the opened panel) must be visible and held long enough to notice, and
+   inside the camera's view when it happens. Delete the frames.
+
+   ```bash
+   ffmpeg -y -loglevel error -ss <seconds> -i "<clip>.mp4" -frames:v 1 "<work folder>/look.jpg"
+   ```
+
+9. **Deliver, then clean up.** The clip lands in the person's Downloads folder as
+   `<name>-demo.mp4` unless they name a place (`--out`); do not put it in the repo unasked.
+   Report the gate's result and the clip's length. Once they approve it:
+
+   ```bash
+   node "${CLAUDE_SKILL_DIR}/scripts/browser.mjs" close --port 9333
+   ```
+
+   ```bash
+   node "${CLAUDE_SKILL_DIR}/scripts/make.mjs" "<name>.json" --clean
+   ```
+
+   The work folder holds the raw footage and the signed-in browser profile; it must not
+   outlive the task.
+
+## The shot list
+
+```json
+{
+  "name": "project-search",
+  "cover": {
+    "title": "Find Any Project",
+    "subtitle": "Search your projects by name and open one to see its team, status and due date in one place."
+  },
+  "url": "https://staging.example.com/projects",
+  "ready": "text=Projects",
+  "viewport": { "width": 1400, "height": 900 },
+  "captions": { "style": "background" },
+  "coverage": [
+    { "what": "Where the search box is", "scene": "search" },
+    { "what": "Typing part of a name", "scene": "search" },
+    { "what": "The list narrowing as you type", "scene": "search" }
+  ],
+  "scenes": [
+    {
+      "id": "search",
+      "section": "Search The Project List",
+      "say": "Start in the project list. Type a few letters to narrow it down.",
+      "steps": [
+        { "do": "focus", "target": "css=#search-wrap", "pad": 90 },
+        { "do": "type", "target": "css=#search", "text": "Web" },
+        { "do": "focus", "target": "css=#list", "pad": 40 }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | lowercase-with-dashes; names the work folder and the clip |
+| `cover.title` | what the workflow is, in under 4 words |
+| `cover.subtitle` | what it is about and why it matters, in under 65 words; one or two sentences reads best; read aloud with the title |
+| `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
+| `viewport` | recorded size in CSS px; footage is captured at twice that so zooms stay sharp |
+| `voice` | a voice id; left out, the default voice for the platform (Martha on a Mac when installed, `en-GB-SoniaNeural` elsewhere) |
+| `rate` | speech speed multiplier, `1` by default; stay within 0.9 to 1.1 |
+| `pronounce` | Siri voices: word to IPA, for a word with two readings (`"Live": "ˈlaɪv"`) |
+| `respell` | neural voices: word to a spelling that reads right (`"Live": "Lyve"`) |
+| `captions.style` | the caption style the person picked from the style sheet (an id from `references/caption-styles.md`); required |
+| `captions.accent` | optional: `"product"` for the product's own accent colour, or any CSS colour; only styles with an accent use it |
+| `coverage` | every interaction the viewer must see (`what`), each tied to the `scene` that shows it; see recipe step 2 |
+| `scenes[].section` | the heading shown at the top from this scene on, until a later scene names another; the first scene must have one; 40 characters at most |
+| `scenes[].say` | the narration for that scene; it is also its captions |
+
+A target is `css=<selector>` or `text=<visible text, label or placeholder>`. With
+`pronounce` or `respell` the caption keeps the plain spelling.
+
+| Step | Does |
+|---|---|
+| `focus` + `target` (`pad`) | camera zooms to that element's measured box; `"wide": true` returns to the whole screen; `"rect": {x,y,w,h}` sets a box by hand |
+| `click` + `target` | cursor travels to it and clicks; the control it presses is highlighted |
+| `type` + `text` (`target`, `delay`) | clicks the target if given, then types; fails if the text lands in no field |
+| `key` + `key` | `Enter`, `Escape`, `Tab`, arrows, or a combo such as `Meta+k` |
+| `move` + `target` | cursor travels there without clicking (hover states) |
+| `scroll` + `dy` (`target`) | wheel scroll at the cursor, or over the target |
+| `wait` + `for` (`timeout`) | holds until a target is on screen; use after anything that loads |
+| `pause` + `ms` | holds still |
+| `goto` + `url` | navigates; follow it with a `wait` |
+
+Each scene lasts as long as its steps or its narration, whichever is longer, so the voice
+never runs over the next scene.
+
+## Cover and heading rules
+
+- The title names the workflow the way a user would ask for it ("Find Any Project",
+  "Invite A Teammate"), in Title Case. No product version, no "Demo", no "How To".
+- The sub-header says what the viewer will see and what they gain. The voice reads the
+  whole cover aloud before any footage shows, so every extra sentence costs time: 20 to
+  30 words (about 8 seconds) is usually right, 64 is the ceiling.
+- Write the cover to be heard as well as read: no abbreviations the voice would stumble
+  on, and a `pronounce` / `respell` entry for any word with two readings.
+- Never style the cover by hand or add a look to the shot list. If it comes out wrong
+  (say the page behind it was mid-load), fix what page the recording starts on (`url`,
+  `ready`): the slide copies the page it is built on.
+- A section is a feature or a step of the flow, not a single click. Two to four sections
+  suit most clips; a one-flow clip may have one. Headings are Title Case and name the
+  thing being shown ("Search The Project List"), not an instruction to the viewer.
+- No long dashes anywhere on screen; the shot list is refused with one.
+
+## Camera rules
+
+- **Focus before you click.** A click outside the camera's view fails the gate ("click off
+  camera"): add a `focus` on the area that holds the target first.
+- **The subject is measured, never guessed.** `focus` reads the element's real box from the
+  page at that moment and keeps the crop inside the recorded frame and clear of the
+  heading at the top and the caption line at the bottom. Reach for `rect` only when no
+  element wraps the subject.
+- **Pick a subject that can zoom.** An element nearly as wide as the screen cannot reach
+  1.25x and fails the gate; focus on the part that matters (the field, the row, the panel).
+  The camera tops out at 2.2x, where DPR-2 footage is still sharp.
+- **One move per beat.** A camera move takes 0.75s; give the viewer at least a second on a
+  subject before the next one. Two or three moves a scene is plenty.
+- **End wide.** The recording returns to the whole screen by itself at the end; add
+  `{"do": "focus", "wide": true}` earlier wherever the viewer needs the whole layout again.
+- **Never auto-scroll to a target.** An off-screen target fails the capture; add a `scroll`
+  step. (Scrolling an element into view from script can shift a whole app pane.)
+
+## Narration and caption rules
+
+- One idea per scene, one or two sentences, about 25 words at most: the scene is held for
+  the whole line, so a long line is dead air on screen.
+- Say what the viewer gains or should notice, not what the cursor is doing ("Type a few
+  letters to narrow the list", not "Now I click the search box").
+- Use the product's own names for things, as its interface and docs spell them.
+- Plain punctuation: no long dashes, no brackets, no emoji; write numbers and units the
+  way they should be read.
+- A word with two readings (a "Live" status, "Read", "Lead") gets a `pronounce` or
+  `respell` entry, and that scene's audio is listened to before delivery.
+- Captions are the narration, cut at the voice's word marks to fit the chosen style's
+  rows. There is no separate caption text to keep in step. A single word or unbroken
+  phrase too long for a row fails the gate: reword it.
+
+## Recording a real product
+
+Things a real, signed-in app does that a test page does not:
+- **Start from a clean state, and reset it before every run.** A run leaves things behind:
+  open tabs, a recent-searches list, a filled field, a scrolled page. Before each run (the
+  first and every retry) close what the last one opened and return to the start `url`, or
+  the clip opens on leftovers and a `wait` may match something stale.
+- **Walk the workflow by hand first, on the exact server you will record.** A test backend
+  may hold little data: an item that shows up in search can still open to an empty page.
+  Choose an item whose page really loads, and say so if the choice is limited.
+- **Give every load a `wait` with a generous `timeout`.** Real pages take seconds; wait
+  for the content you are about to point at, not for the page shell.
+- **A target wider than about two thirds of the screen cannot be zoomed into.** The gate
+  fails it. Point at something inside it, or give the area by hand with `"rect"`.
+- **Prefer targets that will not change:** a `data-` attribute, an `aria-label`, a
+  placeholder. Use `text=` only for text that appears once on the screen.
+- **Check for page-level zoom.** A product that scales its whole page at some widths
+  shifts every measured box; pick a `viewport` where it does not.
+- **Real data stays private.** Record a demo or test account. A clip that may leave the
+  company shows no customer names, real people's names, email addresses or version numbers.
+- **Close anything that should not be filmed** (toasts, debug panels) before the run.
