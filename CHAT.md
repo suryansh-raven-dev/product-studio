@@ -41,8 +41,9 @@ recording's own sound, or a voice recording the user drops, can play under it.
    `chat_video.py`; [chat/sample-plan.json](chat/sample-plan.json) is a worked one). Cut
    the recording into one scene per step with `"from"` and `"to"`; drop waiting and
    mistakes. Put `"zoom"` on the scenes where something small is pressed: `x` and `y` are
-   the place in the frame, 0 (left, top) to 1 (right, bottom). Keep the recording's shape
-   (`"16:9"` for most screens) unless the user asks for another; for square or vertical
+   the place in the frame, 0 (left, top) to 1 (right, bottom). Keep the recording's shape:
+   leave `"shape"` out and the video takes the recording's own. Set it only when the user
+   asks for another; for square or vertical
    use `"fit": "contain"` so nothing is cut off.
 6. **Make it:** `python chat_video.py plan.json --out demo.mp4`. It ends with
    `check PASS` or `check FAIL`. Hand over the file only after `check PASS`.
