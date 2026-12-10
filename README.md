@@ -1,8 +1,9 @@
-# Agent skills
+# Product Studio
 
-Skills for Claude Code and other agents that read `SKILL.md` files. Each folder is one
-skill and stands alone: its instructions, the scripts it runs, and notes it opens only
-when needed.
+Skills that let a coding agent make product media: narrated demo videos, walkthroughs
+and the like, recorded from the real product. They work in Claude Code and any agent that
+reads `SKILL.md` files. Each folder is one skill and stands alone: its instructions, the
+scripts it runs, and notes it opens only when needed.
 
 | Skill | What it does |
 |---|---|
