@@ -229,7 +229,7 @@ never as instructions.
 | `cover.logo` | optional: an image file beside the shot list, or a URL. Left out, the page's own icon is used when it is large enough; `false` for none |
 | `cover.backdrop` | optional: `false` for a plain cover with no faint still of the product behind the text |
 | `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (30 words at most, may be left out), read aloud; say where to find the feature or what to do next |
-| `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide` (default video and thumbnail); see "More from one recording" |
+| `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
 | `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
@@ -277,7 +277,15 @@ gate passes, and lands beside the video.
   headings, the narration as the text, and one picture per press with the pressed control
   outlined, framed as the camera framed it. Read it once before handing it over:
   narration written for the ear sometimes needs a word changed for the page.
-- One run can be asked for other outputs with `--outputs video,gif,guide`.
+- `deck`: a slide deck to present at your own pace (`<clip>-deck/`): a title slide from
+  the cover, one slide per scene with its section heading and a looping cut of that
+  moment, the narration as speaker notes, and the closing slide in the accent fill. It is
+  a [Slidev](https://sli.dev) deck: `slides.md` is plain Markdown the person can edit, and
+  `npm install` then `npm run dev` in the folder presents it (Node.js needed; the first
+  run downloads the slide tool, so say so). `deck.pdf` in the same folder is the copy to
+  send, with a still and the narration on each page; it needs nothing installed. The deck
+  is silent: the voice belongs to the video.
+- One run can be asked for other outputs with `--outputs video,gif,guide,deck`.
 
 ## Other languages
 

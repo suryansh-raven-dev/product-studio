@@ -2,7 +2,7 @@
 // One command for the whole run: voice, record, edit, gate. Stops at the first
 // step that fails, so a clip that reaches "gate PASS" has all three guarantees.
 //   node make.mjs <demo.json> (--port 9333 | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical]
-//                [--outputs video,thumbnail,gif,guide] [--lang <code>|base]
+//                [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base]
 //   node make.mjs <demo.json> --clean        delete the work folder when the clip is approved
 import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -16,7 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
 if (!specPath) {
-  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] [--outputs video,thumbnail,gif,guide] [--lang <code>|base] | --clean");
+  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base] | --clean");
   process.exit(2);
 }
 const whole = JSON.parse(readFileSync(specPath, "utf8"));
@@ -97,6 +97,7 @@ if (outputs.includes("gif")) {
   console.log(`gif OK: ${beside(".gif")}`);
 }
 if (outputs.includes("guide")) step("guide", "node", [join(here, "guide.mjs"), "--work", work, "--out", beside("-guide")]);
+if (outputs.includes("deck")) step("deck", "node", [join(here, "deck.mjs"), "--work", work, "--out", beside("-deck"), "--video", out]);
 console.log(`\nWork folder (delete with --clean once approved): ${work}`);
 
 // Then each other language: the same steps, its own voice, words and timing.

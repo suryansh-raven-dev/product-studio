@@ -280,7 +280,7 @@ const KEY_NAMES = { escape: "Esc", enter: "Enter", tab: "Tab", meta: "Cmd", cont
 export const keyLabel = (combo) => String(combo).split("+").map((k) => KEY_NAMES[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k)).join(" + ");
 
 // What one run can deliver besides the video.
-export const OUTPUTS = ["video", "thumbnail", "gif", "guide"];
+export const OUTPUTS = ["video", "thumbnail", "gif", "guide", "deck"];
 
 // Other languages. A shot list's "languages" holds, per language code, the
 // translated words; the steps, targets and timing rules are shared. A language
