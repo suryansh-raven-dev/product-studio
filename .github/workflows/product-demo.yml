@@ -51,6 +51,18 @@ jobs:
         run: |
           node product-demo/scripts/make.mjs product-demo/selftest/languages.json --headless --lang es --work work-l --out lang-${{ runner.os }}.mp4
           foreach ($f in "lang-${{ runner.os }}.es.mp4", "lang-${{ runner.os }}.es.gif", "lang-${{ runner.os }}.es-thumbnail.jpg", "lang-${{ runner.os }}.es-guide/guide.md") { if (-not (Test-Path $f)) { throw "missing $f" } }
+      - name: A slide deck, built by the slide tool itself
+        shell: pwsh
+        run: |
+          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --outputs video,deck --work work-d --out deck-${{ runner.os }}.mp4
+          $d = "deck-${{ runner.os }}-deck"
+          foreach ($f in "slides.md", "deck.pdf", "package.json", "public/images/01-search.gif", "public/images/01-search.jpg") { if (-not (Test-Path "$d/$f")) { throw "missing $d/$f" } }
+          Push-Location $d
+          npm install --no-audit --no-fund; if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
+          npx slidev build; if ($LASTEXITCODE -ne 0) { throw "the deck did not build" }
+          if (-not (Test-Path dist/index.html)) { throw "no built deck" }
+          Remove-Item -Recurse -Force node_modules, dist
+          Pop-Location
       - name: The example shot lists (dialog, dropdown, menu, panel, keys, dark mode)
         shell: pwsh
         run: |
@@ -74,4 +86,5 @@ jobs:
           path: |
             *-${{ runner.os }}*.mp4
             *-guide/**
+            *-deck/**
             work/caption-styles.jpg

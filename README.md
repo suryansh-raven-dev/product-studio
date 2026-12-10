@@ -1,7 +1,7 @@
 # Product Studio
 
 Describe a workflow in your product, and get back a finished demo: a narrated video, a
-help article, a GIF and a thumbnail, all from one recording of the real product. No video
+help article, a slide deck, a GIF and a thumbnail, all from one recording of the real product. No video
 editor, no screen recorder, no voice actor.
 
 It is a set of skills for coding agents (Claude Code, or any agent that reads `SKILL.md`
@@ -74,6 +74,10 @@ Brave), Node 22 and ffmpeg; the skill checks for them and says what is missing.
 - **A help article** from the same recording: the steps as text, one picture per press
   with the pressed control outlined.
 - **A GIF** for a README, a chat message or a release note, and **a thumbnail**.
+- **A slide deck** to present at your own pace: one slide per step with a looping cut of
+  that moment, your narration as speaker notes, and a PDF copy to send
+  ([sample PDF](examples/harbor/create-a-task-deck/deck.pdf),
+  [its slides](examples/harbor/create-a-task-deck/slides.md)).
 - **Other languages** from the same steps, each with its own voice and timing.
 - **A quality check** that refuses to deliver a clip that misses any of the above.
 

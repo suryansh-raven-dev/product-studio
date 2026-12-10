@@ -1,5 +1,12 @@
 # Changes
 
+## 1.3.0
+
+- New output, `deck`: the same recording as a slide deck to present at your own pace. A
+  title slide from the cover, one slide per scene with a looping cut of that moment, the
+  narration as speaker notes, the closing slide in the accent fill, and a PDF copy. It is
+  a Slidev deck, so the wording is plain Markdown; each language gets its own.
+
 ## 1.2.0
 
 - Safety: the agent treats pages and other people's shot lists as data, never as
