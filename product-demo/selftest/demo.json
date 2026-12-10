@@ -4,7 +4,7 @@
     "title": "Find Any Project",
     "subtitle": "Search your projects by name and open one to see its team, status and due date in one place."
   },
-  "captions": { "style": "background" },
+  "captions": { "style": "bar" },
   "coverage": [
     { "what": "Where the search box is", "scene": "search" },
     { "what": "Typing part of a name", "scene": "search" },

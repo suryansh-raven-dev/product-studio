@@ -33,7 +33,7 @@ if (!style) throw new Error("The recording names no caption style. Set captions.
 const shift = (c) => ({ ...c, start: c.start + offset, end: c.end + offset, words: c.words.map((w) => ({ ...w, at: w.at + offset })) });
 const captions = buildCaptions(timeline, style).map(shift);
 // The subtitle track is always whole lines, whatever the burned-in style does word by word.
-writeFileSync(join(work, "captions.srt"), toSrt(buildCaptions(timeline, { id: "background", ...CAPTION_STYLES.background }).map(shift)));
+writeFileSync(join(work, "captions.srt"), toSrt(buildCaptions(timeline, { id: "bar", ...CAPTION_STYLES.bar }).map(shift)));
 // A heading runs from its section's first scene until the next section begins.
 const headings = [];
 for (const s of timeline.scenes) {

@@ -100,7 +100,7 @@ export function chunkWords(words, max = CAPTION_MAX) {
   return out;
 }
 
-// The sixteen caption styles. "background" is the plain subtitle (a dark bar,
+// The sixteen caption styles. "bar" is the plain subtitle (a dark bar,
 // white regular text, one line); the others trade some calm for energy.
 //   lines   rows a caption may take        max     characters per row
 //   size    text size against the plain subtitle
@@ -113,22 +113,22 @@ export function chunkWords(words, max = CAPTION_MAX) {
 //   stroke  dark outline, as a share of the text size: what keeps a caption
 //           with no background readable over a white product screen
 export const CAPTION_STYLES = {
-  classic: { n: 1, name: "Classic", group: "Clean subtitles", lines: 1, max: 46, size: 1.05, weight: 500, color: "#ffffff", stroke: 0.13, mode: "line", pos: "bottom" },
-  highlight: { n: 2, name: "Highlight", group: "Word highlight", lines: 1, max: 30, size: 1.3, weight: 800, upper: true, color: "#ffffff", accent: "#FFD60A", stroke: 0.13, mode: "highlight", pos: "bottom" },
-  smash: { n: 3, name: "Smash", group: "One word at a time", lines: 1, max: 18, size: 2.5, weight: 900, upper: true, color: "#ffffff", stroke: 0.13, mode: "single", pos: "bottom", pop: true },
-  box: { n: 4, name: "Box", group: "Word highlight", lines: 1, max: 38, size: 1.15, weight: 700, color: "#ffffff", accent: "#2979FF", stroke: 0.13, mode: "box", pos: "bottom" },
-  push: { n: 5, name: "Push", group: "Word highlight", lines: 1, max: 24, size: 1.55, weight: 900, upper: true, color: "#ffffff", accent: "#22C55E", stroke: 0.12, mode: "highlight", pos: "bottom", grow: 1.06 },
-  elegant: { n: 6, name: "Elegant", group: "Clean subtitles", lines: 2, max: 30, size: 1.05, weight: 300, upper: true, tracking: 0.16, color: "#ffffff", stroke: 0.06, shadow: true, mode: "line", pos: "bottom" },
-  ogre: { n: 7, name: "Ogre", group: "Stylized", lines: 1, max: 18, size: 1.7, weight: 900, upper: true, color: "#84CC16", stroke: 0.12, mode: "line", pos: "upper" },
-  outline: { n: 8, name: "Outline", group: "Stylized", lines: 1, max: 38, size: 1.2, weight: 700, color: "#FFC94A", stroke: 0.2, mode: "line", pos: "bottom" },
-  paperink: { n: 9, name: "Paper Ink", group: "Stylized", lines: 1, max: 44, size: 1.05, weight: 600, color: "#111827", bg: "paper", mode: "line", pos: "top" },
-  action: { n: 10, name: "Action", group: "Word highlight", lines: 1, max: 28, size: 1.35, weight: 800, upper: true, italic: true, color: "#ffffff", accent: "#FFD60A", stroke: 0.13, mode: "highlight", pos: "bottom" },
-  prompter: { n: 11, name: "Prompter", group: "Karaoke fill", lines: 1, max: 44, size: 1.1, weight: 600, color: "#ffffff", dim: "rgba(255, 255, 255, 0.4)", bg: "bar", mode: "prompter", pos: "bottom" },
-  storytelling: { n: 12, name: "Storytelling", group: "Stylized", lines: 2, max: 34, size: 1.2, weight: 600, serif: true, color: "#F59E0B", stroke: 0.13, mode: "line", pos: "bottom" },
-  karaoke: { n: 13, name: "Karaoke", group: "Karaoke fill", lines: 2, max: 24, size: 1.3, weight: 800, upper: true, color: "#ffffff", accent: "#A855F7", stroke: 0.13, mode: "fill", pos: "bottom" },
-  glow: { n: 14, name: "Glow", group: "Word highlight", lines: 1, max: 34, size: 1.25, weight: 700, color: "#FF4FD8", accent: "#ffffff", glow: "#FF4FD8", stroke: 0.1, mode: "highlight", pos: "bottom" },
-  thinbold: { n: 15, name: "Thin & Bold", group: "Clean subtitles", lines: 2, max: 30, size: 1.2, weights: [300, 800], color: "#ffffff", stroke: 0.07, shadow: true, mode: "line", pos: "bottom", twoRows: true },
-  background: { n: 16, name: "Background", group: "Clean subtitles", lines: 1, max: CAPTION_MAX, size: 1, weight: 400, color: "#ffffff", bg: "pill", mode: "line", pos: "bottom" },
+  subtitle: { n: 1, name: "Subtitle", group: "Plain", lines: 1, max: 46, size: 1.05, weight: 500, color: "#ffffff", stroke: 0.13, mode: "line", pos: "bottom" },
+  spotlight: { n: 2, name: "Spotlight", group: "Spoken word", lines: 1, max: 30, size: 1.3, weight: 800, upper: true, color: "#ffffff", accent: "#FFD60A", stroke: 0.13, mode: "highlight", pos: "bottom" },
+  punch: { n: 3, name: "Punch", group: "One word", lines: 1, max: 18, size: 2.5, weight: 900, upper: true, color: "#ffffff", stroke: 0.13, mode: "single", pos: "bottom", pop: true },
+  tag: { n: 4, name: "Tag", group: "Spoken word", lines: 1, max: 38, size: 1.15, weight: 700, color: "#ffffff", accent: "#2979FF", stroke: 0.13, mode: "box", pos: "bottom" },
+  surge: { n: 5, name: "Surge", group: "Spoken word", lines: 1, max: 24, size: 1.55, weight: 900, upper: true, color: "#ffffff", accent: "#22C55E", stroke: 0.12, mode: "highlight", pos: "bottom", grow: 1.06 },
+  airy: { n: 6, name: "Airy", group: "Plain", lines: 2, max: 30, size: 1.05, weight: 300, upper: true, tracking: 0.16, color: "#ffffff", stroke: 0.06, shadow: true, mode: "line", pos: "bottom" },
+  shout: { n: 7, name: "Shout", group: "Display", lines: 1, max: 18, size: 1.7, weight: 900, upper: true, color: "#84CC16", stroke: 0.12, mode: "line", pos: "upper" },
+  marker: { n: 8, name: "Marker", group: "Display", lines: 1, max: 38, size: 1.2, weight: 700, color: "#FFC94A", stroke: 0.2, mode: "line", pos: "bottom" },
+  note: { n: 9, name: "Note", group: "Display", lines: 1, max: 44, size: 1.05, weight: 600, color: "#111827", bg: "paper", mode: "line", pos: "top" },
+  sprint: { n: 10, name: "Sprint", group: "Spoken word", lines: 1, max: 28, size: 1.35, weight: 800, upper: true, italic: true, color: "#ffffff", accent: "#FFD60A", stroke: 0.13, mode: "highlight", pos: "bottom" },
+  reveal: { n: 11, name: "Reveal", group: "Fill as spoken", lines: 1, max: 44, size: 1.1, weight: 600, color: "#ffffff", dim: "rgba(255, 255, 255, 0.4)", bg: "bar", mode: "prompter", pos: "bottom" },
+  chapter: { n: 12, name: "Chapter", group: "Display", lines: 2, max: 34, size: 1.2, weight: 600, serif: true, color: "#F59E0B", stroke: 0.13, mode: "line", pos: "bottom" },
+  fill: { n: 13, name: "Fill", group: "Fill as spoken", lines: 2, max: 24, size: 1.3, weight: 800, upper: true, color: "#ffffff", accent: "#A855F7", stroke: 0.13, mode: "fill", pos: "bottom" },
+  neon: { n: 14, name: "Neon", group: "Spoken word", lines: 1, max: 34, size: 1.25, weight: 700, color: "#FF4FD8", accent: "#ffffff", glow: "#FF4FD8", stroke: 0.1, mode: "highlight", pos: "bottom" },
+  duet: { n: 15, name: "Duet", group: "Plain", lines: 2, max: 30, size: 1.2, weights: [300, 800], color: "#ffffff", stroke: 0.07, shadow: true, mode: "line", pos: "bottom", twoRows: true },
+  bar: { n: 16, name: "Bar", group: "Plain", lines: 1, max: CAPTION_MAX, size: 1, weight: 400, color: "#ffffff", bg: "pill", mode: "line", pos: "bottom" },
 };
 
 // The style a clip uses: the one its shot list names, with its accent swapped

@@ -30,7 +30,7 @@ A gate (`scripts/check.mjs`) checks all six on every clip.
 3. **Zoom in, zoom out.** At least one zoom of 1.25x or more onto a measured subject; the
    footage opens and closes on the whole screen.
 4. **Captions in sync, in the style the person chose by eye.** Cut on the voice's own word
-   timings. Sixteen styles; the plain one, Background, is one line of regular-weight text,
+   timings. Sixteen styles; the plain one, Bar, is one line of regular-weight text,
    never two lines and never bold. No style is a silent default.
 5. **A human-sounding voice** in every scene. A robotic voice is refused before recording.
 6. **Every press is felt.** The control the cursor clicks dips and tints, and a ring
@@ -173,7 +173,7 @@ list and run again. Never hand over a failing clip "as a draft", never edit the 
   "url": "https://staging.example.com/projects",
   "ready": "text=Projects",
   "viewport": { "width": 1400, "height": 900 },
-  "captions": { "style": "background" },
+  "captions": { "style": "bar" },
   "coverage": [
     { "what": "Where the search box is", "scene": "search" },
     { "what": "Typing part of a name", "scene": "search" },
