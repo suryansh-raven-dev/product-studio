@@ -1,0 +1,55 @@
+{
+  "name": "find-an-article",
+  "shape": "square",
+  "cover": { "title": "Find Any Article", "subtitle": "Search for a topic, jump straight to the part you need, and switch to a dark page for easier reading.", "logo": false },
+  "closing": { "title": "Read Your Way", "subtitle": "Search is at the top of every page, and the contents list stays beside the article." },
+  "captions": { "style": "bar" },
+  "coverage": [
+    { "what": "Where search lives", "scene": "search" },
+    { "what": "Typing a topic and the suggestions appearing", "scene": "search" },
+    { "what": "Choosing a suggestion and the article opening", "scene": "open" },
+    { "what": "Jumping to a section from the contents list", "scene": "jump" },
+    { "what": "Switching to the dark appearance", "scene": "dark" }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Rain",
+  "ready": "css=#searchInput",
+  "viewport": { "width": 1400, "height": 900 },
+  "scenes": [
+    { "id": "search", "section": "Search For A Topic",
+      "say": "Search sits at the top of every page. Start typing, and matching articles appear underneath.",
+      "steps": [
+        { "do": "pause", "ms": 500 },
+        { "do": "focus", "target": "css=#searchInput", "pad": 150 },
+        { "do": "type", "target": "css=#searchInput", "text": "Water cycle" },
+        { "do": "wait", "for": "css=.cdx-menu-item" },
+        { "do": "focus", "rect": { "x": 230, "y": 0, "w": 640, "h": 400 } },
+        { "do": "pause", "ms": 900 }
+      ] },
+    { "id": "open",
+      "say": "Pick the one you want, and the article opens.",
+      "steps": [
+        { "do": "click", "target": "css=.cdx-menu-item" },
+        { "do": "wait", "for": "css=#toc-Related_processes" },
+        { "do": "focus", "wide": true },
+        { "do": "pause", "ms": 1200 }
+      ] },
+    { "id": "jump", "section": "Jump To A Section",
+      "say": "The contents list stays on the left. Choose a section to go straight to it.",
+      "steps": [
+        { "do": "focus", "rect": { "x": 20, "y": 130, "w": 620, "h": 400 } },
+        { "do": "click", "target": "css=#toc-Related_processes a" },
+        { "do": "pause", "ms": 900 },
+        { "do": "focus", "wide": true },
+        { "do": "pause", "ms": 900 }
+      ] },
+    { "id": "dark", "section": "Switch To Dark",
+      "say": "Prefer a darker page? Choose Dark under Appearance on the right.",
+      "steps": [
+        { "do": "focus", "target": "css=label[for=\"skin-client-pref-skin-theme-value-night\"]", "pad": 190 },
+        { "do": "click", "target": "css=label[for=\"skin-client-pref-skin-theme-value-night\"]" },
+        { "do": "pause", "ms": 800 },
+        { "do": "focus", "wide": true },
+        { "do": "pause", "ms": 1400 }
+      ] }
+  ]
+}
