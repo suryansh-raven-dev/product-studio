@@ -186,15 +186,20 @@ product-studio/
 
 ## Install what it needs
 
-| Need | macOS | Windows | Linux |
+| Need | macOS | Windows | Linux (Debian, Ubuntu) |
 |---|---|---|---|
 | Node.js 22+ | `brew install node` | `winget install OpenJS.NodeJS` | from [nodejs.org](https://nodejs.org) |
 | ffmpeg | `brew install ffmpeg` | `winget install ffmpeg` | `sudo apt install ffmpeg` |
-| Chrome, Edge or Brave | usually there already | usually there already | `sudo apt install chromium` |
-| uv (voices on Windows and Linux) | not needed for the Siri voices | `winget install astral-sh.uv` | see [uv's install page](https://docs.astral.sh/uv/) |
+| Chrome, Edge, Brave or Chromium | `brew install --cask google-chrome` (Safari cannot be used) | Edge is already there | `sudo apt install chromium` |
+| Swift (runs the Siri voices) | `xcode-select --install` | not needed | not needed |
+| uv (free neural voices) | `brew install uv`, only for other languages | `winget install astral-sh.uv` | see [uv's install page](https://docs.astral.sh/uv/) |
 
-On a Mac, install a Siri voice once: System Settings, Accessibility, Read & Speak,
-System voice.
+On another Linux, install the same things with its own package manager (`dnf`, `pacman`
+and so on).
+
+On a Mac, also install a Siri voice once: System Settings, Accessibility, Read & Speak,
+System voice. English narration then needs nothing else; a clip in another language uses
+a free neural voice, which needs `uv`.
 
 ## Things you can ask for
 
