@@ -92,6 +92,9 @@ Brave), Node 22 and ffmpeg; the skill checks for them and says what is missing
 - **A help article** from the same recording: the steps as text, one picture per press
   with the pressed control outlined.
 - **A GIF** for a README, a chat message or a release note, and **a thumbnail**.
+- **Background music, when you ask for it.** Your own track, or one found in two free
+  libraries (Openverse, Wikimedia Commons) with no account or key. It plays quietly under
+  the voice, dips while the voice speaks, and its credit is written beside the video.
 - **Two looks.** `plain` shows the screen as it is. `launch` makes a launch film: the
   product as a floating card on a backdrop in its own colour, a title card before each
   part, blur dissolves in place of cuts ([the style](product-demo/references/looks/launch.md),
@@ -254,7 +257,6 @@ a free neural voice, which needs `uv`.
 - Languages written without spaces (Chinese, Japanese, Thai) and right-to-left languages.
 - Sign in for you: for a product behind a login, you sign in once in the recording
   browser, yourself.
-- Background music.
 
 ## For the technically minded
 

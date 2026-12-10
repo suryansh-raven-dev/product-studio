@@ -1,4 +1,5 @@
 import { resolve, relative, isAbsolute } from "node:path";
+import { existsSync } from "node:fs";
 import { pathToFileURL, fileURLToPath } from "node:url";
 // Camera, cursor and caption maths shared by compose.mjs (which draws them)
 // and check.mjs (which gates on them), so the gate judges what was drawn.
@@ -374,13 +375,25 @@ export function placeProblems(spec, specDir) {
     const r = relative(resolve(specDir), resolve(specDir, logo));
     if (!r || r.startsWith("..") || isAbsolute(r)) out.push(`cover.logo "${logo}" must be an image file inside the shot list's folder, or a web address.`);
   }
+  // Background music is a sound file inside the shot list's folder: the user's own, or one find.mjs took.
+  const music = spec.music?.file;
+  if (spec.music !== undefined && typeof music !== "string") out.push('music needs a "file": a sound file inside the shot list\'s folder');
+  else if (music !== undefined) {
+    const r = relative(resolve(specDir), resolve(specDir, music));
+    if (!r || r.startsWith("..") || isAbsolute(r) || /^[a-z]+:\/\//i.test(music)) out.push(`music.file "${music}" must be a sound file inside the shot list's folder, not a web address.`);
+    else if (!MUSIC_TYPES.test(music)) out.push(`music.file "${music}" is not a sound file (mp3, m4a, aac, wav, ogg, oga, opus, flac).`);
+    else if (!existsSync(resolve(specDir, music))) out.push(`music.file "${music}" was not found beside the shot list.`);
+  }
   return out;
 }
+export const MUSIC_TYPES = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i;
+export const MUSIC_VOLUME = 0.18; // under a voice; the mix also dips it while the voice speaks
 
 // What a shot list must say before anything is voiced or recorded.
 export function specProblems(spec) {
   const out = [];
   if (spec.gif && !["from", "to"].every((k) => spec.gif[k] === undefined || (typeof spec.gif[k] === "number" && spec.gif[k] >= 0))) out.push("gif.from and gif.to are seconds, as numbers");
+  if (spec.music?.volume !== undefined && !(typeof spec.music.volume === "number" && spec.music.volume > 0 && spec.music.volume <= 1)) out.push("music.volume is a number above 0 and at most 1 (0.18 when left out)");
   if (spec.backdrop !== undefined && !["paper", "accent"].includes(spec.backdrop)) out.push(`backdrop: "${spec.backdrop}" is not one of: paper, accent`);
   if (spec.look !== undefined && !LOOKS.includes(spec.look)) out.push(`look: "${spec.look}" is not one of: ${LOOKS.join(", ")}`);
   for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
