@@ -95,7 +95,8 @@ const COVER = `async (cover, maxWeight) => {
   };
   const body = getComputedStyle(document.body);
   const shown = (el) => el.getBoundingClientRect().width > 0;
-  const heading = [...document.querySelectorAll("h1, h2, h3, [role=heading]")].find(shown);
+  // The page's main heading is its largest one, not the first in the markup (often a menu label).
+  const heading = [...document.querySelectorAll("h1, h2, h3, [role=heading]")].filter(shown).sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize))[0];
   const hs = heading ? getComputedStyle(heading) : body;
   // The accent: the most used saturated colour on the product's buttons, links and active tabs.
   const tally = new Map();
@@ -180,7 +181,7 @@ const COVER = `async (cover, maxWeight) => {
     if (block.getBoundingClientRect().height <= H * 0.72 || s <= W * 0.013) break;
     t *= 0.96; s *= 0.95;
   }
-  return { variant: closing ? "closing" : "cover", logo: !!logo, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleWeight: weight };
+  return { variant: closing ? "closing" : "cover", logo: !!logo, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleStack: hs.fontFamily, bodyStack: body.fontFamily, titleWeight: weight };
 }`;
 
 const locate = (loc) => cdp.evaluate(`(${LOCATE})(${JSON.stringify(loc)})`);
@@ -481,7 +482,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {

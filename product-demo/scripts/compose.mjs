@@ -10,7 +10,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -51,7 +51,15 @@ const closingMs = closing ? coverMs(closing) : 0;
 const total = footageEnd + closingMs;
 
 const SUB_LANG = { en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita", pt: "por", nl: "nld", hi: "hin", id: "ind", tr: "tur", pl: "pol", sv: "swe", ru: "rus", vi: "vie", ko: "kor" };
-const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent });
+const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent, palette: timeline.cover?.style });
+// The backdrop follows the product: its accent when the screen wears that colour
+// broadly, its own paper and ink when the accent is only for links and buttons.
+let palette = null;
+if (launch) {
+  const share = await stage.call("accentShare", timeline.frames[Math.floor(timeline.frames.length / 2)].file);
+  palette = { ...(await stage.call("setBackdrop", timeline.backdrop || (share >= 0.06 ? "accent" : "paper"))), accentShare: +share.toFixed(3), chosen: timeline.backdrop ? "by the shot list" : "from the footage" };
+  console.log(`look: launch, backdrop ${palette.mode} (${palette.chosen}; the accent covers ${(share * 100).toFixed(1)}% of the screen), title typeface ${palette.titleFont}`);
+}
 // The "launch" look: each section's title card, and the screen card that
 // settles in after it and leaves before the next.
 const titles = launch ? timeline.scenes.filter((s) => s.titleMs).map((s) => ({ text: s.section, start: s.start + offset, end: s.start + offset + s.titleMs })) : [];
@@ -115,6 +123,9 @@ for (let i = 0; i < count; i++) {
     const before = [...titles].reverse().find((x) => at >= x.end);
     const next = titles.find((x) => x.start > at);
     const leave = next ? next.start : footageEnd;
+    // The whole screen stays in the card; the detail the camera is on lifts out of it.
+    frame.crop = { x: 0, y: 0, w: vw, h: vh };
+    frame.lift = live ? liftAt(timeline, t) : null;
     frame.card = { p: before ? Math.min(1, (at - before.end) / CARD_IN_MS) : 0, out: Math.max(0, 1 - (leave - at) / CARD_OUT_MS) };
     frame.title = title ? { text: title.text, t: at - title.start, out: Math.max(0, (at - title.end) / COVER_FADE_MS) } : null;
     // The small label takes over once the title card has gone.
@@ -131,5 +142,5 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
 console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);

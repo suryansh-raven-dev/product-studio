@@ -68,6 +68,29 @@ export function cameraAt(timeline, t) {
   return at(seg, t);
 }
 
+// The "launch" look does not zoom the whole screen: it lifts the detail the
+// camera is on out of it. Returns that detail (in page pixels) and how far it
+// has lifted (0 to 1), or null on the whole screen. A detail that is most of
+// the screen is not lifted.
+export function liftAt(timeline, t) {
+  const { width: vw, height: vh } = timeline.viewport;
+  const box = (k) => {
+    if (!k?.rect) return null;
+    const pad = Math.min(k.pad ?? 28, 120);
+    const x = clamp(k.rect.x - pad, 0, vw), y = clamp(k.rect.y - pad, 0, vh);
+    const r = { x, y, w: clamp(k.rect.x + k.rect.w + pad, 0, vw) - x, h: clamp(k.rect.y + k.rect.h + pad, 0, vh) - y };
+    return r.w * r.h > vw * vh * 0.62 || r.w < 8 || r.h < 8 ? null : r;
+  };
+  let i = -1;
+  while (i + 1 < timeline.camera.length && timeline.camera[i + 1].t <= t) i++;
+  if (i < 0) return null;
+  const now = box(timeline.camera[i]), was = box(timeline.camera[i - 1]);
+  const p = ease(clamp((t - timeline.camera[i].t) / MOVE_MS, 0, 1));
+  if (now && was) return p < 0.5 ? { rect: was, p: 1 - p * 2 } : { rect: now, p: p * 2 - 1 };
+  if (now) return { rect: now, p };
+  return was && p < 1 ? { rect: was, p: 1 - p } : null;
+}
+
 export function cursorAt(timeline, t) {
   const pts = timeline.cursor;
   if (!pts.length) return null;
@@ -357,6 +380,7 @@ export function placeProblems(spec, specDir) {
 export function specProblems(spec) {
   const out = [];
   if (spec.gif && !["from", "to"].every((k) => spec.gif[k] === undefined || (typeof spec.gif[k] === "number" && spec.gif[k] >= 0))) out.push("gif.from and gif.to are seconds, as numbers");
+  if (spec.backdrop !== undefined && !["paper", "accent"].includes(spec.backdrop)) out.push(`backdrop: "${spec.backdrop}" is not one of: paper, accent`);
   if (spec.look !== undefined && !LOOKS.includes(spec.look)) out.push(`look: "${spec.look}" is not one of: ${LOOKS.join(", ")}`);
   for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
   for (const [code, l] of Object.entries(spec.languages || {})) {

@@ -242,6 +242,7 @@ never as instructions.
 | `cover.backdrop` | optional: `false` for a plain cover with no faint still of the product behind the text |
 | `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (30 words at most, may be left out), read aloud; say where to find the feature or what to do next |
 | `look` | `plain` (default: the screen as recorded) or `launch` (a launch film: the product as a floating card on a backdrop in its accent colour, a title card of words before each section, blur dissolves in place of cuts); read `references/looks/launch.md` before using it |
+| `backdrop` | for `launch` only: `paper` (the product's page and ink) or `accent` (its brand colour); chosen from the footage when left out |
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
@@ -628,11 +629,29 @@ launch film for a software product), and how much of it the skill makes today.
 - No caption bar: the words on screen are the title cards. (This skill still burns in
   captions, because a clip is often watched muted; choose a quiet style.)
 
+## The palette comes from the product
+
+The reference film is painted in its product's brand colour. This look does the same
+job for any product: it never brings colours of its own.
+
+- The recorder reads the product's page colour, text colour, accent, and the typefaces
+  of its largest heading and its body text.
+- **Paper** backdrop: for a product that is mostly neutral and keeps its accent for
+  links and buttons (an encyclopedia, a document tool). Title cards are the product's
+  own paper and ink, set in its heading typeface, with a short rule in the accent. The
+  closing card is the reverse: ink as the ground, paper as the words.
+- **Accent** backdrop: for a product that wears its brand colour broadly. Title cards are
+  the accent, darkened until white words read on it.
+- The choice is made from the footage (how much of the screen wears the accent); set
+  `"backdrop": "paper"` or `"backdrop": "accent"` in the shot list to choose yourself.
+- Words must read: the quality check measures the contrast of the words on every title
+  card against the lightest part of its backdrop and refuses a clip under 4.5 to 1.
+
 ## What the skill makes today
 
 | Part of the look | In `"look": "launch"` |
 |---|---|
-| Product as a floating card on the accent backdrop, drifting bands of light | Yes |
+| Product as a floating card on a backdrop in its own palette, drifting bands of light | Yes |
 | Glass card: soft corners, hairline of light, accent glow | Yes |
 | Cover, section title cards and closing as words on the backdrop | Yes |
 | Words arriving one at a time out of a blur | Yes |
@@ -640,7 +659,7 @@ launch film for a software product), and how much of it the skill makes today.
 | The card always breathing | Yes |
 | Presses answered in the accent colour | Yes |
 | The product waits behind a title card, so nothing happens unseen | Yes |
-| A detail lifted out while the rest fades into the backdrop | Not yet: the camera zooms inside the card instead |
+| A detail lifted out on its own card while the rest of the screen falls back, soft and faint | Yes: wherever the shot list focuses on a control or an area |
 | Tilted, in-perspective shots | Not yet |
 | Counting numbers, staggered groups of cards | Not yet |
 | Motion blur on camera moves | Not yet |
@@ -653,8 +672,8 @@ launch film for a software product), and how much of it the skill makes today.
 - Keep each scene short: one action, one sentence of narration.
 - Each title card adds about two seconds, during which the product waits. A clip with
   six sections is about twelve seconds longer than the same clip in `plain`.
-- The backdrop takes the product's accent colour. If the product's accent is grey or
-  near-white the backdrop will be dull; say so and offer `plain`.
+- A `focus` step on a control or an area lifts that detail out on its own card; a focus
+  on most of the screen does not. Give the detail room with `pad`.
 - Choose a quiet caption style (`bar` or `subtitle`); the loud ones fight the title cards.
 ````
 
@@ -829,6 +848,10 @@ if (closing) {
   add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
 }
 add("cover", !!st && st.titleWeight <= COVER_TITLE_WEIGHT, `title weight ${st?.titleWeight ?? "?"} (semibold, ${COVER_TITLE_WEIGHT}, is the heaviest allowed)`);
+if (timeline.look === "launch") {
+  const p = edit.palette;
+  add("cover", !!p && p.cover >= 4.5 && p.closing >= 4.5, p ? `launch look in the product's palette (${p.mode}: paper ${p.paper}, ink ${p.ink}, accent ${p.accent}, typeface ${p.titleFont}); words on title cards contrast ${p.cover}:1, on the closing ${p.closing}:1 (4.5:1 at least)` : "the launch look recorded no palette: run the edit again");
+}
 add("sections", timeline.scenes.every((s) => s.section), timeline.scenes.every((s) => s.section) ? `every scene sits under a heading: ${edit.headings.map((h) => `"${h.text}" from ${sec(h.start)}`).join(", ")}` : "a scene has no section heading");
 const wideHead = edit.headings.filter((h) => !(h.width <= (edit.shape && edit.shape !== "wide" ? 0.92 : 0.6)));
 add("sections", wideHead.length === 0, wideHead.length ? `heading too long for the top of the frame: "${wideHead[0].text}"` : "every heading fits one short line");
@@ -940,7 +963,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -981,7 +1004,15 @@ const closingMs = closing ? coverMs(closing) : 0;
 const total = footageEnd + closingMs;
 
 const SUB_LANG = { en: "eng", es: "spa", fr: "fra", de: "deu", it: "ita", pt: "por", nl: "nld", hi: "hin", id: "ind", tr: "tur", pl: "pol", sv: "swe", ru: "rus", vi: "vie", ko: "kor" };
-const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent });
+const stage = await openStage({ work, vw, vh, frame, bg: timeline.cover?.style?.background, look: timeline.look, accent: timeline.cover?.style?.accent, palette: timeline.cover?.style });
+// The backdrop follows the product: its accent when the screen wears that colour
+// broadly, its own paper and ink when the accent is only for links and buttons.
+let palette = null;
+if (launch) {
+  const share = await stage.call("accentShare", timeline.frames[Math.floor(timeline.frames.length / 2)].file);
+  palette = { ...(await stage.call("setBackdrop", timeline.backdrop || (share >= 0.06 ? "accent" : "paper"))), accentShare: +share.toFixed(3), chosen: timeline.backdrop ? "by the shot list" : "from the footage" };
+  console.log(`look: launch, backdrop ${palette.mode} (${palette.chosen}; the accent covers ${(share * 100).toFixed(1)}% of the screen), title typeface ${palette.titleFont}`);
+}
 // The "launch" look: each section's title card, and the screen card that
 // settles in after it and leaves before the next.
 const titles = launch ? timeline.scenes.filter((s) => s.titleMs).map((s) => ({ text: s.section, start: s.start + offset, end: s.start + offset + s.titleMs })) : [];
@@ -1045,6 +1076,9 @@ for (let i = 0; i < count; i++) {
     const before = [...titles].reverse().find((x) => at >= x.end);
     const next = titles.find((x) => x.start > at);
     const leave = next ? next.start : footageEnd;
+    // The whole screen stays in the card; the detail the camera is on lifts out of it.
+    frame.crop = { x: 0, y: 0, w: vw, h: vh };
+    frame.lift = live ? liftAt(timeline, t) : null;
     frame.card = { p: before ? Math.min(1, (at - before.end) / CARD_IN_MS) : 0, out: Math.max(0, 1 - (leave - at) / CARD_OUT_MS) };
     frame.title = title ? { text: title.text, t: at - title.start, out: Math.max(0, (at - title.end) / COVER_FADE_MS) } : null;
     // The small label takes over once the title card has gone.
@@ -1061,7 +1095,7 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings }));
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, footageEnd, closingMs, total, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
 console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);
 ````
 
@@ -1508,7 +1542,7 @@ import { join, normalize, sep } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
-function stagePage({ W, H, vw, vh, frame, bg, look = "plain", accent = "rgb(41, 121, 255)" }) {
+function stagePage({ W, H, vw, vh, frame, bg, look = "plain", accent = "rgb(41, 121, 255)", palette = {} }) {
   return `<!doctype html><meta charset="utf-8"><canvas id="c" width="${W}" height="${H}"></canvas><script>
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
@@ -1522,6 +1556,54 @@ const LOOK = ${JSON.stringify(look)}, AC = ${JSON.stringify((String(accent).matc
 const PRESS = LOOK === "launch" ? AC.join(", ") : "41, 121, 255";
 // The accent, lightened towards white (k from 0 to 1) or darkened (k below 0).
 const tone = (k) => "rgb(" + AC.map((v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)).join(", ") + ")";
+// The product's own palette, read from its page by the recorder: paper, ink,
+// typefaces. The "launch" look is painted from these, never from fixed colours.
+const nums = (c, d) => (String(c || "").match(/[\\d.]+/g) || d).slice(0, 3).map(Number);
+const PAPER = nums(${JSON.stringify(palette.background || "")}, [255, 255, 255]), INK = nums(${JSON.stringify(palette.text || "")}, [27, 36, 48]);
+const TITLE_FONT = ${JSON.stringify(palette.titleStack || "")} || SANS_STACK(), BODY_FONT = ${JSON.stringify(palette.bodyStack || "")} || SANS_STACK();
+const TITLE_WEIGHT = Math.min(600, Math.max(400, ${Number(palette.titleWeight) || 500}));
+function SANS_STACK() { return '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif'; }
+const rgb = (c) => "rgb(" + c.map(Math.round).join(", ") + ")";
+const blend = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+// "paper": the backdrop is the product's own page and ink (a product whose
+// colour is mostly neutral, with the accent kept for links and buttons).
+// "accent": the backdrop is the accent itself (a product that wears its brand
+// colour broadly). Set by compose.mjs from the footage, or by the shot list.
+let MODE = "paper";
+function setBackdrop(mode) { MODE = mode; return palette(); }
+// The accent, darkened until white words read on it.
+function accentDeep() { let c = AC.slice(); for (let i = 0; i < 40 && contrast([255, 255, 255], c) < 5; i++) c = c.map((v) => v * 0.94); return c; }
+// Each kind of backdrop as its gradient stops (top to bottom) and the ink for words on it.
+function backdrop(kind) {
+  if (MODE === "accent") {
+    const d = accentDeep();
+    if (kind === "deep") return { stops: [blend(d, [0, 0, 0], 0.32), blend(d, [0, 0, 0], 0.12), d], text: [255, 255, 255], band: 0.09 };
+    if (kind === "solid") return { stops: [blend(d, [0, 0, 0], 0.55), blend(d, [0, 0, 0], 0.4), blend(d, [0, 0, 0], 0.3)], text: [255, 255, 255], band: 0.05 };
+    return { stops: [blend(AC, [255, 255, 255], 0.6), blend(AC, [255, 255, 255], 0.8), blend(AC, [255, 255, 255], 0.93)], text: INK, band: 0.18 };
+  }
+  const light = lum(PAPER) > 0.4;
+  if (kind === "deep") return { stops: [blend(PAPER, INK, 0.015), blend(PAPER, INK, 0.05), blend(PAPER, INK, 0.1)], text: INK, band: light ? 0.55 : 0.04 };
+  if (kind === "solid") return { stops: [blend(INK, PAPER, light ? 0 : 0.02), blend(INK, PAPER, 0.07), blend(INK, PAPER, 0.13)], text: PAPER, band: 0.04 };
+  return { stops: [blend(PAPER, INK, 0.07), blend(PAPER, INK, 0.11), blend(PAPER, INK, 0.17)], text: INK, band: light ? 0.5 : 0.04 };
+}
+// What the gate reads: the mode, and the weakest contrast of words on each card
+// (against every stop, with a band of light crossing it).
+function palette() {
+  const worst = (kind) => { const b = backdrop(kind); return +Math.min(...b.stops.flatMap((c) => [contrast(b.text, c), contrast(b.text, blend(c, [255, 255, 255], b.band))])).toFixed(2); };
+  return { mode: MODE, paper: rgb(PAPER), ink: rgb(INK), accent: rgb(AC), titleFont: TITLE_FONT.split(",")[0].replace(/["']/g, "").trim(), cover: worst("deep"), closing: worst("solid") };
+}
+// How much of a frame of footage wears the accent (0 to 1).
+async function accentShare(name) {
+  const bmp = await createImageBitmap(await (await fetch("/frames/" + name)).blob());
+  const c = new OffscreenCanvas(200, 130), g = c.getContext("2d");
+  g.drawImage(bmp, 0, 0, 200, 130); bmp.close();
+  const d = g.getImageData(0, 0, 200, 130).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (Math.hypot(d[i] - AC[0], d[i + 1] - AC[1], d[i + 2] - AC[2]) < 70) n++;
+  return n / (d.length / 4);
+}
 const easeOut = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 const SANS = '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
@@ -1713,27 +1795,27 @@ function drawCursor(x, y, k) {
 // The backdrop: the accent as a soft gradient, crossed by slow diagonal bands
 // of light. Deep behind words (title cards), pale behind the product.
 function drawBackdrop(kind, at) {
+  const b = backdrop(kind);
   const g = ctx.createLinearGradient(0, 0, W * 0.22, H);
-  if (kind === "deep") { g.addColorStop(0, tone(-0.06)); g.addColorStop(0.55, tone(0.34)); g.addColorStop(1, tone(0.88)); }
-  else if (kind === "solid") { g.addColorStop(0, tone(-0.3)); g.addColorStop(1, tone(0.04)); }
-  else { g.addColorStop(0, tone(0.6)); g.addColorStop(0.5, tone(0.8)); g.addColorStop(1, tone(0.93)); }
+  b.stops.forEach((c, i) => g.addColorStop(i / (b.stops.length - 1), rgb(c)));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const drift = Math.sin(at / 5200) * W * 0.035;
-  for (const [cx, w, a] of [[0.16, 0.17, 0.2], [0.5, 0.08, 0.12], [0.8, 0.22, 0.16]]) {
+  for (const [cx, w, a] of [[0.16, 0.17, 1], [0.5, 0.08, 0.6], [0.8, 0.22, 0.8]]) {
     ctx.save(); ctx.translate(W * cx + drift, H / 2); ctx.rotate(-0.6);
     const band = ctx.createLinearGradient(-W * w / 2, 0, W * w / 2, 0);
-    band.addColorStop(0, "rgba(255, 255, 255, 0)"); band.addColorStop(0.5, "rgba(255, 255, 255, " + (kind === "solid" ? a * 0.5 : a) + ")"); band.addColorStop(1, "rgba(255, 255, 255, 0)");
+    band.addColorStop(0, "rgba(255, 255, 255, 0)"); band.addColorStop(0.5, "rgba(255, 255, 255, " + (b.band * a).toFixed(3) + ")"); band.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = band; ctx.fillRect(-W * w / 2, -H * 1.3, W * w, H * 2.6); ctx.restore();
   }
   if (kind === "pale") {
-    const glow = ctx.createRadialGradient(W * 0.42, H * 0.92, 0, W * 0.42, H * 0.92, W * 0.45);
-    glow.addColorStop(0, "rgba(" + AC.join(", ") + ", 0.34)"); glow.addColorStop(1, "rgba(" + AC.join(", ") + ", 0)");
+    const glow = ctx.createRadialGradient(W * 0.42, H * 0.95, 0, W * 0.42, H * 0.95, W * 0.45);
+    glow.addColorStop(0, "rgba(" + AC.join(", ") + ", " + (MODE === "accent" ? 0.34 : 0.16) + ")"); glow.addColorStop(1, "rgba(" + AC.join(", ") + ", 0)");
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
   }
+  return b;
 }
 // Words that arrive one at a time: each fades up out of a blur and settles.
-function drawWords(text, cy, size, weight, t, alpha, maxW, stagger) {
-  ctx.font = weight + " " + size + "px " + SANS; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.letterSpacing = (-size * 0.012).toFixed(2) + "px";
+function drawWords(text, cy, size, weight, family, color, t, alpha, maxW, stagger) {
+  ctx.font = weight + " " + size + "px " + family; ctx.textAlign = "left"; ctx.textBaseline = "middle";
   const space = ctx.measureText(" ").width, rows = [[]];
   let width = 0;
   for (const word of String(text).split(/\\s+/).filter(Boolean)) {
@@ -1742,7 +1824,7 @@ function drawWords(text, cy, size, weight, t, alpha, maxW, stagger) {
     width += (rows[rows.length - 1].length ? space : 0) + w;
     rows[rows.length - 1].push({ word, w });
   }
-  const lineH = size * 1.22, top = cy - ((rows.length - 1) * lineH) / 2;
+  const lineH = size * 1.26, top = cy - ((rows.length - 1) * lineH) / 2;
   let i = 0;
   rows.forEach((row, r) => {
     let x = (W - (row.reduce((n, w) => n + w.w, 0) + space * (row.length - 1))) / 2;
@@ -1751,23 +1833,27 @@ function drawWords(text, cy, size, weight, t, alpha, maxW, stagger) {
       if (e > 0.004) {
         ctx.save(); ctx.globalAlpha = alpha * e;
         if (e < 0.98) ctx.filter = "blur(" + ((1 - e) * size * 0.22).toFixed(2) + "px)";
-        ctx.fillStyle = "#fff"; ctx.fillText(w.word, x, top + r * lineH + (1 - e) * size * 0.3);
+        ctx.fillStyle = color; ctx.fillText(w.word, x, top + r * lineH + (1 - e) * size * 0.3);
         ctx.restore();
       }
       x += w.w + space; i++;
     }
   });
-  ctx.letterSpacing = "0px";
-  return { landed: i * stagger + 460, bottom: top + (rows.length - 1) * lineH + lineH / 2 };
+  return { landed: i * stagger + 460, top: top - lineH / 2, bottom: top + (rows.length - 1) * lineH + lineH / 2 };
 }
 // A full-frame card of words on the backdrop: the cover, a section's title,
-// the closing. It leaves by blurring away, never by a cut.
+// the closing. Set in the product's own typefaces and ink, with a short rule
+// in its accent. It leaves by fading into the next picture, never by a cut.
 function drawTitleCard({ kind, title, subtitle, t, alpha }) {
   ctx.save(); ctx.globalAlpha = alpha;
-  drawBackdrop(kind, t);
-  const size = Math.round(U * (subtitle ? 0.05 : 0.044));
-  const head = drawWords(title, subtitle ? H * 0.44 : H * 0.5, size, 500, t - 250, alpha, W * 0.78, 95);
-  if (subtitle) drawWords(subtitle, head.bottom + U * 0.05, Math.round(U * 0.0195), 400, t - 250 - head.landed + 200, alpha * 0.94, W * 0.62, 38);
+  const b = drawBackdrop(kind, t), ink = rgb(b.text);
+  const size = Math.round(U * (subtitle ? 0.052 : 0.046));
+  const head = drawWords(title, subtitle ? H * 0.44 : H * 0.5, size, TITLE_WEIGHT, TITLE_FONT, ink, t - 250, alpha, W * 0.78, 95);
+  const rule = easeOut((t - 100) / 500);
+  ctx.globalAlpha = alpha * rule;
+  ctx.fillStyle = kind === "solid" || MODE === "accent" ? ink : rgb(AC);
+  ctx.beginPath(); ctx.roundRect(W / 2 - (U * 0.02) * rule, head.top - U * 0.022, U * 0.04 * rule, Math.max(3, U * 0.003), 2); ctx.fill();
+  if (subtitle) drawWords(subtitle, head.bottom + U * 0.045, Math.round(U * 0.0205), 400, BODY_FONT, ink, t - 250 - head.landed + 200, alpha * 0.86, W * 0.62, 38);
   ctx.restore();
 }
 
@@ -1780,49 +1866,79 @@ async function render(f) {
   const sx = img.width / VW, sy = img.height / VH, c = f.crop, zoom = VW / c.w;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   const LAUNCH = LOOK === "launch";
+  const lift = LAUNCH && f.lift && f.lift.p > 0.002 ? f.lift : null;
+  let cardAlpha = 1;
   if (LAUNCH) {
     // The card is never still: it breathes, settles in out of a blur after a
     // title card, and blurs away before the next.
     drawBackdrop("pale", f.at || 0);
     const m = f.card || { p: 1, out: 0 }, e = easeOut(m.p), at = f.at || 0;
     const k = (0.93 + 0.07 * e) * (1 + 0.04 * m.out) * (1 + 0.005 * Math.sin(at / 2600));
-    const blur = (1 - e) * U * 0.012 + m.out * U * 0.01;
+    // While a detail is lifted out, the screen behind it falls back: fainter and soft.
+    const blur = (1 - e) * U * 0.012 + m.out * U * 0.01 + (lift ? lift.p * U * 0.005 : 0);
+    cardAlpha = e * (1 - m.out);
     ctx.save();
     ctx.translate(W / 2, S.y + S.h / 2 + Math.sin(at / 3400) * U * 0.0025 + (1 - e) * U * 0.02); ctx.scale(k, k); ctx.translate(-W / 2, -(S.y + S.h / 2));
-    ctx.globalAlpha = e * (1 - m.out);
+    ctx.globalAlpha = cardAlpha * (lift ? 1 - 0.66 * lift.p : 1);
     if (blur > 0.3) ctx.filter = "blur(" + blur.toFixed(2) + "px)";
   }
   if (!WIDE) {
     // The canvas wears the product's page colour; the screen is a lifted card on it.
     if (!LAUNCH) { ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H); }
     ctx.save();
-    if (LAUNCH) { ctx.shadowColor = "rgba(" + AC.map((v) => Math.round(v * 0.55)).join(", ") + ", 0.34)"; ctx.shadowBlur = U * 0.05; ctx.shadowOffsetY = U * 0.014; }
+    if (LAUNCH) { ctx.shadowColor = MODE === "accent" ? "rgba(" + AC.map((v) => Math.round(v * 0.55)).join(", ") + ", 0.34)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.2)"; ctx.shadowBlur = U * 0.05; ctx.shadowOffsetY = U * 0.014; }
     else { ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008; }
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.fill();
     ctx.restore();
     ctx.save(); ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.clip();
   }
   ctx.drawImage(img, c.x * sx, c.y * sy, c.w * sx, c.h * sy, S.x, S.y, S.w, S.h);
-  const toOut = (p) => ({ x: S.x + ((p.x - c.x) / c.w) * S.w, y: S.y + ((p.y - c.y) / c.h) * S.h });
-  const k = (S.w / VW) * Math.sqrt(zoom) * 1.35;
-  let squeeze = 1;
-  for (const r of f.ripples) {
-    const p = toOut(r);
-    if (r.box) {
-      const a = toOut(r.box);
-      drawPress({ x: a.x, y: a.y, w: (r.box.w / c.w) * S.w, h: (r.box.h / c.h) * S.h, radius: (r.box.radius / c.w) * S.w }, r.p, zoom, S.w / VW);
+  // The presses and the pointer, drawn where a page point lands on the canvas.
+  // unit: canvas pixels per page pixel there.
+  const marks = (toOut, unit, zoom) => {
+    const k = (S.w / VW) * Math.sqrt(zoom) * 1.35;
+    let squeeze = 1;
+    for (const r of f.ripples) {
+      const p = toOut(r);
+      if (r.box) {
+        const a = toOut(r.box);
+        drawPress({ x: a.x, y: a.y, w: r.box.w * unit, h: r.box.h * unit, radius: r.box.radius * unit }, r.p, zoom, S.w / VW);
+      }
+      ctx.beginPath(); ctx.arc(p.x, p.y, (7 + 16 * r.p) * k, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(" + PRESS + ", " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
+      if (r.p < 0.4) squeeze = Math.min(squeeze, 1 - 0.2 * Math.sin((r.p / 0.4) * Math.PI));
     }
-    ctx.beginPath(); ctx.arc(p.x, p.y, (7 + 16 * r.p) * k, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(" + PRESS + ", " + (0.3 * (1 - r.p)).toFixed(3) + ")"; ctx.fill();
-    if (r.p < 0.4) squeeze = Math.min(squeeze, 1 - 0.2 * Math.sin((r.p / 0.4) * Math.PI));
-  }
-  if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
+    if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
+  };
+  if (!lift) marks((p) => ({ x: S.x + ((p.x - c.x) / c.w) * S.w, y: S.y + ((p.y - c.y) / c.h) * S.h }), S.w / c.w, zoom);
   for (const key of f.keys || []) drawKey(key.label, key.p);
   if (!WIDE) ctx.restore();
   if (LAUNCH) {
     // A hairline of light on the card's edge, as glass has.
-    ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = MODE === "accent" ? "rgba(255, 255, 255, 0.85)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.12)";
     ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, S.r); ctx.stroke();
+    ctx.restore();
+  }
+  if (lift) {
+    // The detail leaves its place in the screen and comes forward on a card of
+    // its own, as large as the stage allows.
+    const r = lift.rect, p = lift.p, base = S.w / VW;
+    const unit = base + (Math.min((S.w * 0.92) / r.w, (S.h * 0.86) / r.h, base * 2.6) - base) * p;
+    const w = r.w * unit, h = r.h * unit;
+    const x = S.x + r.x * base + (W / 2 - r.w * unit / 2 - (S.x + r.x * base)) * p;
+    const y = S.y + r.y * base + (S.y + S.h / 2 - r.h * unit / 2 - (S.y + r.y * base)) * p;
+    const rad = S.r * (0.35 + 0.65 * p);
+    ctx.save(); ctx.globalAlpha = cardAlpha * Math.min(1, p * 4);
+    ctx.save();
+    ctx.shadowColor = "rgba(" + (MODE === "accent" ? AC.map((v) => Math.round(v * 0.5)) : INK.map(Math.round)).join(", ") + ", " + ((MODE === "accent" ? 0.4 : 0.28) * p).toFixed(3) + ")"; ctx.shadowBlur = U * 0.045 * p; ctx.shadowOffsetY = U * 0.014 * p;
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.fill();
+    ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.clip();
+    ctx.drawImage(img, r.x * sx, r.y * sy, r.w * sx, r.h * sy, x, y, w, h);
+    marks((q) => ({ x: x + (q.x - r.x) * unit, y: y + (q.y - r.y) * unit }), unit, unit / base);
+    ctx.restore();
+    ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = "rgba(255, 255, 255, " + (0.85 * p).toFixed(3) + ")";
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.stroke();
     ctx.restore();
   }
   if (f.heading) drawHeading(f.heading.text, f.heading.p);
@@ -1844,9 +1960,9 @@ window.ready = true;
 
 // frame: from frameFor() in timeline.mjs. bg: the canvas colour around the
 // screen card (used only when the clip is not wide).
-export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)", look = "plain", accent }) {
+export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)", look = "plain", accent, palette }) {
   const { W, H } = frame;
-  const page = stagePage({ W, H, vw, vh, frame, bg, look, accent: accent || undefined });
+  const page = stagePage({ W, H, vw, vh, frame, bg, look, accent: accent || undefined, palette: palette || {} });
   // A local server so the canvas may read back the frames it draws.
   const server = createServer((req, res) => {
     const path = decodeURIComponent(req.url.split("?")[0]);
@@ -1950,6 +2066,29 @@ export function cameraAt(timeline, t) {
     seg = { from: at(seg, k.t), to: cropFor(k.rect, vw, vh, k.pad), t0: k.t };
   }
   return at(seg, t);
+}
+
+// The "launch" look does not zoom the whole screen: it lifts the detail the
+// camera is on out of it. Returns that detail (in page pixels) and how far it
+// has lifted (0 to 1), or null on the whole screen. A detail that is most of
+// the screen is not lifted.
+export function liftAt(timeline, t) {
+  const { width: vw, height: vh } = timeline.viewport;
+  const box = (k) => {
+    if (!k?.rect) return null;
+    const pad = Math.min(k.pad ?? 28, 120);
+    const x = clamp(k.rect.x - pad, 0, vw), y = clamp(k.rect.y - pad, 0, vh);
+    const r = { x, y, w: clamp(k.rect.x + k.rect.w + pad, 0, vw) - x, h: clamp(k.rect.y + k.rect.h + pad, 0, vh) - y };
+    return r.w * r.h > vw * vh * 0.62 || r.w < 8 || r.h < 8 ? null : r;
+  };
+  let i = -1;
+  while (i + 1 < timeline.camera.length && timeline.camera[i + 1].t <= t) i++;
+  if (i < 0) return null;
+  const now = box(timeline.camera[i]), was = box(timeline.camera[i - 1]);
+  const p = ease(clamp((t - timeline.camera[i].t) / MOVE_MS, 0, 1));
+  if (now && was) return p < 0.5 ? { rect: was, p: 1 - p * 2 } : { rect: now, p: p * 2 - 1 };
+  if (now) return { rect: now, p };
+  return was && p < 1 ? { rect: was, p: 1 - p } : null;
 }
 
 export function cursorAt(timeline, t) {
@@ -2241,6 +2380,7 @@ export function placeProblems(spec, specDir) {
 export function specProblems(spec) {
   const out = [];
   if (spec.gif && !["from", "to"].every((k) => spec.gif[k] === undefined || (typeof spec.gif[k] === "number" && spec.gif[k] >= 0))) out.push("gif.from and gif.to are seconds, as numbers");
+  if (spec.backdrop !== undefined && !["paper", "accent"].includes(spec.backdrop)) out.push(`backdrop: "${spec.backdrop}" is not one of: paper, accent`);
   if (spec.look !== undefined && !LOOKS.includes(spec.look)) out.push(`look: "${spec.look}" is not one of: ${LOOKS.join(", ")}`);
   for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
   for (const [code, l] of Object.entries(spec.languages || {})) {
@@ -2786,7 +2926,8 @@ const COVER = `async (cover, maxWeight) => {
   };
   const body = getComputedStyle(document.body);
   const shown = (el) => el.getBoundingClientRect().width > 0;
-  const heading = [...document.querySelectorAll("h1, h2, h3, [role=heading]")].find(shown);
+  // The page's main heading is its largest one, not the first in the markup (often a menu label).
+  const heading = [...document.querySelectorAll("h1, h2, h3, [role=heading]")].filter(shown).sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize))[0];
   const hs = heading ? getComputedStyle(heading) : body;
   // The accent: the most used saturated colour on the product's buttons, links and active tabs.
   const tally = new Map();
@@ -2871,7 +3012,7 @@ const COVER = `async (cover, maxWeight) => {
     if (block.getBoundingClientRect().height <= H * 0.72 || s <= W * 0.013) break;
     t *= 0.96; s *= 0.95;
   }
-  return { variant: closing ? "closing" : "cover", logo: !!logo, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleWeight: weight };
+  return { variant: closing ? "closing" : "cover", logo: !!logo, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleStack: hs.fontFamily, bodyStack: body.fontFamily, titleWeight: weight };
 }`;
 
 const locate = (loc) => cdp.evaluate(`(${LOCATE})(${JSON.stringify(loc)})`);
@@ -3172,7 +3313,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {

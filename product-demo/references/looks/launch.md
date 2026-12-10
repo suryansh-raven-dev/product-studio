@@ -81,11 +81,29 @@ launch film for a software product), and how much of it the skill makes today.
 - No caption bar: the words on screen are the title cards. (This skill still burns in
   captions, because a clip is often watched muted; choose a quiet style.)
 
+## The palette comes from the product
+
+The reference film is painted in its product's brand colour. This look does the same
+job for any product: it never brings colours of its own.
+
+- The recorder reads the product's page colour, text colour, accent, and the typefaces
+  of its largest heading and its body text.
+- **Paper** backdrop: for a product that is mostly neutral and keeps its accent for
+  links and buttons (an encyclopedia, a document tool). Title cards are the product's
+  own paper and ink, set in its heading typeface, with a short rule in the accent. The
+  closing card is the reverse: ink as the ground, paper as the words.
+- **Accent** backdrop: for a product that wears its brand colour broadly. Title cards are
+  the accent, darkened until white words read on it.
+- The choice is made from the footage (how much of the screen wears the accent); set
+  `"backdrop": "paper"` or `"backdrop": "accent"` in the shot list to choose yourself.
+- Words must read: the quality check measures the contrast of the words on every title
+  card against the lightest part of its backdrop and refuses a clip under 4.5 to 1.
+
 ## What the skill makes today
 
 | Part of the look | In `"look": "launch"` |
 |---|---|
-| Product as a floating card on the accent backdrop, drifting bands of light | Yes |
+| Product as a floating card on a backdrop in its own palette, drifting bands of light | Yes |
 | Glass card: soft corners, hairline of light, accent glow | Yes |
 | Cover, section title cards and closing as words on the backdrop | Yes |
 | Words arriving one at a time out of a blur | Yes |
@@ -93,7 +111,7 @@ launch film for a software product), and how much of it the skill makes today.
 | The card always breathing | Yes |
 | Presses answered in the accent colour | Yes |
 | The product waits behind a title card, so nothing happens unseen | Yes |
-| A detail lifted out while the rest fades into the backdrop | Not yet: the camera zooms inside the card instead |
+| A detail lifted out on its own card while the rest of the screen falls back, soft and faint | Yes: wherever the shot list focuses on a control or an area |
 | Tilted, in-perspective shots | Not yet |
 | Counting numbers, staggered groups of cards | Not yet |
 | Motion blur on camera moves | Not yet |
@@ -106,6 +124,6 @@ launch film for a software product), and how much of it the skill makes today.
 - Keep each scene short: one action, one sentence of narration.
 - Each title card adds about two seconds, during which the product waits. A clip with
   six sections is about twelve seconds longer than the same clip in `plain`.
-- The backdrop takes the product's accent colour. If the product's accent is grey or
-  near-white the backdrop will be dull; say so and offer `plain`.
+- A `focus` step on a control or an area lifts that detail out on its own card; a focus
+  on most of the screen does not. Give the detail room with `pad`.
 - Choose a quiet caption style (`bar` or `subtitle`); the loud ones fight the title cards.
