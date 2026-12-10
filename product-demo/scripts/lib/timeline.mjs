@@ -1,3 +1,5 @@
+import { resolve, relative, isAbsolute } from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
 // Camera, cursor and caption maths shared by compose.mjs (which draws them)
 // and check.mjs (which gates on them), so the gate judges what was drawn.
 
@@ -311,9 +313,35 @@ export function localize(spec, code) {
 const NO_SPACES = /[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f]/; // Japanese, Chinese, Thai
 const RIGHT_TO_LEFT = /[\u0590-\u08ff]/; // Hebrew, Arabic
 
+// Where a shot list may send the browser: web addresses, or files inside its
+// own folder. Nothing else (no javascript:, data: or browser-internal pages, no
+// files elsewhere on disk). Returns the address to open, or throws.
+export function safeUrl(u, specDir) {
+  if (/^https?:\/\//i.test(u)) return u;
+  const file = /^file:/i.test(u) ? fileURLToPath(u) : /^[a-z][a-z0-9+.-]+:/i.test(u) ? null : resolve(specDir, u);
+  const r = file ? relative(resolve(specDir), file) : "";
+  if (!file || !r || r.startsWith("..") || isAbsolute(r)) throw new Error(`"${u}": a shot list may open only http(s) addresses, or a file inside its own folder.`);
+  return pathToFileURL(file).href;
+}
+// Every address and local file a shot list names, checked before anything runs.
+export function placeProblems(spec, specDir) {
+  const out = [];
+  const urls = [spec.url, ...(spec.scenes || []).flatMap((s) => (s.steps || []).filter((x) => x.do === "goto").map((x) => x.url))].filter(Boolean);
+  for (const u of urls) {
+    try { safeUrl(String(u), specDir); } catch (e) { out.push(e.message); }
+  }
+  const logo = spec.cover?.logo;
+  if (typeof logo === "string" && !/^(https?:|data:image\/)/i.test(logo)) {
+    const r = relative(resolve(specDir), resolve(specDir, logo));
+    if (!r || r.startsWith("..") || isAbsolute(r)) out.push(`cover.logo "${logo}" must be an image file inside the shot list's folder, or a web address.`);
+  }
+  return out;
+}
+
 // What a shot list must say before anything is voiced or recorded.
 export function specProblems(spec) {
   const out = [];
+  if (spec.gif && !["from", "to"].every((k) => spec.gif[k] === undefined || (typeof spec.gif[k] === "number" && spec.gif[k] >= 0))) out.push("gif.from and gif.to are seconds, as numbers");
   for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
   for (const [code, l] of Object.entries(spec.languages || {})) {
     const say = (m) => out.push(`languages.${code}: ${m}`);

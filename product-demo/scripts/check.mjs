@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { parseArgs } from "./lib/cdp.mjs";
-import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT } from "./lib/timeline.mjs";
+import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work) {
@@ -55,6 +55,20 @@ const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-
 add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
 const st = cover.style;
 add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product${st.logo ? ", with its logo" : ""}: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
+// Every word on a slide is heard: the voice's own word marks are matched,
+// in order, against the slide's title and sub-header.
+const spoken = (() => { try { return JSON.parse(readFileSync(join(work, "narration.json"), "utf8")).scenes; } catch { return []; } })();
+const norm = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const unheard = (id, slide) => {
+  const heard = (spoken.find((s) => s.id === id)?.words || []).map((w) => norm(w.text)).join(" ");
+  let at = 0;
+  return coverSay(slide).split(/\s+/).map(norm).filter(Boolean).filter((w) => { const i = heard.indexOf(w, at); if (i < 0) return true; at = i + w.length; return false; });
+};
+for (const [id, slide] of [["cover", timeline.cover], ["closing", timeline.closing]]) {
+  if (!slide) continue;
+  const missed = unheard(id, slide);
+  add("cover", !missed.length, missed.length ? `the voice skips words on the ${id} slide: ${missed.slice(0, 6).join(", ")}` : `every word on the ${id} slide is read aloud, title and sub-header`);
+}
 // The closing slide is optional; when there is one it is held and read like the cover.
 const closing = timeline.closing;
 if (closing) {
@@ -63,6 +77,7 @@ if (closing) {
   add("cover", heldEnd + 1 >= coverReadMs(closing) && heldEnd + 1 >= coverSpokenMs(closing), `closing slide holds ${sec(heldEnd)}: reading it takes ${sec(coverReadMs(closing))}, the voice takes ${sec(coverSpokenMs(closing))}`);
   const at = (edit.footageEnd + COVER_FADE_MS + COVER_LEAD_MS) / 1000;
   const level = closing.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(at), "-t", String(closing.audioMs / 1000), "-i", edit.out, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1] ?? -91) : -91;
+  add("cover", closing.style?.variant === "closing" && closing.style.background !== timeline.cover?.style?.background, closing.style?.variant === "closing" ? `closing slide looks unlike the cover: filled with ${closing.style.background}, text ${closing.style.text}` : "the closing slide was built like the cover: record again");
   add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
 }
 add("cover", !!st && st.titleWeight <= COVER_TITLE_WEIGHT, `title weight ${st?.titleWeight ?? "?"} (semibold, ${COVER_TITLE_WEIGHT}, is the heaviest allowed)`);

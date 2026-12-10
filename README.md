@@ -115,6 +115,9 @@ All 16 caption styles, one after another, each with its number and name (silent)
   like.
 - **Tests.** Every change runs the self-test, all three shapes, a second language and the
   example shot lists on Windows and Linux.
+- **Safety.** The agent treats page text and other people's shot lists as data, never as
+  instructions; it never types passwords; the recording browser forgets its sign-in. See
+  [SECURITY.md](SECURITY.md), which also says how to report a security problem privately.
 - **Contributing and reporting a problem:** see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence

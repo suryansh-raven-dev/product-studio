@@ -5,7 +5,7 @@
   | Voice | Where | Needs | Notes |
   |---|---|---|---|
   | Siri (`narrate.swift`) | macOS only | Swift (Xcode command line tools), one Siri voice installed | offline; nothing leaves the machine |
-  | Microsoft neural (`narrate_edge.py`) | Windows, Linux, macOS | `uv`, or Python with `pip install edge-tts`; internet | the voices Edge's Read Aloud uses, through the open-source `edge-tts` package |
+  | Microsoft neural (`narrate_edge.py`) | Windows, Linux, macOS | `uv`, or Python with `pip install edge-tts==7.4.2`; internet | the voices Edge's Read Aloud uses, through the open-source `edge-tts` package |
 
   `make.mjs` picks Siri on a Mac and the neural voice everywhere else. A shot list whose
   `voice` ends in `Neural` (say `en-GB-SoniaNeural`) uses the neural voice on a Mac too:
@@ -15,7 +15,7 @@
   can stop working until `edge-tts` is updated. Never put anything confidential in
   narration voiced this way.
 - List voices: `swift "${CLAUDE_SKILL_DIR}/scripts/narrate.swift" --voices` (Mac), or
-  `uv run --with edge-tts "${CLAUDE_SKILL_DIR}/scripts/narrate_edge.py" --voices`. No Siri
+  `uv run --with edge-tts==7.4.2 "${CLAUDE_SKILL_DIR}/scripts/narrate_edge.py" --voices`. No Siri
   voice on a Mac: the person picks one once in System Settings > Accessibility > Read &
   Speak > System voice.
 

@@ -15,7 +15,7 @@ import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, localize } from "./lib/timeline.mjs";
+import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, localize, safeUrl } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -35,7 +35,7 @@ const cdp = await connect(port);
 await cdp.send("Page.enable");
 await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 2, mobile: false });
 if (spec.url) {
-  const url = /^[a-z]+:/i.test(spec.url) ? spec.url : pathToFileURL(resolve(dirname(specPath), spec.url)).href;
+  const url = safeUrl(String(spec.url), dirname(resolve(specPath)));
   if (cdp.url !== url) await cdp.send("Page.navigate", { url });
 }
 await sleep(1500);

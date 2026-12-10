@@ -10,7 +10,7 @@ import { join, dirname, resolve } from "node:path";
 import { tmpdir, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "./lib/cdp.mjs";
-import { specProblems, coverSay, localize, OUTPUTS } from "./lib/timeline.mjs";
+import { specProblems, placeProblems, coverSay, localize, OUTPUTS } from "./lib/timeline.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
@@ -38,7 +38,7 @@ if (!args.port && !args.headless) {
   console.error("Say where to record: --port <n> (the signed-in recording browser) or --headless (no sign-in needed).");
   process.exit(2);
 }
-const problems = specProblems(whole);
+const problems = [...placeProblems(whole, dirname(resolve(specPath))), ...specProblems(whole)];
 if (problems.length) {
   console.error(`The shot list is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   process.exit(1);
@@ -70,7 +70,7 @@ const neural = /Neural$/.test(spec.voice || "") || process.platform !== "darwin"
 if (neural) {
   const script = join(here, "narrate_edge.py");
   const has = (cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore" }).status === 0;
-  if (has("uv")) step("voice", "uv", ["run", "--quiet", "--with", "edge-tts", script, voiced, work]);
+  if (has("uv")) step("voice", "uv", ["run", "--quiet", "--with", "edge-tts==7.4.2", script, voiced, work]);
   else step("voice", has("python3") ? "python3" : "python", [script, voiced, work]);
 } else step("voice", "swift", [join(here, "narrate.swift"), voiced, work]);
 step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : []), ...(lang ? ["--lang", lang] : [])]);

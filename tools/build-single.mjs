@@ -17,7 +17,7 @@ const walk = (d) => readdirSync(d).sort().flatMap((n) => (statSync(join(d, n)).i
 const files = walk(dir).map((f) => relative(dir, f).split("\\").join("/")).filter((f) => f !== "SKILL.md");
 const LANG = { ".mjs": "js", ".js": "js", ".py": "python", ".swift": "swift", ".html": "html", ".json": "json", ".md": "markdown" };
 const UNPACK =
-  "node -e 'const fs=require(`fs`),path=require(`path`);const md=fs.readFileSync(process.argv[1],`utf8`);const out=process.argv[2]||path.dirname(process.argv[1]);let n=0;for(const m of md.matchAll(/<!-- file: (\\S+) -->\\r?\\n`{4}\\w*\\r?\\n([\\s\\S]*?)\\r?\\n`{4}/g)){const f=path.join(out,m[1]);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,m[2]+`\\n`);n++}console.log(`unpacked `+n+` files to `+out)'";
+  "node -e 'const fs=require(`fs`),path=require(`path`);const md=fs.readFileSync(process.argv[1],`utf8`);const out=process.argv[2]||path.dirname(process.argv[1]);let n=0;for(const m of md.matchAll(/<!-- file: (\\S+) -->\\r?\\n`{4}\\w*\\r?\\n([\\s\\S]*?)\\r?\\n`{4}/g)){const f=path.resolve(out,m[1]);const r=path.relative(path.resolve(out),f);if(!r||r.startsWith(`..`)||path.isAbsolute(r))throw new Error(`unsafe path in packed file: `+m[1]);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,m[2]+`\\n`);n++}console.log(`unpacked `+n+` files to `+out)'";
 const skill = readFileSync(join(dir, "SKILL.md"), "utf8").trimEnd();
 const first = `## Before anything else: unpack
 

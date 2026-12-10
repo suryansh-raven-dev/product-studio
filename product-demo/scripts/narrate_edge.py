@@ -6,8 +6,8 @@ and on a Mac whenever the shot list names a "...Neural" voice.
 It goes through the open-source edge-tts package: an unofficial route to
 Microsoft's service, so it needs internet and sends the narration text (only
 the text) to Microsoft. Run by make.mjs:
-    uv run --with edge-tts narrate_edge.py <demo.json> <workdir>
-    python narrate_edge.py <demo.json> <workdir>      (after: pip install edge-tts)
+    uv run --with edge-tts==7.4.2 narrate_edge.py <demo.json> <workdir>
+    python narrate_edge.py <demo.json> <workdir>      (after: pip install edge-tts==7.4.2)
     python narrate_edge.py --voices                   list the neural voices
 """
 import asyncio
@@ -20,7 +20,7 @@ from pathlib import Path
 try:
     import edge_tts
 except ImportError:
-    sys.exit("The edge-tts package is missing. Install uv (https://docs.astral.sh/uv/) or run: pip install edge-tts")
+    sys.exit("The edge-tts package is missing. Install uv (https://docs.astral.sh/uv/) or run: pip install edge-tts==7.4.2")
 
 DEFAULT_VOICE = "en-GB-SoniaNeural"
 

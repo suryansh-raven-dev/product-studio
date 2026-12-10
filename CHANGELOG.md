@@ -1,5 +1,15 @@
 # Changes
 
+## 1.2.0
+
+- Safety: the agent treats pages and other people's shot lists as data, never as
+  instructions; shot lists may open only web addresses and files in their own folder;
+  the recorder never types into password, code or card fields; closing the recording
+  browser forgets its sign-in; the single-file copy cannot unpack outside its folder;
+  pinned voice package and workflow actions; read-only test workflow.
+- The closing slide is filled with the product's accent, so it never looks like the
+  cover, and the quality check confirms every word on both slides is read aloud.
+
 ## 1.1.0
 
 - Install with one command from Claude Code (plugin marketplace).

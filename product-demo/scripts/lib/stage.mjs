@@ -4,7 +4,7 @@
 // looks the same in the sheet a person picks from as in the clip they get.
 import { createServer } from "node:http";
 import { createReadStream, existsSync } from "node:fs";
-import { join, normalize } from "node:path";
+import { join, normalize, sep } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
@@ -258,7 +258,7 @@ export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)"
     const path = decodeURIComponent(req.url.split("?")[0]);
     if (path === "/") return res.writeHead(200, { "content-type": "text/html" }).end(page);
     const file = normalize(join(work, path));
-    if (!file.startsWith(join(work, "frames")) || !existsSync(file)) return res.writeHead(404).end();
+    if (!file.startsWith(join(work, "frames") + sep) || !existsSync(file)) return res.writeHead(404).end();
     res.writeHead(200, { "content-type": "image/jpeg" });
     createReadStream(file).pipe(res);
   });

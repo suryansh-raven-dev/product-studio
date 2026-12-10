@@ -6,9 +6,8 @@
 // Run narrate.swift first: each scene is held for as long as its narration.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT, localize } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -18,6 +17,10 @@ if (!specPath || !args.work || (!args.port && !args.headless)) {
 }
 const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
 const work = resolve(args.work);
+// Where the shot list may send the browser is checked before anything else runs.
+const specDir = resolve(dirname(specPath));
+const places = placeProblems(spec, specDir);
+if (places.length) throw new Error(places.join("\n"));
 const narrationPath = join(work, "narration.json");
 if (!existsSync(narrationPath)) throw new Error("No narration.json in the work folder. Run narrate.swift first.");
 const narration = JSON.parse(readFileSync(narrationPath, "utf8"));
@@ -32,7 +35,7 @@ if (!(shape in SHAPES)) {
   console.error(`shape "${shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
   process.exit(2);
 }
-const toUrl = (u) => (/^[a-z]+:/i.test(u) ? u : pathToFileURL(resolve(dirname(specPath), u)).href);
+const toUrl = (u) => safeUrl(String(u), specDir);
 const framesDir = join(work, "frames");
 rmSync(framesDir, { recursive: true, force: true });
 mkdirSync(framesDir, { recursive: true });
@@ -121,9 +124,16 @@ const COVER = `async (cover, maxWeight) => {
   const accent = ([...tally].sort((a, b) => b[1] - a[1])[0] || [body.color])[0];
   const weight = Math.min(maxWeight, Math.max(500, parseInt(hs.fontWeight, 10) || maxWeight));
   // W is what sizes are measured against; the slide itself is box.w by box.h.
-  const W = cover.unit, H = cover.box.h, background = pageColour();
+  const W = cover.unit, H = cover.box.h, page = pageColour();
+  // The closing slide must never pass for the cover: it is filled with the
+  // product's accent, in whichever ink (white or near-black) reads best on it.
+  const closing = cover.variant === "closing";
+  const lum = (p) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]); };
+  const ap = nums(accent) || [40, 90, 200];
+  const ink = 1.05 / (lum(ap) + 0.05) >= (lum(ap) + 0.05) / (lum([20, 24, 31]) + 0.05) ? "rgb(255, 255, 255)" : "rgb(20, 24, 31)";
+  const background = closing ? "rgb(" + ap.slice(0, 3).join(", ") + ")" : page;
   let logo = null;
-  if (cover.logo !== false) {
+  if (cover.logo !== false && !closing) {
     let src = cover.logo;
     if (!src) {
       const size = (l) => (/svg/.test(l.type || l.href) ? 4096 : parseInt((l.getAttribute("sizes") || "0").split("x")[0], 10) || 0);
@@ -142,23 +152,24 @@ const COVER = `async (cover, maxWeight) => {
   }
 
   const make = (tag, css, text) => { const el = document.createElement(tag); Object.assign(el.style, css); if (text) el.textContent = text; return el; };
-  const root = make("div", { position: "fixed", left: "0", top: "0", width: cover.box.w + "px", height: H + "px", zIndex: "2147483647", background, color: body.color, overflow: "hidden",
+  const root = make("div", { position: "fixed", left: "0", top: "0", width: cover.box.w + "px", height: H + "px", zIndex: "2147483647", background, color: closing ? ink : body.color, overflow: "hidden",
     display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", boxSizing: "border-box", margin: "0", padding: "0" });
   root.id = "__demo_cover";
-  if (cover.backdrop) {
+  if (cover.backdrop && !closing) {
     const inset = -W * 0.04 + "px";
     root.append(make("div", { position: "absolute", left: inset, top: inset, right: inset, bottom: inset, backgroundImage: "url(" + cover.backdrop + ")", backgroundSize: "cover", backgroundPosition: "center top", filter: "blur(" + W * 0.006 + "px)" }));
     root.append(make("div", { position: "absolute", left: "0", top: "0", right: "0", bottom: "0", background, opacity: "0.86" }));
   }
   const rule = make("div", { width: W * 0.04 + "px", height: Math.max(3, W * 0.003) + "px", background: accent, borderRadius: "2px", marginBottom: W * 0.022 + "px" });
   const title = make("div", { fontFamily: hs.fontFamily, fontWeight: String(weight), letterSpacing: hs.letterSpacing, lineHeight: "1.15", maxWidth: "86%", margin: "0" }, cover.title.trim());
-  const sub = make("div", { fontFamily: body.fontFamily, fontWeight: "400", lineHeight: "1.5", maxWidth: cover.box.w < cover.unit ? "80%" : "62%", opacity: "0.74", marginTop: W * 0.02 + "px" }, (cover.subtitle || "").replace(/\\s+/g, " ").trim());
+  const sub = make("div", { fontFamily: body.fontFamily, fontWeight: "400", lineHeight: "1.5", maxWidth: cover.box.w < cover.unit ? "80%" : "62%", opacity: closing ? "0.9" : "0.74", marginTop: W * 0.02 + "px" }, (cover.subtitle || "").replace(/\\s+/g, " ").trim());
   const block = make("div", { display: "flex", flexDirection: "column", alignItems: "center", position: "relative", width: "100%" });
   if (logo) {
     Object.assign(logo.style, { height: W * 0.058 + "px", width: "auto", maxWidth: "40%", objectFit: "contain", marginBottom: W * 0.026 + "px", borderRadius: W * 0.008 + "px" });
     block.append(logo);
   }
-  block.append(rule, title);
+  if (!closing) block.append(rule);
+  block.append(title);
   if (cover.subtitle) block.append(sub);
   root.append(block);
   // On the root element, not the body: a product that zooms its body would scale the slide.
@@ -169,7 +180,7 @@ const COVER = `async (cover, maxWeight) => {
     if (block.getBoundingClientRect().height <= H * 0.72 || s <= W * 0.013) break;
     t *= 0.96; s *= 0.95;
   }
-  return { logo: !!logo, backdrop: !!cover.backdrop, background, text: body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleWeight: weight };
+  return { variant: closing ? "closing" : "cover", logo: !!logo, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleWeight: weight };
 }`;
 
 const locate = (loc) => cdp.evaluate(`(${LOCATE})(${JSON.stringify(loc)})`);
@@ -218,13 +229,13 @@ const backdrop =
 const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml", webp: "image/webp", gif: "image/gif" };
 let logo = spec.cover.logo;
 if (typeof logo === "string" && !/^(https?:|data:)/i.test(logo)) {
-  const file = resolve(dirname(specPath), logo);
+  const file = resolve(specDir, logo);
   const type = MIME[file.split(".").pop().toLowerCase()];
   if (!existsSync(file) || !type) throw new Error(`cover.logo "${logo}" is not an image file beside the shot list (png, jpg, svg, webp or gif).`);
   logo = `data:${type};base64,${readFileSync(file).toString("base64")}`;
 }
 async function slide(name, text) {
-  const made = await cdp.evaluate(`(${COVER})(${JSON.stringify({ title: text.title, subtitle: text.subtitle || "", box, unit: box.unit, backdrop, logo })}, ${COVER_TITLE_WEIGHT})`);
+  const made = await cdp.evaluate(`(${COVER})(${JSON.stringify({ title: text.title, subtitle: text.subtitle || "", box, unit: box.unit, backdrop, logo, variant: name })}, ${COVER_TITLE_WEIGHT})`);
   await cdp.evaluate("document.fonts ? document.fonts.ready.then(() => true) : true");
   await sleep(300);
   const shot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93, clip: { x: 0, y: 0, width: box.w, height: box.h, scale: box.scale } });
@@ -382,8 +393,12 @@ async function run(step, where) {
       await sleep(380);
       break;
     }
-    case "type":
+    case "type": {
       if (step.target) await click(step.target, where);
+      // Passwords, one-time codes and card numbers are never typed by the
+      // recorder: the person enters them, and the shot list skips that step.
+      const secret = await cdp.evaluate(`(() => { const a = document.activeElement; if (!a) return false; const t = (a.getAttribute("type") || "").toLowerCase(), ac = (a.getAttribute("autocomplete") || "").toLowerCase(); return t === "password" || /password|one-time-code|cc-number|cc-csc/.test(ac); })()`);
+      if (secret) throw new Error(`${where}: this field takes a password, code or card number. The recorder never types those: the person enters them in the recording browser, and the shot list leaves that step out.`);
       for (const ch of step.text) {
         await cdp.send("Input.insertText", { text: ch });
         await sleep(step.delay ?? 55);
@@ -395,6 +410,7 @@ async function run(step, where) {
         throw new Error(`${where}: the typed text did not land in a field (focus is on ${landed ? landed.split("|")[0].toLowerCase() : "nothing"}). Click the field first (give "type" a target).`);
       }
       break;
+    }
     case "key":
       await press(step.key);
       break;
