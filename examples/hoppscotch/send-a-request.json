@@ -1,0 +1,47 @@
+{
+  "name": "send-a-request",
+  "cover": { "title": "Send A Request", "subtitle": "Call an API from your browser in three steps: set a parameter, press Send, and read what comes back." },
+  "closing": { "title": "No Sign-In Needed", "subtitle": "Open the app and the first request is ready to send." },
+  "captions": { "style": "bar" },
+  "coverage": [
+    { "what": "Where the address goes", "scene": "address" },
+    { "what": "Typing a parameter name and value", "scene": "param" },
+    { "what": "Pressing Send", "scene": "send" },
+    { "what": "The response appearing", "scene": "send" },
+    { "what": "Reading the response body", "scene": "read" }
+  ],
+  "url": "https://hoppscotch.io",
+  "ready": "css=#send",
+  "viewport": { "width": 1400, "height": 900 },
+  "scenes": [
+    { "id": "address", "section": "Write The Request",
+      "say": "A new request is ready when the app opens. The address at the top already points to a test server.",
+      "steps": [
+        { "do": "pause", "ms": 600 },
+        { "do": "focus", "target": "css=.cm-content[aria-label^=\"Enter a URL\"]", "pad": 110 },
+        { "do": "move", "target": "css=.cm-content[aria-label^=\"Enter a URL\"]" }
+      ] },
+    { "id": "param",
+      "say": "Add a parameter underneath: type its name, then its value.",
+      "steps": [
+        { "do": "focus", "rect": { "x": 49, "y": 190, "w": 700, "h": 130 } },
+        { "do": "type", "target": "css=.cm-content[aria-label^=\"Key\"]", "text": "name" },
+        { "do": "type", "target": "css=.cm-content[aria-label^=\"Value\"]", "text": "Ada" }
+      ] },
+    { "id": "send", "section": "Send It",
+      "say": "Press Send. The answer arrives below in a moment.",
+      "steps": [
+        { "do": "focus", "target": "css=#send", "pad": 200 },
+        { "do": "click", "target": "css=#send" },
+        { "do": "wait", "for": "text=Response Body" },
+        { "do": "focus", "wide": true }
+      ] },
+    { "id": "read", "section": "Read The Response",
+      "say": "The response shows exactly what the server received, including the parameter you just added.",
+      "steps": [
+        { "do": "focus", "rect": { "x": 49, "y": 394, "w": 760, "h": 336 } },
+        { "do": "pause", "ms": 2200 },
+        { "do": "focus", "wide": true }
+      ] }
+  ]
+}
