@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { parseArgs } from "./lib/cdp.mjs";
-import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay } from "./lib/timeline.mjs";
+import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay, frameFor, cardShare, CARD_SHARE_MIN } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work) {
@@ -41,6 +41,14 @@ const video = stream("video");
 const duration = Number(info.format.duration || 0) * 1000;
 add("file", !!video && video.width === edit.width && video.height === edit.height, `video ${video ? `${video.width}x${video.height} ${video.codec_name}` : "missing"}`);
 add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (cover ${sec(edit.offset)} + recording ${sec(timeline.total)}${edit.closingMs ? ` + closing ${sec(edit.closingMs)}` : ""}), shape ${edit.shape || "wide"}`);
+
+// A social clip is watched on a phone: a screen card that covers less than
+// half the canvas leaves the product too small to read there.
+if (edit.shape && edit.shape !== "wide") {
+  const share = cardShare(frameFor(edit.shape, timeline.viewport));
+  const min = CARD_SHARE_MIN[edit.shape];
+  add("file", share >= min, share >= min ? `the screen fills ${Math.round(share * 100)}% of the ${edit.shape} frame` : `the screen fills only ${Math.round(share * 100)}% of the ${edit.shape} frame (needs ${Math.round(min * 100)}%): record a ${edit.shape === "vertical" ? "taller" : "squarer"} viewport, or leave "viewport" out to take the shape's own`);
+}
 
 // ── Cover slide and section headings ────────────────────────────────────────
 const said = specProblems({ cover: timeline.cover, closing: timeline.closing || undefined, coverage: timeline.coverage, scenes: timeline.scenes, captions: timeline.captions });

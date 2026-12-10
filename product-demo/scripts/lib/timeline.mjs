@@ -271,7 +271,21 @@ export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}
 // with the heading above it and the captions below it, never over the product.
 // unit: what text is sized against, as a multiple of the canvas width (a tall
 // canvas is viewed closer, so its text is larger for its width).
-export const SHAPES = { wide: null, square: { w: 1080, h: 1080, unit: 1.3 }, vertical: { w: 1080, h: 1920, unit: 1.55 } };
+export const SHAPES = { wide: null, square: { w: 1080, h: 1080, unit: 1.3 }, vertical: { w: 1080, h: 1920, unit: 1.7 } };
+// The screen size recorded when a shot list names none: the proportions that
+// fill each shape. Wide is 16:9, so the clip is 1920x1080; the social shapes
+// take the proportions of the room between heading and captions, so the card
+// reaches the canvas's side margins instead of floating small in the middle.
+export const VIEWPORTS = { wide: { width: 1600, height: 900 }, square: { width: 1100, height: 750 }, vertical: { width: 900, height: 1260 } };
+export const viewportFor = (shape, spec) => ({ ...(VIEWPORTS[shape] || VIEWPORTS.wide), ...(spec?.viewport || {}) });
+// A wide clip is delivered 1920 px across whatever width was recorded (footage
+// is captured at twice the viewport, so this never enlarges a pixel).
+export const WIDE_WIDTH = 1920;
+export const wideScale = (viewport, dpr = 2) => Math.min(dpr, WIDE_WIDTH / viewport.width);
+// How much of a social canvas the screen card covers (0 to 1): what the gate
+// judges "fills the frame" by.
+export const cardShare = (frame) => (frame.wide ? 1 : (frame.S.w * frame.S.h) / (frame.W * frame.H));
+export const CARD_SHARE_MIN = { square: 0.5, vertical: 0.5 };
 export function frameFor(shape, viewport, scale = 1) {
   const even = (n) => Math.round(n / 2) * 2;
   const s = SHAPES[shape];

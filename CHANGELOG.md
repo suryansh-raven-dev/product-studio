@@ -1,5 +1,18 @@
 # Changes
 
+## 1.8.0
+
+- Vertical and square clips fill the frame. Each shape now records its own screen size
+  when the shot list names none (vertical 900 x 1260, square 1100 x 750), so the product
+  reaches the canvas's side margins instead of sitting small in the middle. The gate
+  refuses a social clip whose screen covers under half the canvas.
+- Wide clips are 1920x1080. The default recorded screen is 1600 x 900 and a wide clip is
+  delivered 1920 px across, the size video sites and decks expect.
+- Captions and headings on vertical clips are about a tenth larger.
+- The sample clips, guide and deck are recorded again at the new sizes.
+- README: the clips come first, with a start for people who have never used a coding
+  agent.
+
 ## 1.7.0
 
 - The music search reaches more music. Composed tracks are listed before sound effects

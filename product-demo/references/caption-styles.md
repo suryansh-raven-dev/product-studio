@@ -24,6 +24,9 @@ Sixteen looks, grouped into five families by how they treat the words.
 What to recommend, when asked:
 - **A product walkthrough, tutorial or anything people will watch to learn:** a plain
   style. `bar` reads on any screen, busy or blank; `subtitle` is lighter.
+- **A `square` or `vertical` clip:** recommend a spoken-word style first. A feed is
+  often watched with the sound off and at arm's length, where the larger, moving caption
+  is what gets read; `bar` and `subtitle` stay the quiet choice for a tutorial.
 - **A short teaser for social feeds, fast speech:** a spoken-word style (`spotlight`, `tag`,
   `sprint`) or `fill`. They pull the eye to the caption, away from the product, so
   they suit clips where the voice carries the message.

@@ -12,7 +12,7 @@
   ],
   "url": "https://hoppscotch.io",
   "ready": "css=#send",
-  "viewport": { "width": 1400, "height": 900 },
+  "viewport": { "width": 1600, "height": 900 },
   "scenes": [
     { "id": "address", "section": "Write The Request",
       "say": "A new request is ready when the app opens. The address at the top already points to a test server.",

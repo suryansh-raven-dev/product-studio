@@ -3,18 +3,18 @@
 // drawn on a canvas in a headless browser (eased camera crop, cursor, click
 // ripple, burned-in caption) and piped to ffmpeg, which adds the narration and
 // a soft subtitle track. A canvas, because Homebrew's ffmpeg has no drawtext.
-//   node compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale 1] [--music <file> [--music-volume 0.18]]
+//   node compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale <n>] [--music <file> [--music-volume 0.18]]
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
-  console.error("usage: compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale 1]");
+  console.error("usage: compose.mjs --work <dir> --out <file.mp4> [--fps 30] [--scale <n>]");
   process.exit(2);
 }
 const work = resolve(args.work);
@@ -24,7 +24,7 @@ const fps = Number(args.fps || 30);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
 const launch = timeline.look === "launch";
-const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || 1));
+const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || wideScale(timeline.viewport, timeline.dpr || 2)));
 const frame = launch ? launchFrame(whole) : whole;
 const { W, H } = frame;
 
