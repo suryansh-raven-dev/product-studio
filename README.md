@@ -4,7 +4,8 @@ Describe a workflow in your product, and get back a finished demo: a narrated vi
 help article, a slide deck, a GIF and a thumbnail, all from one recording of the real product. No video
 editor, no screen recorder, no voice actor.
 
-It is a set of skills for coding agents (Claude Code, or any agent that reads `SKILL.md`
+It is a set of skills for AI agents: Claude Code, Codex, Cursor, Gemini CLI, or any agent
+that can run commands on your computer and read a `SKILL.md`
 files). Today it holds one skill, **Product Demo**.
 
 ## Contents
@@ -83,7 +84,7 @@ https://github.com/user-attachments/assets/5989fc2c-57e2-42cb-b35f-73fa69794d5e
 
 ## Start in two minutes
 
-In Claude Code:
+**Claude Code**
 
 ```
 /plugin marketplace add suryansh-raven-dev/product-studio
@@ -92,6 +93,15 @@ In Claude Code:
 ```
 /plugin install product-demo@product-studio
 ```
+
+**Any other agent** (Codex, Cursor, Gemini CLI, Copilot, Windsurf and the like)
+
+```bash
+git clone https://github.com/suryansh-raven-dev/product-studio
+```
+
+Open the cloned folder in your agent and ask for a demo. The agent reads
+[AGENTS.md](AGENTS.md), which sends it to the skill's instructions.
 
 Then say what you want, in plain words:
 
@@ -165,6 +175,7 @@ flowchart LR
 ```text
 product-studio/
 ├── README.md
+├── AGENTS.md                         where any agent starts
 ├── .claude-plugin/marketplace.json   how Claude Code installs it
 ├── product-demo/                     the skill
 │   ├── SKILL.md                      what the agent reads
