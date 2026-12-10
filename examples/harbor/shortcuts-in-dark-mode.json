@@ -1,7 +1,7 @@
 {
   "name": "shortcuts-in-dark-mode",
   "shape": "vertical",
-  "cover": { "title": "Search By Keyboard", "subtitle": "Press slash to jump to search, type, and press Escape to clear your way back. It works in dark mode too." },
+  "cover": { "title": "Search By Keyboard", "subtitle": "Jump to search, type and clear, all from the keyboard." },
   "closing": { "title": "Slash To Search" },
   "captions": { "style": "tag", "accent": "product" },
   "coverage": [

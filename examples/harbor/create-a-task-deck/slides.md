@@ -9,10 +9,10 @@ class: text-center title-slide
 
 # Create A Task
 
-Add a task in seconds: give it a title, an owner and a due date, and it lands at the top of your list.
+Add a task with a title, an owner and a due date.
 
 <!--
-Create A Task. Add a task in seconds: give it a title, an owner and a due date, and it lands at the top of your list.
+Create A Task. Add a task with a title, an owner and a due date.
 -->
 
 ---

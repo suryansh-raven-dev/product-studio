@@ -1,7 +1,7 @@
 {
   "name": "filter-and-review",
   "shape": "square",
-  "cover": { "title": "Review Blocked Work", "subtitle": "Filter the list to what is blocked, scroll through it, and open any task to see its details and history." },
+  "cover": { "title": "Review Blocked Work", "subtitle": "Filter to what is blocked, then open a task's details." },
   "captions": { "style": "spotlight", "accent": "product" },
   "coverage": [
     { "what": "Opening the Status menu", "scene": "filter" },

@@ -80,7 +80,9 @@ step("gate", "node", [join(here, "check.mjs"), "--work", work]);
 // The same recording, in its other forms. Only after the gate has passed.
 const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
 if (outputs.includes("thumbnail")) {
-  const cover = join(work, "frames", "cover.jpg");
+  // The cover as the video shows it: the launch look draws its own.
+  const drawn = join(work, "launch-cover.jpg");
+  const cover = existsSync(drawn) ? drawn : join(work, "frames", "cover.jpg");
   if (existsSync(cover)) {
     copyFileSync(cover, beside("-thumbnail.jpg"));
     console.log(`\nthumbnail OK: ${beside("-thumbnail.jpg")}`);

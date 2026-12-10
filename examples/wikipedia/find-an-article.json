@@ -1,8 +1,8 @@
 {
   "name": "find-an-article",
   "shape": "square",
-  "cover": { "title": "Find Any Article", "subtitle": "Search for a topic, jump straight to the part you need, and switch to a dark page for easier reading.", "logo": false },
-  "closing": { "title": "Read Your Way", "subtitle": "Search is at the top of every page, and the contents list stays beside the article." },
+  "cover": { "title": "Find Any Article", "subtitle": "Search a topic, jump to a section, switch to dark.", "logo": false },
+  "closing": { "title": "Read Your Way", "subtitle": "Search and the contents list are on every page." },
   "captions": { "style": "bar" },
   "coverage": [
     { "what": "Where search lives", "scene": "search" },

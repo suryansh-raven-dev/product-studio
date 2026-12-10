@@ -46,7 +46,7 @@ const uncovered = said.filter((p) => /coverage/.test(p));
 add("coverage", !uncovered.length, uncovered.length ? uncovered[0] : `all ${timeline.coverage.length} interactions the viewer must see are shown by a scene`);
 const count = (s) => (s || "").trim().split(/\s+/).filter(Boolean).length;
 add("cover", !said.some((p) => p.startsWith("cover.title")), `title "${timeline.cover?.title || ""}" (${count(timeline.cover?.title)} words, must be under 4)`);
-add("cover", !said.some((p) => p.startsWith("cover.subtitle")), `sub-header ${count(timeline.cover?.subtitle)} words (must be under 65)`);
+add("cover", !said.some((p) => p.startsWith("cover.subtitle")), `sub-header ${[...(timeline.cover?.subtitle || "").trim()].length} characters (must be under 60)`);
 // No fixed length: the cover must last as long as its text takes to hear and to read.
 const held = edit.offset - COVER_FADE_MS;
 const cover = timeline.cover || {};
@@ -81,6 +81,10 @@ if (closing) {
   add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
 }
 add("cover", !!st && st.titleWeight <= COVER_TITLE_WEIGHT, `title weight ${st?.titleWeight ?? "?"} (semibold, ${COVER_TITLE_WEIGHT}, is the heaviest allowed)`);
+if (timeline.look === "launch") {
+  const p = edit.palette;
+  add("cover", !!p && p.cover >= 4.5 && p.closing >= 4.5, p ? `launch look in the product's palette (${p.mode}: paper ${p.paper}, ink ${p.ink}, accent ${p.accent}, typeface ${p.titleFont}); words on title cards contrast ${p.cover}:1, on the closing ${p.closing}:1 (4.5:1 at least)` : "the launch look recorded no palette: run the edit again");
+}
 add("sections", timeline.scenes.every((s) => s.section), timeline.scenes.every((s) => s.section) ? `every scene sits under a heading: ${edit.headings.map((h) => `"${h.text}" from ${sec(h.start)}`).join(", ")}` : "a scene has no section heading");
 const wideHead = edit.headings.filter((h) => !(h.width <= (edit.shape && edit.shape !== "wide" ? 0.92 : 0.6)));
 add("sections", wideHead.length === 0, wideHead.length ? `heading too long for the top of the frame: "${wideHead[0].text}"` : "every heading fits one short line");

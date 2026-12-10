@@ -2,7 +2,7 @@
   "name": "find-a-project-languages",
   "cover": {
     "title": "Find Any Project",
-    "subtitle": "Search your projects by name and open one to see its team, status and due date in one place."
+    "subtitle": "Search your projects and open one to see its details."
   },
   "closing": {
     "title": "Try It Yourself",
@@ -97,7 +97,7 @@
     "es": {
       "cover": {
         "title": "Encuentra Cualquier Proyecto",
-        "subtitle": "Busca tus proyectos por nombre y abre uno para ver su equipo, estado y fecha de entrega en un solo lugar."
+        "subtitle": "Busca tus proyectos y abre uno para ver sus detalles."
       },
       "closing": {
         "title": "Pruébalo Tú Mismo",

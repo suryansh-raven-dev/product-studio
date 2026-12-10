@@ -17,7 +17,7 @@ open-source API tool, recorded on the live site. The same run also wrote this
 [GIF](examples/hoppscotch/send-a-request.gif). [Shot list](examples/hoppscotch/send-a-request.json).
 Hoppscotch is not affiliated with this project.
 
-https://github.com/user-attachments/assets/0f1c0c5c-9517-4ba1-bce0-c2d5f7b14be0
+https://github.com/user-attachments/assets/982d2a04-2207-443b-bd68-e8e8e5f59e2e
 
 **Square, for social feeds:** finding an article on [Wikipedia](https://www.wikipedia.org),
 recorded on the live site, then jumping to a section and switching to dark. The same run
@@ -28,21 +28,21 @@ The page shown is the article
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Wikipedia is a trademark
 of the Wikimedia Foundation, which is not affiliated with this project.
 
-https://github.com/user-attachments/assets/b8ea29b8-51cb-4bc4-83d4-a631be2ee4c6
+https://github.com/user-attachments/assets/bb21147d-04d4-4937-94eb-1d4ed85cbef7
 
 **On a small sample app**, to show the three shapes and more kinds of interaction:
 
 **Create A Task** (wide): a form, a validation message, a dropdown, a confirmation, a closing slide. [Shot list](examples/harbor/create-a-task.json).
 
-https://github.com/user-attachments/assets/be033302-d611-49d9-bfd1-fe3820f79c80
+https://github.com/user-attachments/assets/d2d2ec99-7b50-4d91-a2f3-2651d113bfb2
 
 **Review Blocked Work** (square): a menu, scrolling, a side panel with tabs, word-by-word captions. [Shot list](examples/harbor/filter-and-review.json).
 
-https://github.com/user-attachments/assets/160806a6-2be6-4175-a9ea-bf8a3399f636
+https://github.com/user-attachments/assets/8ca98a66-b64c-4792-bb4a-db0295967c7f
 
 **Search By Keyboard** (vertical): keyboard shortcuts shown as keycaps, dark mode. [Shot list](examples/harbor/shortcuts-in-dark-mode.json).
 
-https://github.com/user-attachments/assets/98ff9d6d-0f87-47c6-88e8-4c1966eff9c1
+https://github.com/user-attachments/assets/5989fc2c-57e2-42cb-b35f-73fa69794d5e
 
 ## Start in two minutes
 
@@ -74,6 +74,11 @@ Brave), Node 22 and ffmpeg; the skill checks for them and says what is missing.
 - **A help article** from the same recording: the steps as text, one picture per press
   with the pressed control outlined.
 - **A GIF** for a README, a chat message or a release note, and **a thumbnail**.
+- **Two looks.** `plain` shows the screen as it is. `launch` makes a launch film: the
+  product as a floating card on a backdrop in its own colour, a title card before each
+  part, blur dissolves in place of cuts ([the style](product-demo/references/looks/launch.md),
+  [sample clip](examples/wikipedia/explore-an-article.mp4),
+  [its shot list](examples/wikipedia/explore-an-article.json)).
 - **A slide deck** to present at your own pace: one slide per step with a looping cut of
   that moment, your narration as speaker notes, and a PDF copy to send
   ([sample PDF](examples/harbor/create-a-task-deck/deck.pdf),

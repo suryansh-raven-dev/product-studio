@@ -12,12 +12,29 @@ export const CAPTION_WIDTH = 0.9; // share of the frame width a caption line may
 export const HEADING_BAND = 0.1; // top share of the frame the section heading may cover
 export const HEADING_MAX = 40; // characters: section headings are one short line
 export const TITLE_MAX_WORDS = 3; // cover title: under 4 words
-export const SUBTITLE_MAX_WORDS = 64; // cover sub-header: under 65 words
+// A sub-header (cover or closing) is one short line: under 60 characters.
+export const SUBTITLE_MAX_CHARS = 59;
+export const chars = (s) => [...String(s || "").replace(/\s+/g, " ").trim()].length;
 export const COVER_FADE_MS = 450;
 export const COVER_LEAD_MS = 400; // quiet before the voice reads the cover
 export const COVER_TAIL_MS = 500; // quiet after it
 export const COVER_TITLE_WEIGHT = 600; // semibold is the heaviest a cover title may be
 export const NARRATION_LEAD_MS = 350;
+// The clip's look. "plain": the screen as recorded, edge to edge. "launch": the
+// screen floats as a card on a soft backdrop in the product's accent, every
+// section opens on a full-frame title card, and nothing cuts hard.
+export const LOOKS = ["plain", "launch"];
+export const TITLE_CARD_MS = 2100; // a section's title card, before its footage
+export const CARD_IN_MS = 560; // the screen card settling in after a title card
+export const CARD_OUT_MS = 320; // and leaving before the next
+// Where the screen card sits on a wide "launch" clip: room above for the
+// section label, room below for two rows of caption.
+export function launchFrame(frame) {
+  if (!frame.wide) return frame;
+  const { W, H } = frame;
+  const w = Math.round(W * 0.78), h = Math.round(H * 0.78);
+  return { ...frame, wide: false, S: { x: Math.round((W - w) / 2), y: Math.round(H * 0.1), w, h, r: Math.round(W * 0.012) } };
+}
 export const NARRATION_TAIL_MS = 550;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -51,6 +68,29 @@ export function cameraAt(timeline, t) {
     seg = { from: at(seg, k.t), to: cropFor(k.rect, vw, vh, k.pad), t0: k.t };
   }
   return at(seg, t);
+}
+
+// The "launch" look does not zoom the whole screen: it lifts the detail the
+// camera is on out of it. Returns that detail (in page pixels) and how far it
+// has lifted (0 to 1), or null on the whole screen. A detail that is most of
+// the screen is not lifted.
+export function liftAt(timeline, t) {
+  const { width: vw, height: vh } = timeline.viewport;
+  const box = (k) => {
+    if (!k?.rect) return null;
+    const pad = Math.min(k.pad ?? 28, 120);
+    const x = clamp(k.rect.x - pad, 0, vw), y = clamp(k.rect.y - pad, 0, vh);
+    const r = { x, y, w: clamp(k.rect.x + k.rect.w + pad, 0, vw) - x, h: clamp(k.rect.y + k.rect.h + pad, 0, vh) - y };
+    return r.w * r.h > vw * vh * 0.62 || r.w < 8 || r.h < 8 ? null : r;
+  };
+  let i = -1;
+  while (i + 1 < timeline.camera.length && timeline.camera[i + 1].t <= t) i++;
+  if (i < 0) return null;
+  const now = box(timeline.camera[i]), was = box(timeline.camera[i - 1]);
+  const p = ease(clamp((t - timeline.camera[i].t) / MOVE_MS, 0, 1));
+  if (now && was) return p < 0.5 ? { rect: was, p: 1 - p * 2 } : { rect: now, p: p * 2 - 1 };
+  if (now) return { rect: now, p };
+  return was && p < 1 ? { rect: was, p: 1 - p } : null;
 }
 
 export function cursorAt(timeline, t) {
@@ -223,7 +263,6 @@ export const coverSpokenMs = (cover) => (cover?.audioMs ? COVER_LEAD_MS + cover.
 export const coverMs = (cover) => Math.max(coverReadMs(cover), coverSpokenMs(cover)) + COVER_FADE_MS;
 // What the voice says over the cover: its title, then its sub-header.
 export const coverSay = (cover) => `${cover.title.trim().replace(/[.!?]+$/, "")}. ${(cover.subtitle || "").replace(/\s+/g, " ").trim()}`.trim();
-export const CLOSING_MAX_WORDS = 30; // closing line: 30 words at most
 
 // Every scene belongs to a section: it names one, or continues the last one named.
 // The clip's shape. "wide" is the recorded screen itself, edge to edge. "square"
@@ -342,6 +381,8 @@ export function placeProblems(spec, specDir) {
 export function specProblems(spec) {
   const out = [];
   if (spec.gif && !["from", "to"].every((k) => spec.gif[k] === undefined || (typeof spec.gif[k] === "number" && spec.gif[k] >= 0))) out.push("gif.from and gif.to are seconds, as numbers");
+  if (spec.backdrop !== undefined && !["paper", "accent"].includes(spec.backdrop)) out.push(`backdrop: "${spec.backdrop}" is not one of: paper, accent`);
+  if (spec.look !== undefined && !LOOKS.includes(spec.look)) out.push(`look: "${spec.look}" is not one of: ${LOOKS.join(", ")}`);
   for (const o of spec.outputs || []) if (!OUTPUTS.includes(o)) out.push(`outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
   for (const [code, l] of Object.entries(spec.languages || {})) {
     const say = (m) => out.push(`languages.${code}: ${m}`);
@@ -365,7 +406,7 @@ export function specProblems(spec) {
   if (!title.length) out.push('cover.title is missing: every clip opens on a cover slide that names the workflow');
   else if (title.length > TITLE_MAX_WORDS) out.push(`cover.title has ${title.length} words: it must be under 4 ("${spec.cover.title}")`);
   if (!subtitle.length) out.push("cover.subtitle is missing: one or two sentences on what this workflow is about");
-  else if (subtitle.length > SUBTITLE_MAX_WORDS) out.push(`cover.subtitle has ${subtitle.length} words: it must be under 65`);
+  else if (chars(spec.cover.subtitle) > SUBTITLE_MAX_CHARS) out.push(`cover.subtitle has ${chars(spec.cover.subtitle)} characters: it must be under 60 ("${spec.cover.subtitle}")`);
   const sections = sectionsOf(spec.scenes || []);
   (spec.scenes || []).forEach((s, i) => {
     if (!sections[i]) out.push(`scene "${s.id}" is in no section: give the first scene of each part a "section" heading`);
@@ -380,7 +421,7 @@ export function specProblems(spec) {
     const cs = words(spec.closing.subtitle);
     if (!ct.length) out.push("closing.title is missing: the closing slide needs a title, or drop \"closing\"");
     else if (ct.length > TITLE_MAX_WORDS) out.push(`closing.title has ${ct.length} words: it must be under 4 ("${spec.closing.title}")`);
-    if (cs.length > CLOSING_MAX_WORDS) out.push(`closing.subtitle has ${cs.length} words: ${CLOSING_MAX_WORDS} at most`);
+    if (chars(spec.closing.subtitle) > SUBTITLE_MAX_CHARS) out.push(`closing.subtitle has ${chars(spec.closing.subtitle)} characters: it must be under 60 ("${spec.closing.subtitle}")`);
   }
   for (const s of spec.scenes || []) if (s.id === "closing") out.push('a scene may not be called "closing": that name is the closing slide\'s');
   // Coverage: the interactions the viewer must see, each shown by a scene.

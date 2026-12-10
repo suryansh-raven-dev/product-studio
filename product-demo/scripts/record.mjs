@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, SHAPES, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -95,7 +95,8 @@ const COVER = `async (cover, maxWeight) => {
   };
   const body = getComputedStyle(document.body);
   const shown = (el) => el.getBoundingClientRect().width > 0;
-  const heading = [...document.querySelectorAll("h1, h2, h3, [role=heading]")].find(shown);
+  // The page's main heading is its largest one, not the first in the markup (often a menu label).
+  const heading = [...document.querySelectorAll("h1, h2, h3, [role=heading]")].filter(shown).sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize))[0];
   const hs = heading ? getComputedStyle(heading) : body;
   // The accent: the most used saturated colour on the product's buttons, links and active tabs.
   const tally = new Map();
@@ -180,7 +181,7 @@ const COVER = `async (cover, maxWeight) => {
     if (block.getBoundingClientRect().height <= H * 0.72 || s <= W * 0.013) break;
     t *= 0.96; s *= 0.95;
   }
-  return { variant: closing ? "closing" : "cover", logo: !!logo, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleWeight: weight };
+  return { variant: closing ? "closing" : "cover", logo: !!logo, backdrop: !!cover.backdrop && !closing, background, text: closing ? ink : body.color, accent, titleFont: hs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), bodyFont: body.fontFamily.split(",")[0].replace(/["']/g, "").trim(), titleStack: hs.fontFamily, bodyStack: body.fontFamily, titleWeight: weight };
 }`;
 
 const locate = (loc) => cdp.evaluate(`(${LOCATE})(${JSON.stringify(loc)})`);
@@ -443,12 +444,16 @@ try {
   const sections = sectionsOf(spec.scenes);
   for (const [n, scene] of spec.scenes.entries()) {
     const start = now();
+    // In the "launch" look a section opens on a title card: the product waits
+    // behind it, so nothing happens unseen.
+    const titleMs = spec.look === "launch" && (n === 0 || sections[n] !== sections[n - 1]) ? TITLE_CARD_MS : 0;
+    if (titleMs) await sleep(titleMs);
     if (n === 0) await sleep(700); // an establishing beat on the whole screen
     for (const [i, step] of (scene.steps || []).entries()) await run(step, `scene "${scene.id}" step ${i + 1} (${step.do})`);
     const audioMs = speech[scene.id].ms;
-    const hold = start + NARRATION_LEAD_MS + audioMs + NARRATION_TAIL_MS - now();
+    const hold = start + titleMs + NARRATION_LEAD_MS + audioMs + NARRATION_TAIL_MS - now();
     if (hold > 0) await sleep(hold);
-    scenes.push({ id: scene.id, section: sections[n], say: scene.say, start, end: now(), narrationStart: start + NARRATION_LEAD_MS, audioMs, audio: speech[scene.id].file, words: speech[scene.id].words || [] });
+    scenes.push({ id: scene.id, section: sections[n], say: scene.say, start, end: now(), titleMs, narrationStart: start + titleMs + NARRATION_LEAD_MS, audioMs, audio: speech[scene.id].file, words: speech[scene.id].words || [] });
   }
   // Every recording ends on the whole screen.
   if (camera.length && camera[camera.length - 1].rect) {
@@ -477,7 +482,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {

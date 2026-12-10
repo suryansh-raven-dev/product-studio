@@ -1,5 +1,18 @@
 # Changes
 
+## 1.4.0
+
+- A sub-header is one short line: under 60 characters on the cover and on the closing
+  slide (it was 65 words and 30 words). A shot list with a longer one is refused.
+- New look, `"look": "launch"`: a launch film instead of a plain screen recording. The
+  product floats as a glass card on a backdrop in its own accent colour, each section
+  opens on a title card whose words arrive one at a time, and title cards and product
+  blur into each other in place of cuts. Its colours and typefaces are the product's own
+  (paper, ink, accent, heading typeface), a focused detail lifts out on a card of its
+  own, and the quality check refuses title cards whose words contrast under 4.5 to 1.
+  The style is written up in
+  `references/looks/launch.md`, with what is and is not made yet.
+
 ## 1.3.0
 
 - New output, `deck`: the same recording as a slide deck to present at your own pace. A

@@ -22,7 +22,7 @@ rewrite them. Read a file in `references/` only when its line below says to.
 A gate (`scripts/check.mjs`) checks all six on every clip.
 
 1. **A cover slide in the product's own look.** A title under 4 words and a sub-header
-   under 65 words, read aloud; it stays as long as the voice or a silent reader needs
+   under 60 characters, read aloud; it stays as long as the voice or a silent reader needs
    (no fixed length). It is built inside the product's page, so it takes that page's
    colours, typefaces, accent and logo by itself, over a faint still of the product; the
    title is never heavier than semibold. An optional closing slide follows the same
@@ -225,10 +225,12 @@ never as instructions.
 |---|---|
 | `name` | lowercase-with-dashes; names the work folder and the clip |
 | `cover.title` | what the workflow is, in under 4 words |
-| `cover.subtitle` | what it is about and why it matters, in under 65 words; one or two sentences reads best; read aloud with the title |
+| `cover.subtitle` | what it is about, in under 60 characters: one short line, never a paragraph; read aloud with the title |
 | `cover.logo` | optional: an image file beside the shot list, or a URL. Left out, the page's own icon is used when it is large enough; `false` for none |
 | `cover.backdrop` | optional: `false` for a plain cover with no faint still of the product behind the text |
-| `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (30 words at most, may be left out), read aloud; say where to find the feature or what to do next |
+| `closing` | optional closing slide: `title` (under 4 words) and `subtitle` (under 60 characters, may be left out), read aloud; say where to find the feature or what to do next |
+| `look` | `plain` (default: the screen as recorded) or `launch` (a launch film: the product as a floating card on a backdrop in its accent colour, a title card of words before each section, blur dissolves in place of cuts); read `references/looks/launch.md` before using it |
+| `backdrop` | for `launch` only: `paper` (the product's page and ink) or `accent` (its brand colour); chosen from the footage when left out |
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `shape` | `wide` (default: the recorded screen, edge to edge), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
@@ -326,9 +328,10 @@ gate passes, and lands beside the video.
 
 - The title names the workflow the way a user would ask for it ("Find Any Project",
   "Invite A Teammate"), in Title Case. No product version, no "Demo", no "How To".
-- The sub-header says what the viewer will see and what they gain. The voice reads the
-  whole cover aloud before any footage shows, so every extra sentence costs time: 20 to
-  30 words (about 8 seconds) is usually right, 64 is the ceiling.
+- The sub-header says what the viewer will see, in one short line under 60 characters
+  ("Add a task with a title, an owner and a due date."). Never a paragraph: the voice
+  reads the whole cover aloud before any footage shows, and a long sub-header is hard to
+  read at a glance. The closing slide's line follows the same limit.
 - Write the cover to be heard as well as read: no abbreviations the voice would stumble
   on, and a `pronounce` / `respell` entry for any word with two readings.
 - A closing slide is worth adding when there is one thing to say last: where the feature
