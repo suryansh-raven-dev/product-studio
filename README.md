@@ -7,6 +7,23 @@ editor, no screen recorder, no voice actor.
 It is a set of skills for coding agents (Claude Code, or any agent that reads `SKILL.md`
 files). Today it holds one skill, **Product Demo**.
 
+## Contents
+
+1. [What it makes](#what-it-makes)
+2. [Start in two minutes](#start-in-two-minutes)
+3. [What you get](#what-you-get)
+4. [What it is built with](#what-it-is-built-with)
+5. [How it is put together](#how-it-is-put-together)
+6. [Folder layout](#folder-layout)
+7. [How it works, step by step](#how-it-works-step-by-step)
+8. [Install what it needs](#install-what-it-needs)
+9. [Things you can ask for](#things-you-can-ask-for)
+10. [What you get back](#what-you-get-back)
+11. [When something goes wrong](#when-something-goes-wrong)
+12. [What people use it for](#what-people-use-it-for)
+13. [What it cannot do yet](#what-it-cannot-do-yet)
+14. [For the technically minded](#for-the-technically-minded)
+
 ## What it makes
 
 Clips made by the skill, with sound.
@@ -63,7 +80,8 @@ Then say what you want, in plain words:
 
 The agent walks the workflow, shows you the caption styles on your own screen so you pick
 by eye, records, and hands back the files. You need a Chromium browser (Chrome, Edge or
-Brave), Node 22 and ffmpeg; the skill checks for them and says what is missing.
+Brave), Node 22 and ffmpeg; the skill checks for them and says what is missing
+([how to install them](#install-what-it-needs)).
 
 ## What you get
 
@@ -93,6 +111,137 @@ Works on macOS, Windows and Linux. Free and open source (MIT).
 All 16 caption styles, one after another, each with its number and name (silent).
 
 ![The 16 caption styles, played in turn](examples/caption-styles.gif)
+
+## What it is built with
+
+| Part | Job |
+|---|---|
+| The agent (the skill) | walks your workflow, writes the narration and the shot list, runs the steps |
+| Node.js | runs every step; no packages to install |
+| A Chromium browser | shows your real product and is driven and filmed through its developer connection |
+| A second, hidden browser page | the editor: draws the cover, camera moves, cursor, click highlights and captions on every frame |
+| ffmpeg | encodes the video, the GIF and the stills |
+| A Mac's Siri voices | narration made on the computer |
+| edge-tts (through `uv`) | free neural voices on Windows and Linux, and for other languages |
+| Slidev | the slide deck format (only if you present from the deck itself; the PDF needs nothing) |
+
+## How it is put together
+
+```mermaid
+flowchart LR
+    A[You: the workflow<br/>to show] --> B[Agent walks it<br/>and writes a shot list]
+    B --> C[You pick a<br/>caption style]
+    C --> D[Voice: audio +<br/>word timings]
+    D --> E[Record: the real product,<br/>each step as long as its voice]
+    E --> F[Edit: cover, zooms, cursor,<br/>highlights, captions]
+    F --> G{Quality check}
+    G -- pass --> H[Video]
+    H --> I[Help article, deck,<br/>GIF, thumbnail]
+    G -- fail --> B
+```
+
+## Folder layout
+
+```text
+product-studio/
+├── README.md
+├── .claude-plugin/marketplace.json   how Claude Code installs it
+├── product-demo/                     the skill
+│   ├── SKILL.md                      what the agent reads
+│   ├── references/                   caption styles, voices, the checks, the launch look
+│   ├── scripts/
+│   │   ├── make.mjs                  runs everything below, in order
+│   │   ├── record.mjs                drives and films the product
+│   │   ├── compose.mjs               the edit: every finished frame
+│   │   ├── check.mjs                 the quality check
+│   │   ├── guide.mjs, deck.mjs       the help article and the slide deck
+│   │   ├── styles.mjs                the caption style sheet you pick from
+│   │   ├── browser.mjs               opens the recording browser for sign-in
+│   │   └── narrate.swift, narrate_edge.py   the voices
+│   └── selftest/                     a tiny sample page and its shot lists
+├── examples/                         sample clips, shot lists, a guide, a deck
+└── dist/product-demo.md              the whole skill as one file
+```
+
+## How it works, step by step
+
+1. **You describe the workflow.** "Show how to create a task in my app." Say the shape
+   (wide, square, vertical) and the extras you want, or take the defaults.
+2. **The agent walks it in a browser** and writes a shot list: for each step, what to
+   say, what to press and where the camera should look. If the product needs a login, it
+   opens the recording browser and you sign in there yourself.
+3. **You pick a caption style** from a sheet of all 16, drawn over your own screen.
+4. **The voice is made first.** Each step is spoken, and the voice reports when every
+   word starts.
+5. **The product is recorded.** Each step is held exactly as long as its narration, so
+   picture and voice cannot drift. Every press and key is noted with its position.
+6. **The edit is drawn.** A cover in your product's own colours and type, a zoom in on
+   each action and back out, a drawn cursor, a highlight on each press, captions on the
+   voice's word timings, section headings, an optional closing slide.
+7. **The quality check runs.** It reads the finished clip and refuses one that is
+   missing a cover, a section heading, a caption, a click highlight, or the voice.
+8. **The extras are made** from the same recording: help article, slide deck, GIF,
+   thumbnail, and each other language.
+9. **You get the files.** The work folder is deleted once you approve.
+
+## Install what it needs
+
+| Need | macOS | Windows | Linux |
+|---|---|---|---|
+| Node.js 22+ | `brew install node` | `winget install OpenJS.NodeJS` | from [nodejs.org](https://nodejs.org) |
+| ffmpeg | `brew install ffmpeg` | `winget install ffmpeg` | `sudo apt install ffmpeg` |
+| Chrome, Edge or Brave | usually there already | usually there already | `sudo apt install chromium` |
+| uv (voices on Windows and Linux) | not needed for the Siri voices | `winget install astral-sh.uv` | see [uv's install page](https://docs.astral.sh/uv/) |
+
+On a Mac, install a Siri voice once: System Settings, Accessibility, Read & Speak,
+System voice.
+
+## Things you can ask for
+
+| Say | You get |
+|---|---|
+| "square" / "for LinkedIn" | a square clip |
+| "vertical" / "for Shorts" | a vertical clip |
+| "with a help article" | step-by-step text with a picture per press |
+| "with a GIF" | a silent looping cut |
+| "with a slide deck" | slides, speaker notes and a PDF |
+| "also in Spanish" | a second clip with its own voice and timing |
+| "like a launch film" | the launch look: product as a floating card, title cards, dissolves |
+| "end on a slide that says where to find it" | a closing slide |
+| "in dark mode" | the product recorded in its dark theme, if it has one |
+
+## What you get back
+
+| File | What it is |
+|---|---|
+| `<name>.mp4` | the narrated clip, with captions also as a track inside it |
+| `<name>-thumbnail.jpg` | the cover as a picture |
+| `<name>.gif` | a silent looping cut (when asked) |
+| `<name>-guide/guide.md` | the help article and its pictures (when asked) |
+| `<name>-deck/` | `slides.md`, `deck.pdf` and the pictures (when asked) |
+| `<name>.<language>.mp4` | the same clip in another language (when asked) |
+
+## When something goes wrong
+
+| You see | Do this |
+|---|---|
+| "No Chromium browser found" | install Chrome, Edge or Brave, or set `DEMO_BROWSER` to the browser's program file |
+| "No natural voice installed" (Mac) | install a Siri voice: System Settings, Accessibility, Read & Speak, System voice |
+| "The edge-tts package is missing" | install `uv`, or run `pip install edge-tts==7.4.2` |
+| "the voice service did not answer" | check the internet connection and run again |
+| "The shot list is not ready" | each line under it names one thing to fix; the agent fixes it and runs again |
+| A step "never appeared on screen" | the product changed or loaded slowly; the agent walks the step again and corrects it |
+| `gate FAIL` | the failed line says what is missing; nothing is delivered until it passes |
+| The product is behind a login | sign in yourself in the recording browser when the agent opens it |
+
+## What people use it for
+
+- Release notes and changelog clips
+- Help-centre articles with pictures
+- Onboarding walkthroughs
+- Launch posts for social feeds
+- Sales and investor demos that always show the current product
+- Bug reports and "how to reproduce" clips
 
 ## What it cannot do yet
 
