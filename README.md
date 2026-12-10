@@ -9,6 +9,23 @@ scripts it runs, and notes it opens only when needed.
 |---|---|
 | [product-demo](product-demo/SKILL.md) | Records a narrated demo video of any web product: cover slide, section headings, zoom in and out, captions in sixteen styles in sync with a natural voice, and a highlight on every click. macOS, Windows and Linux. |
 
+## Product Demo
+
+A skill that lets a coding agent record narrated demo videos of your product. Describe a
+workflow, and it films the real app and returns a finished clip.
+
+Every video has:
+
+- A cover slide in your product's own look
+- Section headings, so viewers know what they're watching
+- Zoom in on each action, and back out
+- A natural voiceover with captions in sync, in 16 styles
+- A highlight on every click
+
+A built-in quality check refuses to deliver a clip that misses any of these.
+
+Works on macOS, Windows and Linux. No video editor needed. Free and open source (MIT).
+
 ## Install a skill
 
 Copy its folder into your skills directory:
