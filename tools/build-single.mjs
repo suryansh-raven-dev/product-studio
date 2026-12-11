@@ -13,7 +13,14 @@ if (!dir) {
   process.exit(2);
 }
 const out = process.argv[3] || join("dist", `${basename(dir)}.md`);
-const walk = (d) => readdirSync(d).sort().flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+// Leftovers a run leaves in the folder (Python's compiled cache, macOS folder
+// settings) are not part of the skill: packing them made the file differ by machine.
+const LEFTOVER = (n) => n === "__pycache__" || n === ".DS_Store" || n.endsWith(".pyc");
+const walk = (d) =>
+  readdirSync(d)
+    .filter((n) => !LEFTOVER(n))
+    .sort()
+    .flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
 const files = walk(dir).map((f) => relative(dir, f).split("\\").join("/")).filter((f) => f !== "SKILL.md");
 const LANG = { ".mjs": "js", ".js": "js", ".py": "python", ".swift": "swift", ".html": "html", ".json": "json", ".md": "markdown" };
 const UNPACK =
