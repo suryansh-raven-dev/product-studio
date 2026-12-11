@@ -198,7 +198,7 @@ add("captions", dashes.length === 0, dashes.length ? `dash in a caption: "${dash
 add("captions", !!stream("subtitle"), stream("subtitle") ? "subtitle track present (can be switched off in a player)" : "subtitle track missing");
 
 // ── Voiceover ───────────────────────────────────────────────────────────────
-const natural = /siri|premium|enhanced|Neural$/i.test(timeline.voice || "");
+const natural = /siri|premium|enhanced|Neural$|-(medium|high)$/i.test(timeline.voice || "");
 add("voice", natural, `voice ${timeline.voiceName || "?"} (${timeline.voice || "none"})${natural ? "" : ": a compact voice, sounds robotic"}`);
 add("voice", !!stream("audio"), stream("audio") ? `audio track ${stream("audio").codec_name}` : "audio track missing");
 // With background music the mixed track is never silent, so the narration is measured on the

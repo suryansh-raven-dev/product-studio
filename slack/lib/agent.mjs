@@ -14,7 +14,7 @@ const ok = (text) => ({ content: [{ type: "text", text }] });
 const fail = (text) => ({ content: [{ type: "text", text }], isError: true });
 const brief = (page) => JSON.stringify(page);
 
-function studioTools({ thread, apps, dataDir, slack }) {
+function studioTools({ thread, apps, dataDir, slack, posted }) {
   const job = thread.jobDir;
   return createSdkMcpServer({
     name: "studio",
@@ -83,6 +83,7 @@ function studioTools({ thread, apps, dataDir, slack }) {
           if (!POSTABLE.has(extname(full).toLowerCase())) return fail(`Files of this kind are not posted: ${extname(full)}`);
           try {
             await slack.filesUploadV2({ channel_id: thread.channel, thread_ts: thread.ts, file: full, filename: basename(full), ...(comment ? { initial_comment: comment } : {}) });
+            posted.push(extname(full).toLowerCase());
             return ok("Posted to the thread.");
           } catch (e) {
             return fail(`Slack refused the file: ${e.data?.error || e.message}`);
@@ -104,11 +105,12 @@ export function agentEnv({ apiKey, jobDir }) {
 
 /**
  * Runs one turn. say(text) posts the agent's words to the thread as they come.
- * Resolves { sessionId, cost, error }.
+ * Resolves { sessionId, cost, error, posted } (posted: the kinds of file sent to the thread).
  */
 export async function runTurn({ prompt, thread, apiKey, apps, cfg, slack, say, abort }) {
   const check = makeGuard({ jobDir: thread.jobDir, repoDir: cfg.repoDir, port: thread.port, mayOpen: (u) => mayOpen(u, apps) });
   let sessionId = thread.sessionId;
+  const posted = [];
   let result = null;
   let error = null;
   const q = query({
@@ -121,7 +123,7 @@ export async function runTurn({ prompt, thread, apiKey, apps, cfg, slack, say, a
       env: agentEnv({ apiKey, jobDir: thread.jobDir }),
       settingSources: [],
       tools: BUILT_IN_TOOLS,
-      mcpServers: { studio: studioTools({ thread, apps, dataDir: cfg.dataDir, slack }) },
+      mcpServers: { studio: studioTools({ thread, apps, dataDir: cfg.dataDir, slack, posted }) },
       permissionMode: "default",
       canUseTool: async (name, input) => {
         const why = check(name, input);
@@ -160,5 +162,5 @@ export async function runTurn({ prompt, thread, apiKey, apps, cfg, slack, say, a
     error = abort?.signal.aborted ? "stopped" : e.message;
   }
   if (result?.is_error && !error) error = result.subtype === "error_max_budget_usd" ? "budget" : result.subtype === "error_max_turns" ? "turns" : result.result || result.subtype;
-  return { sessionId, cost: result?.total_cost_usd ?? null, error };
+  return { sessionId, cost: result?.total_cost_usd ?? null, error, posted };
 }

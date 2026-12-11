@@ -88,3 +88,22 @@ export function threadStore(file, { firstPort = 9400 } = {}) {
     },
   };
 }
+
+/** What finished videos cost on their makers' keys: the only honest basis for an estimate. */
+export function costLog(file, keep = 50) {
+  const f = jsonFile(file);
+  return {
+    add(usd) {
+      if (!(usd > 0)) return;
+      const all = f.load();
+      all.videos = [...(all.videos || []), Math.round(usd * 100) / 100].slice(-keep);
+      f.save(all);
+    },
+    /** { count, low, typical, high } over the last videos, or null with fewer than three. */
+    summary() {
+      const v = [...(f.load().videos || [])].sort((a, b) => a - b);
+      if (v.length < 3) return null;
+      return { count: v.length, low: v[0], typical: v[Math.floor(v.length / 2)], high: v[v.length - 1] };
+    },
+  };
+}

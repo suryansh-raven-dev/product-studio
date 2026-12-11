@@ -452,6 +452,8 @@ export function placeProblems(spec, specDir) {
   return out;
 }
 export const MUSIC_TYPES = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i;
+// A Piper voice's name: language_REGION-speaker-quality. Free, and offline once downloaded.
+export const PIPER_VOICE = /^[a-z]{2,3}_[A-Z]{2}-[A-Za-z0-9_]+-(x_low|low|medium|high)$/;
 export const MUSIC_VOLUME = 0.18; // under a voice; the mix also dips it while the voice speaks
 
 // What a shot list must say before anything is voiced or recorded.
