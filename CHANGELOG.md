@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A Slack bot (`slack/`): `/demo` opens a thread where the bot asks what to make, records
+  the app with the Product Demo skill and posts the video, or polishes a recording, clips
+  or screenshots dropped into the thread. It runs on a small cloud server (Docker, Socket
+  Mode, no public address). Each video runs on the key of the person who asked, added once
+  in a private form and stored encrypted. Apps behind a sign-in use a demo account an admin
+  saves once with `slack/signin.mjs`. The agent can only read and write inside its thread's
+  folder and run the skill's own programs, only the thread's owner steers it, and `done`
+  (or three days) deletes the thread's files.
+
 - A sample clip of the motion graphics, with its shot list and a GIF, in
   `examples/harbor`; the README shows it.
 

@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: ["product-demo/**", "examples/**", "tools/**", ".claude-plugin/**", ".github/workflows/product-demo.yml"]
+    paths: ["product-demo/**", "examples/**", "tools/**", "slack/**", "chat/**", ".claude-plugin/**", ".github/workflows/product-demo.yml"]
   workflow_dispatch:
 # A newer push to the same pull request replaces the run in progress.
 concurrency:
@@ -35,6 +35,9 @@ jobs:
       - name: ffmpeg (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Slack bot (what the agent may do, keys, threads, files, the recording browser)
+        if: runner.os == 'Linux'
+        run: node --test slack/test/*.test.mjs
       - name: Caption style sheet, from the folder
         shell: pwsh
         run: node product-demo/scripts/styles.mjs product-demo/selftest/demo.json --headless --work work

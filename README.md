@@ -131,11 +131,21 @@ need the full skill below. It runs on a computer and in this repository's tests;
 the three chat apps it depends on what each app's sandbox allows, and Gemini's is the
 most limited.
 
+## Use it from Slack
+
+For a team: a bot on a small cloud server, so anyone in a channel can get a video
+without installing anything. Type `/demo how to create a task`. The bot opens a thread,
+asks what it needs, records the app and posts the video there. Or drop a recording, clips
+or screenshots you already have, and it polishes those. Each person's videos run on their
+own Claude key, added once in a private form. Apps behind a sign-in are set up once by an
+admin with a demo account, so nobody types a password into Slack. Setup and safety:
+[slack/README.md](slack/README.md).
+
 ## Contents
 
 0. [What it makes](#what-it-makes)
 1. [Start in two minutes](#start-in-two-minutes)
-2. [Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini)
+2. [Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini), or [from Slack](#use-it-from-slack)
 3. [What you get](#what-you-get)
 4. [What it is built with](#what-it-is-built-with)
 5. [How it is put together](#how-it-is-put-together)
@@ -240,6 +250,7 @@ product-studio/
 ├── examples/                         sample clips, shot lists, a guide, a deck
 ├── CHAT.md                           what an assistant in a chat app reads
 ├── chat/chat_video.py                the chat engine: one Python file
+├── slack/                            the Slack bot (setup in slack/README.md)
 └── dist/product-demo.md              the whole skill as one file
 ```
 

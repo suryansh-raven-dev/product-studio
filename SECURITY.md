@@ -37,6 +37,24 @@ narration. The things that matter for safety:
 - **Pinned tools.** The voice package and the test workflow's actions are pinned to
   fixed versions; the workflow runs with read-only access.
 
+## The Slack bot
+
+The bot in `slack/` runs the skill on a server for people in a Slack workspace. Its
+safeguards are listed in [slack/README.md](slack/README.md#what-keeps-it-safe). In short:
+
+- every tool call the agent makes is checked first: it reads only its thread's folder and
+  the skill's files, writes only its thread's folder, and runs one program at a time from
+  a short list, with no shell;
+- the recording browser opens only public pages and the apps an admin listed, never the
+  server's own or private addresses;
+- each person's Claude key is stored encrypted, used only for their own threads, and
+  never given to anything else; a server-wide key is ignored;
+- only the person who started a thread can steer it;
+- apps behind a sign-in use a demo account saved by an admin, keeping only that site's
+  cookies; passwords never pass through Slack;
+- a thread's footage, browser profile and agent history are deleted on `done`, or after
+  three days.
+
 ## What is still up to you
 
 - Read a shot list you did not write before running it.
