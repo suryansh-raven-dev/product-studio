@@ -22,6 +22,7 @@ next step carry on under it). `ms` is how long it stays, from 900 to 8000.
 | `celebrate` | a tick pops in with a small burst in the product's colour | `target` (left out: the middle of the screen), `ms` (1500) |
 | `snapshot` | nothing: it remembers the screen as it is now | `as`, a name |
 | `compare` | the remembered screen covers the left half, a divider between, then gives way | `with` (a snapshot's name), `before`, `after` (the two labels), `ms` (3200) |
+| `cutaway` | a still picture fills the screen, pushing in slowly, with its credit in a corner | `file` (jpg, png, webp or svg beside the shot list), `ms` (3200) |
 
 ```json
 { "do": "callout", "target": "css=#search", "text": "Search starts here" },

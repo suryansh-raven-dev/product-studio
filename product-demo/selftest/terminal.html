@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Terminal</title>
+<meta name="theme-color" content="#7ee787">
+<style>
+  :root { --accent: #7ee787; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #0b0e14; color: #e6edf3; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: grid; place-items: center; }
+  #term { width: min(1100px, 86vw); height: min(680px, 82vh); background: #11151c; border: 1px solid #262c36; border-radius: 12px; box-shadow: 0 30px 80px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden; }
+  #bar { height: 40px; background: #1a1f29; display: flex; align-items: center; padding: 0 14px; gap: 8px; border-bottom: 1px solid #262c36; flex: none; }
+  #bar i { width: 12px; height: 12px; border-radius: 50%; background: #262c36; }
+  #bar h1 { flex: 1; margin: 0 50px 0 0; text-align: center; font-size: 13px; font-weight: 500; color: #7d8590; }
+  #screen { flex: 1; overflow: hidden; padding: 20px 24px; display: flex; flex-direction: column; justify-content: flex-start; font: 19px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  #lines { display: flex; flex-direction: column; }
+  .cmd, #now { display: flex; gap: 12px; white-space: pre; }
+  .sign { color: var(--accent); font-weight: 600; }
+  .out { white-space: pre-wrap; margin: 2px 0 12px; }
+  .out div { min-height: 1.6em; }
+  .ok { color: #7ee787; } .bad { color: #ff7b72; } .dim { color: #7d8590; }
+  #prompt { flex: 1; background: none; border: 0; outline: 0; color: inherit; font: inherit; padding: 0; caret-color: var(--accent); }
+  #done { width: 4px; height: 4px; }
+</style></head>
+<body>
+<main id="term">
+  <div id="bar"><i></i><i></i><i></i><h1 id="title"></h1></div>
+  <div id="screen"><div id="lines"></div><div id="now"><span class="sign"></span><input id="prompt" autofocus autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command line"></div></div>
+</main>
+<script type="application/json" id="session">{"title":"acme: getting started","prompt":"$","commands":[{"output":["# fetching acme 2.4.0","added 38 packages in 3s","+ acme is ready"],"ms":900},{"output":["Creating my-site ...","+ wrote acme.config.json","+ wrote pages/index.md"],"ms":700},{"output":["Building 1 page ...","+ built in 0.4s","# output in my-site/dist"],"ms":800}]}</script>
+<script>
+  const S = JSON.parse(document.getElementById("session").textContent);
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  $("title").textContent = S.title;
+  document.querySelector("#now .sign").textContent = S.prompt;
+  const input = $("prompt"), lines = $("lines"), screen = $("screen"), now = $("now");
+  let at = 0, busy = false;
+  const keep = () => { input.focus(); const over = lines.scrollHeight + now.offsetHeight + 40 - screen.clientHeight; lines.style.marginTop = over > 0 ? -over + "px" : "0"; };
+  document.addEventListener("click", keep);
+  input.addEventListener("blur", () => setTimeout(keep, 0));
+  input.addEventListener("keydown", async (e) => {
+    if (e.key !== "Enter" || busy || !input.value.trim()) return;
+    e.preventDefault();
+    busy = true;
+    const n = at + 1, c = S.commands[at] || { output: [], ms: 0 };
+    const step = el("div"); step.id = "step-" + n;
+    const cmd = el("div", "cmd"); cmd.id = "cmd-" + n;
+    cmd.append(el("span", "sign", S.prompt), el("span", "", input.value));
+    const out = el("div", "out"); out.id = "out-" + n;
+    step.append(cmd, out); lines.append(step);
+    input.value = ""; now.style.visibility = "hidden"; keep();
+    const gap = c.output.length ? c.ms / c.output.length : 0;
+    for (const raw of c.output) {
+      if (gap) await new Promise((r) => setTimeout(r, gap));
+      const mark = { "+ ": "ok", "! ": "bad", "# ": "dim" }[raw.slice(0, 2)];
+      out.append(el("div", mark || "", mark ? raw.slice(2) : raw)); keep();
+    }
+    at++; busy = false; now.style.visibility = "visible"; keep();
+    if (at >= S.commands.length && !$("done")) { const d = el("span"); d.id = "done"; d.setAttribute("aria-label", "session finished"); screen.append(d); }
+  });
+  keep();
+</script>
+</body></html>

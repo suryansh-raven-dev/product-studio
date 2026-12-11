@@ -119,6 +119,11 @@
       "say": "Searching is about three times faster than scrolling the whole list.",
       "steps": [
         {
+          "do": "cutaway",
+          "file": "media/desk.svg",
+          "ms": 1800
+        },
+        {
           "do": "stat",
           "value": 3,
           "suffix": "x",

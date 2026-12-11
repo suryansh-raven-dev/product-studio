@@ -47,6 +47,8 @@ safeguards are listed in [slack/README.md](slack/README.md#what-keeps-it-safe). 
   a short list, with no shell;
 - the recording browser opens only public pages and the apps an admin listed, never the
   server's own or private addresses;
+- English narration is made on the server (a Piper voice); only a clip in another
+  language sends its narration text to Microsoft's voice service;
 - each person's Claude key is stored encrypted, used only for their own threads, and
   never given to anything else; a server-wide key is ignored;
 - only the person who started a thread can steer it;

@@ -4,7 +4,7 @@
 // looks the same in the sheet a person picks from as in the clip they get.
 import { createServer } from "node:http";
 import { createReadStream, existsSync } from "node:fs";
-import { join, normalize, sep } from "node:path";
+import { join, normalize, sep, extname } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
@@ -86,7 +86,15 @@ const presence = (p) => Math.min(easeOut(p / 0.12), p > 0.86 ? clamp01((1 - p) /
 const pop = (p) => { const q = clamp01(p) - 1; return 1 + 2.70158 * q * q * q + 1.70158 * q * q; };
 const bitmaps = {};
 async function bitmap(name) {
-  if (!bitmaps[name]) bitmaps[name] = await createImageBitmap(await (await fetch("/frames/" + name)).blob());
+  if (bitmaps[name]) return bitmaps[name];
+  if (/\.svg$/i.test(name)) { // a drawing is decoded as an image element (it cannot run scripts there)
+    const img = new Image();
+    img.src = "/frames/" + name;
+    await img.decode();
+    if (!img.width || !img.height) throw new Error(name + " has no size: give the svg a width and height");
+    return (bitmaps[name] = img);
+  }
+  bitmaps[name] = await createImageBitmap(await (await fetch("/frames/" + name)).blob());
   return bitmaps[name];
 }
 
@@ -321,6 +329,25 @@ function drawClaim(text, p, ms) {
   const rule = easeOut((p * ms - 60) / 420);
   ctx.save(); ctx.globalAlpha = a * rule; ctx.fillStyle = ACC;
   ctx.beginPath(); ctx.roundRect(W / 2 - U * 0.022 * rule, head.bottom + U * 0.012, U * 0.044 * rule, Math.max(4, U * 0.0036), 2); ctx.fill();
+  ctx.restore();
+}
+// The cutaway: a still picture over the whole screen, pushing in slowly, with its credit.
+function drawCutaway(img, m) {
+  const a = presence(m.p), grow = 1 + 0.06 * m.p;
+  const k = Math.max(S.w / img.width, S.h / img.height) * grow, w = img.width * k, h = img.height * k;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip();
+  ctx.fillStyle = "#0b0e14"; ctx.fillRect(S.x, S.y, S.w, S.h);
+  ctx.drawImage(img, S.x + (S.w - w) / 2, S.y + (S.h - h) / 2, w, h);
+  if (m.credit) {
+    const size = Math.max(11, Math.round(U * 0.011)), pad = size * 0.6;
+    ctx.font = "500 " + size + "px " + TITLE_FONT;
+    const tw = ctx.measureText(m.credit).width;
+    ctx.fillStyle = "rgba(8, 12, 20, 0.62)";
+    ctx.beginPath(); ctx.roundRect(S.x + pad, S.y + S.h - size - pad * 3, tw + pad * 2, size + pad * 2, pad); ctx.fill();
+    ctx.fillStyle = "#ffffff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText(m.credit, S.x + pad * 2, S.y + S.h - pad * 2 - size / 2);
+  }
   ctx.restore();
 }
 // The stat: a number that counts up to its value, with a label under it.
@@ -577,6 +604,8 @@ async function render(f) {
   };
   const onScreen = (p) => ({ x: S.x + ((p.x - c.x) / c.w) * S.w, y: S.y + ((p.y - c.y) / c.h) * S.h });
   for (const m of fx) if (m.kind === "compare" && m.file) drawCompare(await bitmap(m.file), c, sx, sy, m);
+  const stills = {};
+  for (const m of fx) if (m.kind === "cutaway" && m.file) stills[m.file] = await bitmap(m.file);
   if (!lift) placed(onScreen, S.w / c.w, null, ["spotlight"]);
   // The presses and the pointer, drawn where a page point lands on the canvas.
   // unit: canvas pixels per page pixel there.
@@ -603,6 +632,7 @@ async function render(f) {
   // Words that take the whole screen, and the progress line, sit over everything in the card.
   const words = () => {
     for (const m of fx) {
+      if (m.kind === "cutaway" && stills[m.file]) drawCutaway(stills[m.file], m);
       if (m.kind === "claim") drawClaim(m.text, m.p, m.ms);
       if (m.kind === "stat") drawStat(m);
       if (m.kind === "celebrate" && !m.rect) drawCelebrate(S.x + S.w / 2, S.y + S.h / 2, m.p);
@@ -673,7 +703,7 @@ export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)"
     if (path === "/") return res.writeHead(200, { "content-type": "text/html" }).end(page);
     const file = normalize(join(work, path));
     if (!file.startsWith(join(work, "frames") + sep) || !existsSync(file)) return res.writeHead(404).end();
-    res.writeHead(200, { "content-type": "image/jpeg" });
+    res.writeHead(200, { "content-type": { ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml" }[extname(file).toLowerCase()] || "image/jpeg" });
     createReadStream(file).pipe(res);
   });
   server.listen(0, "127.0.0.1");

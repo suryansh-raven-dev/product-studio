@@ -10,7 +10,10 @@ import { readFileSync } from "node:fs";
 const READ = new Set(["Read", "Glob", "Grep"]);
 const WRITE = new Set(["Write", "Edit", "MultiEdit"]);
 const HARMLESS = new Set(["TodoWrite"]);
-const SCRIPTS = ["make.mjs", "styles.mjs", "find.mjs", "guide.mjs", "deck.mjs"];
+const SCRIPTS = ["make.mjs", "styles.mjs", "find.mjs", "guide.mjs", "deck.mjs", "terminal.mjs", "reference.mjs"];
+// The tools for a video the person already has. They write beside the files they are
+// given, so everything they are pointed at must be in the thread's own folder.
+const PY_SCRIPTS = ["transcribe.py", "clips.py", "dub.py"];
 const PROGRAMS = new Set(["ls", "mkdir", "cp", "mv", "ffmpeg", "ffprobe", "du", "file"]);
 const WRITERS = new Set(["mkdir", "cp", "mv", "ffmpeg"]);
 const SHELL = /[;&|`$<>\\\n\r*?~{}()!#]/;
@@ -75,15 +78,18 @@ export function makeGuard({ jobDir, repoDir, port, mayOpen = () => true, toolPre
     if (!w || !w.length) return "the quotes in that command do not balance";
     const [program, ...rest] = w;
     let args = rest;
+    let own = false; // every path must be the thread's own
     if (program === "node") {
       const script = rest[0] ? at(rest[0]) : "";
       if (!SCRIPTS.some((s) => script === resolve(skillScripts, s))) return `node may only run the skill's scripts: ${SCRIPTS.join(", ")}`;
       args = rest.slice(1);
     } else if (program === "python3" || program === "python") {
-      if (!rest[0] || at(rest[0]) !== chatEngine) return "python may only run the chat engine, chat/chat_video.py";
+      const script = rest[0] ? at(rest[0]) : "";
+      own = PY_SCRIPTS.some((s) => script === resolve(skillScripts, s));
+      if (script !== chatEngine && !own) return `python may only run the chat engine (chat/chat_video.py) and the skill's ${PY_SCRIPTS.join(", ")}`;
       args = rest.slice(1);
     } else if (!PROGRAMS.has(program)) return `"${program}" is not one of the programs this bot runs`;
-    const writes = WRITERS.has(program);
+    const writes = WRITERS.has(program) || own;
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (SCHEME.test(a)) return "web addresses cannot go in a command; open them with the open_app tool";

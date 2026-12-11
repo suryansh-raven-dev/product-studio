@@ -47,7 +47,9 @@ export const NARRATION_TAIL_MS = 550;
 //   stat       a number that counts up, with a label under it
 //   celebrate  a tick and a small burst where a task completes
 //   compare    an earlier moment (a "snapshot" step) beside the screen as it is now
-export const EFFECTS = { callout: 2400, spotlight: 2400, claim: 2200, stat: 2600, celebrate: 1500, compare: 3200 };
+export const EFFECTS = { callout: 2400, spotlight: 2400, claim: 2200, stat: 2600, celebrate: 1500, compare: 3200, cutaway: 3200 };
+export const CUTAWAY_TYPES = [".jpg", ".jpeg", ".png", ".webp", ".svg"]; // a still picture shown over the screen
+export const CUTAWAY_SHARE = 0.25; // of the footage at most: a demo shows the product, not stock pictures
 export const EFFECT_WORDS = ["text", "label", "before", "after", "prefix", "suffix"]; // what an effect prints, and a translation replaces
 export const EFFECT_MIN_MS = 900; // shorter than this cannot be read
 export const EFFECT_MAX_MS = 8000;
@@ -452,6 +454,8 @@ export function placeProblems(spec, specDir) {
   return out;
 }
 export const MUSIC_TYPES = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i;
+// A Piper voice's name: language_REGION-speaker-quality. Free, and offline once downloaded.
+export const PIPER_VOICE = /^[a-z]{2,3}_[A-Z]{2}-[A-Za-z0-9_]+-(x_low|low|medium|high)$/;
 export const MUSIC_VOLUME = 0.18; // under a voice; the mix also dips it while the voice speaks
 
 // What a shot list must say before anything is voiced or recorded.
@@ -486,6 +490,7 @@ export function specProblems(spec) {
       if (x.do === "stat" && x.from !== undefined && typeof x.from !== "number") out.push(`${where}: "from" is a number (0 when left out)`);
       if (x.do === "stat" && chars(x.label) > STAT_LABEL_MAX) out.push(`${where}: label "${x.label}" is over ${STAT_LABEL_MAX} characters`);
       if (x.do === "compare" && !snaps.has(x.with)) out.push(`${where}: no earlier "snapshot" step is named "${x.with ?? ""}"`);
+      if (x.do === "cutaway" && !CUTAWAY_TYPES.some((t) => String(x.file || "").toLowerCase().endsWith(t))) out.push(`${where}: "file" is a picture beside the shot list (${CUTAWAY_TYPES.join(", ")})`);
       if ([x.text, x.label, x.before, x.after].some((t) => /[–—]/.test(t || ""))) out.push(`${where}: a long dash appears in on-screen text: use a comma, colon or full stop`);
     });
   }

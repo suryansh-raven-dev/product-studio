@@ -19,7 +19,7 @@ export const HELP = [
 
 const MAX_MARKDOWN = 11000;
 
-export function createRouter({ slack, keys, threads, apps, cfg, runTurn, closeBrowser, botToken, fetchImpl }) {
+export function createRouter({ slack, keys, threads, apps, cfg, runTurn, closeBrowser, botToken, fetchImpl, costs }) {
   const live = new Map(); // thread id -> { abort, pending: [] }
   let running = 0;
   const waiting = [];
@@ -66,8 +66,13 @@ export function createRouter({ slack, keys, threads, apps, cfg, runTurn, closeBr
       }
       const current = threads.get(thread.id) || thread;
       const r = await runTurn({ prompt, thread: current, apiKey, apps, cfg, slack, say: (t) => post(current, t), abort: state.abort });
-      if (r.sessionId) threads.put(thread.id, { sessionId: r.sessionId });
-      const cost = r.cost != null ? `This step used $${r.cost.toFixed(2)} on your Claude key.` : null;
+      // What this thread has used since its last finished video is that video's cost.
+      const spent = (current.spent || 0) + (r.cost || 0);
+      const sinceVideo = (current.sinceVideo || 0) + (r.cost || 0);
+      const video = (r.posted || []).includes(".mp4");
+      if (video) costs?.add(sinceVideo);
+      threads.put(thread.id, { ...(r.sessionId ? { sessionId: r.sessionId } : {}), spent, sinceVideo: video ? 0 : sinceVideo });
+      const cost = r.cost != null ? `This step used $${r.cost.toFixed(2)} on your Claude key${spent > r.cost + 0.005 ? `; $${spent.toFixed(2)} so far in this thread` : ""}.` : null;
       if (r.error === "stopped") await note(thread, "Stopped. Tell me what to do next.");
       else if (r.error === "budget") await note(thread, `I stopped at this step's limit of $${cfg.maxUsdPerTurn}. Reply to carry on.`);
       else if (r.error && /401|authentication|invalid x-api-key|api key/i.test(r.error)) {
@@ -83,6 +88,15 @@ export function createRouter({ slack, keys, threads, apps, cfg, runTurn, closeBr
     }
   }
 
+  /** What a video is likely to cost, from what finished videos here really cost. */
+  function estimate() {
+    const cap = `I stop any single step at $${cfg.maxUsdPerTurn}, and show what each step used.`;
+    const past = costs?.summary();
+    if (!past) return `This runs on your own Claude key. Too few videos have been made here to estimate the cost yet. ${cap}`;
+    const money = (n) => `$${n.toFixed(2)}`;
+    return `This runs on your own Claude key. The last ${past.count} videos made here cost ${money(past.low)} to ${money(past.high)} each, typically about ${money(past.typical)}. ${cap}`;
+  }
+
   /** /demo, or a mention outside a thread: a new demo thread under parentTs (or a new post). */
   async function start({ channel, user, text, parentTs }) {
     if (!keys.has(user)) return { ephemeral: { text: "Add your Claude key first.", blocks: keyButton(channel) } };
@@ -96,6 +110,7 @@ export function createRouter({ slack, keys, threads, apps, cfg, runTurn, closeBr
       }
     }
     const thread = open(channel, ts, user);
+    await note(thread, estimate()).catch(() => {});
     turn(thread, firstPrompt({ user, text, apps }));
     return { thread };
   }

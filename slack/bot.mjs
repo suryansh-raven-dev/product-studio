@@ -6,7 +6,7 @@ import { App, LogLevel } from "@slack/bolt";
 import { readFileSync, existsSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { keyStore, threadStore, looksLikeKey } from "./lib/store.mjs";
+import { keyStore, threadStore, costLog, looksLikeKey } from "./lib/store.mjs";
 import { createRouter, keyModal } from "./lib/router.mjs";
 import { runTurn } from "./lib/agent.mjs";
 import { closeBrowser, webAddress } from "./lib/browser.mjs";
@@ -57,7 +57,8 @@ const app = new App({ token: botToken, appToken: need("SLACK_APP_TOKEN"), socket
 const keys = keyStore(join(cfg.dataDir, "keys.json"), need("BOT_SECRET"));
 const threads = threadStore(join(cfg.dataDir, "threads.json"));
 const apps = loadApps();
-const router = createRouter({ slack: app.client, keys, threads, apps, cfg, runTurn, closeBrowser, botToken });
+const costs = costLog(join(cfg.dataDir, "costs.json"));
+const router = createRouter({ slack: app.client, keys, threads, apps, cfg, runTurn, closeBrowser, botToken, costs });
 
 app.command("/demo", async ({ command, ack, respond, client }) => {
   await ack();

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRouter } from "../lib/router.mjs";
-import { keyStore, threadStore } from "../lib/store.mjs";
+import { keyStore, threadStore, costLog } from "../lib/store.mjs";
 
 const KEY = "sk-ant-api03-" + "B".repeat(40);
 const settle = () => new Promise((r) => setTimeout(r, 20));
@@ -24,6 +24,7 @@ function rig({ agent } = {}) {
   };
   const keys = keyStore(join(dataDir, "keys.json"), "s".repeat(40));
   const threads = threadStore(join(dataDir, "threads.json"));
+  const costs = costLog(join(dataDir, "costs.json"));
   const turns = [];
   const runTurn =
     agent ||
@@ -36,9 +37,9 @@ function rig({ agent } = {}) {
   const router = createRouter({
     slack, keys, threads, apps: { harbor: { name: "Harbor", url: "https://harbor.example", session: "sessions/harbor.json" } },
     cfg: { dataDir, maxJobs: 1, maxUsdPerTurn: 10, jobTtlDays: 3 },
-    runTurn, closeBrowser: async (t) => closed.push(t.port), botToken: "xoxb-t",
+    runTurn, closeBrowser: async (t) => closed.push(t.port), botToken: "xoxb-t", costs,
   });
-  return { router, slack, keys, threads, posts, ephemerals, turns, closed, dataDir, done: () => rmSync(dataDir, { recursive: true, force: true }) };
+  return { router, slack, keys, threads, costs, posts, ephemerals, turns, closed, dataDir, done: () => rmSync(dataDir, { recursive: true, force: true }) };
 }
 
 test("without a key, /demo asks for one and starts nothing", async () => {
@@ -65,6 +66,8 @@ test("/demo opens a thread and runs the first turn on the starter's own key", as
   const { thread } = await r.router.command({ channel: "C1", user: "U1", text: "how to create a task" });
   await settle();
   assert.match(r.posts[0].text, /<@U1> is making a demo video: how to create a task/);
+  assert.match(r.posts[1].text, /Too few videos have been made here to estimate/);
+  r.posts.splice(1, 1);
   assert.equal(r.turns[0].apiKey, KEY);
   assert.match(r.turns[0].prompt, /harbor: Harbor, https:\/\/harbor.example \(signed in\)/);
   assert.equal(r.posts[1].thread_ts, thread.ts);
@@ -168,8 +171,31 @@ test("a mention starts a thread under that message, once", async () => {
   assert.equal(r.turns.length, 1);
   assert.match(r.turns[0].prompt, /said: record the search/);
   assert.equal(r.posts[0].thread_ts, "500.1");
+  assert.match(r.posts[0].text, /your own Claude key/);
   await r.router.mention({ channel: "C1", ts: "500.2", thread_ts: "500.1", user: "U1", text: "<@UBOT> again" });
   await settle();
   assert.equal(r.turns.length, 1);
+  r.done();
+});
+
+test("the cost estimate comes from what finished videos here really cost", async () => {
+  const steps = [{ cost: 0.4 }, { cost: 0.6, posted: [".jpg"] }, { cost: 1.0, posted: [".mp4", ".gif"] }, { cost: 0.5, posted: [".mp4"] }];
+  const r = rig({ agent: async () => ({ sessionId: "s", ...steps.shift() }) });
+  r.keys.set("U1", KEY);
+  const { thread } = await r.router.command({ channel: "C1", user: "U1", text: "" });
+  await settle();
+  for (const ts of ["1", "2", "3"]) {
+    await r.router.message({ channel: "C1", thread_ts: thread.ts, ts, user: "U1", text: "go on" });
+    await settle();
+  }
+  assert.ok(r.posts.some((p) => /1\.00 on your Claude key; .2\.00 so far/.test(p.text)));
+  assert.equal(r.threads.get(thread.id).spent, 2.5);
+  assert.equal(r.costs.summary(), null, "two videos are too few to estimate from");
+  r.costs.add(3);
+  assert.deepEqual(r.costs.summary(), { count: 3, low: 0.5, typical: 2, high: 3 });
+  r.posts.length = 0;
+  await r.router.command({ channel: "C2", user: "U1", text: "" });
+  await settle();
+  assert.match(r.posts[1].text, /last 3 videos made here cost .0\.50 to .3\.00 each, typically about .2\.00/);
   r.done();
 });

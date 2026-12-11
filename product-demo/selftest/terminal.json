@@ -1,0 +1,128 @@
+{
+  "name": "terminal-selftest",
+  "cover": {
+    "title": "Start With Acme",
+    "subtitle": "Install it, make a site and build it, in three commands."
+  },
+  "captions": {
+    "style": "bar"
+  },
+  "coverage": [
+    {
+      "what": "Installing the tool",
+      "scene": "install"
+    },
+    {
+      "what": "The install finishing",
+      "scene": "install"
+    },
+    {
+      "what": "Creating a site and the files it writes",
+      "scene": "init"
+    },
+    {
+      "what": "Building the site and where the result goes",
+      "scene": "build"
+    }
+  ],
+  "url": "terminal.html",
+  "ready": "css=#prompt",
+  "scenes": [
+    {
+      "id": "install",
+      "section": "Install",
+      "say": "Install Acme once with one command. It is ready in a few seconds.",
+      "steps": [
+        {
+          "do": "type",
+          "text": "npm install -g acme"
+        },
+        {
+          "do": "key",
+          "key": "Enter"
+        },
+        {
+          "do": "wait",
+          "for": "css=#prompt"
+        },
+        {
+          "do": "focus",
+          "target": "css=#step-1",
+          "pad": 40
+        },
+        {
+          "do": "pause",
+          "ms": 900
+        },
+        {
+          "do": "focus",
+          "wide": true
+        }
+      ]
+    },
+    {
+      "id": "init",
+      "section": "Make A Site",
+      "say": "Then create a site. Acme writes a settings file and a first page.",
+      "steps": [
+        {
+          "do": "type",
+          "text": "acme init my-site"
+        },
+        {
+          "do": "key",
+          "key": "Enter"
+        },
+        {
+          "do": "wait",
+          "for": "css=#prompt"
+        },
+        {
+          "do": "focus",
+          "target": "css=#out-2",
+          "pad": 40
+        },
+        {
+          "do": "pause",
+          "ms": 900
+        },
+        {
+          "do": "focus",
+          "wide": true
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "section": "Build It",
+      "say": "Build it, and the finished site lands in the dist folder.",
+      "steps": [
+        {
+          "do": "type",
+          "text": "acme build"
+        },
+        {
+          "do": "key",
+          "key": "Enter"
+        },
+        {
+          "do": "wait",
+          "for": "css=#done"
+        },
+        {
+          "do": "focus",
+          "target": "css=#step-3",
+          "pad": 40
+        },
+        {
+          "do": "pause",
+          "ms": 900
+        },
+        {
+          "do": "focus",
+          "wide": true
+        }
+      ]
+    }
+  ]
+}

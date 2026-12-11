@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- A free voice that runs offline on any system (Piper): name one in `voice`
+  (`en_GB-cori-high`), or set `DEMO_VOICE_ENGINE=piper`. The voice file downloads once;
+  after that the narration never leaves the machine. Captions follow its own word
+  timings.
+- Cutaway pictures: `{ "do": "cutaway", "file": "media/x.jpg" }` shows a still over the
+  screen for a moment, with its credit in a corner and in `<name>-credits.txt`. Find one
+  in the free libraries with `find.mjs --kind image`. The gate refuses a clip where
+  cutaways take more than a quarter of the footage.
+- Terminal demos: `terminal.mjs` turns a written command-line session into a page that
+  looks like a terminal and plays each command's output when Enter is pressed; the
+  recorder films it like any page (`references/terminal-demo.md`).
+- For a video the person already has (`references/existing-video.md`):
+  `transcribe.py` reads its words offline; `clips.py` suggests stretches that start and
+  end cleanly and cuts the chosen ones into captioned clips in any shape; `dub.py` voices
+  a translation line by line where the original was said, with subtitles;
+  `reference.mjs` measures a video the person likes (cuts, pace, opening) so a new one
+  can follow its structure.
+- Slack bot: before it starts, it says what videos made there have cost (once there are
+  three), and each step's note adds the thread's running total. The server image narrates
+  with Piper, so narration text stays on the server, and carries the new tools.
+
 - Two effects placed back to back no longer count as overlapping: the recorder now holds
   each one for its full length by the timeline's own clock (a timer waking a millisecond
   early made the gate fail now and then).
