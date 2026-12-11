@@ -4,8 +4,8 @@
 //   node record.mjs <demo.json> --work <dir> --port 9333     the signed-in recording browser
 //   node record.mjs <demo.json> --work <dir> --headless       pages that need no sign-in
 // Run narrate.swift first: each scene is held for as long as its narration.
-import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
-import { join, dirname, resolve } from "node:path";
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from "node:fs";
+import { join, dirname, resolve, relative, isAbsolute, extname, basename } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
 import { ease, cropFor, sectionsOf, slideBox, SHAPES, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, EFFECTS, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
 
@@ -454,6 +454,7 @@ async function run(step, where) {
     case "claim":
     case "stat":
     case "celebrate":
+    case "cutaway":
     case "compare": {
       const ms = step.ms ?? EFFECTS[step.do];
       const found = step.target && !step.rect ? await onScreen(step.target, where) : null;
@@ -464,9 +465,12 @@ async function run(step, where) {
       if (step.do === "spotlight") e.pad = step.pad ?? 10;
       if (step.do === "stat") Object.assign(e, { value: step.value, from: step.from ?? 0, prefix: step.prefix || "", suffix: step.suffix || "", label: (step.label || "").trim() });
       if (step.do === "compare") Object.assign(e, { beforeT: snaps[step.with], before: step.before || "Before", after: step.after || "After" });
+      if (step.do === "cutaway") Object.assign(e, cutaway(step.file, where, effects.length));
       effects.push(e);
       // The screen holds while the effect plays, unless the step says to carry on under it.
-      if (step.wait !== false) await sleep(ms);
+      // A timer can wake a millisecond early, which would start the next effect inside this
+      // one: wait on the clock the timeline is measured by.
+      if (step.wait !== false) while (now() < e.t + ms) await sleep(e.t + ms - now());
       break;
     }
     case "scroll": {
@@ -484,6 +488,22 @@ async function run(step, where) {
     default:
       throw new Error(`${where}: unknown step "${step.do}".`);
   }
+}
+
+// A cutaway's picture: it must sit in the shot list's folder, is copied beside the frames
+// for the edit, and carries the credit find.mjs recorded for it (none for the person's own).
+function cutaway(file, where, n) {
+  const full = resolve(specDir, String(file));
+  const rel = relative(specDir, full);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error(`${where}: "${file}" is outside the shot list's folder. Put the picture beside the shot list.`);
+  if (!existsSync(full)) throw new Error(`${where}: there is no picture at ${full}.`);
+  const name = `cutaway-${n + 1}${extname(full).toLowerCase()}`;
+  copyFileSync(full, join(work, "frames", name));
+  let credit = null;
+  try { credit = JSON.parse(readFileSync(join(dirname(full), "credits.json"), "utf8"))[basename(full)]; } catch { /* the person's own picture */ }
+  if (!credit) return { file: name, credit: null };
+  const licence = String(credit.licenceName || "").replace(/ \(.*/, "");
+  return { file: name, credit: `Picture: ${credit.author}, ${licence}`, creditLine: `"${credit.title}" by ${credit.author}, ${licence}${credit.licenceUrl ? ` (${credit.licenceUrl})` : ""}. ${credit.page}`, shareAlike: !!credit.shareAlike };
 }
 
 let failure = null;

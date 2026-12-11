@@ -1,0 +1,12 @@
+{
+  "harbor": {
+    "name": "Harbor",
+    "url": "https://harbor.example/tasks",
+    "session": "sessions/harbor.session.json",
+    "notes": "Record in the Demo workspace; never open Billing."
+  },
+  "docs": {
+    "name": "Public docs",
+    "url": "https://docs.example.com"
+  }
+}

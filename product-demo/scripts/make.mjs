@@ -10,7 +10,7 @@ import { join, dirname, resolve, basename } from "node:path";
 import { tmpdir, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "./lib/cdp.mjs";
-import { specProblems, placeProblems, coverSay, localize, OUTPUTS, MUSIC_VOLUME } from "./lib/timeline.mjs";
+import { specProblems, placeProblems, coverSay, localize, OUTPUTS, MUSIC_VOLUME, PIPER_VOICE } from "./lib/timeline.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
@@ -65,16 +65,17 @@ const step = (label, cmd, argv) => {
 // The voice also reads the cover slide, as a scene of its own ahead of the rest.
 const voiced = join(work, "voiced.json");
 writeFileSync(voiced, JSON.stringify({ ...spec, scenes: [{ id: "cover", say: coverSay(spec.cover) }, ...spec.scenes, ...(spec.closing ? [{ id: "closing", say: coverSay(spec.closing) }] : [])] }));
-// Two voices, one output shape. Siri voices exist only on a Mac; everywhere
-// else, and whenever the shot list names a "...Neural" voice, the Microsoft
-// neural voice is used (through edge-tts, run by uv when present, else python).
-const neural = /Neural$/.test(spec.voice || "") || process.platform !== "darwin";
-if (neural) {
-  const script = join(here, "narrate_edge.py");
-  const has = (cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore" }).status === 0;
-  if (has("uv")) step("voice", "uv", ["run", "--quiet", "--with", "edge-tts==7.4.2", script, voiced, work]);
-  else step("voice", has("python3") ? "python3" : "python", [script, voiced, work]);
-} else step("voice", "swift", [join(here, "narrate.swift"), voiced, work]);
+// Three voices, one output shape. Siri voices exist only on a Mac. A Piper voice
+// (named like en_US-lessac-high, or DEMO_VOICE_ENGINE=piper) is free and offline on every
+// system. Otherwise, off a Mac or for a "...Neural" voice, the Microsoft neural voice is
+// used (through edge-tts). Both Python voices are run by uv when present, else python.
+const has = (cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore" }).status === 0;
+const python = (script, pkg) => (has("uv") ? step("voice", "uv", ["run", "--quiet", "--with", pkg, script, voiced, work]) : step("voice", has("python3") ? "python3" : "python", [script, voiced, work]));
+const named = spec.voice || "";
+const piper = PIPER_VOICE.test(named) || (!named && process.env.DEMO_VOICE_ENGINE === "piper");
+if (piper) python(join(here, "narrate_piper.py"), "piper-tts[alignment]==1.9.0");
+else if (/Neural$/.test(named) || process.platform !== "darwin") python(join(here, "narrate_edge.py"), "edge-tts==7.4.2");
+else step("voice", "swift", [join(here, "narrate.swift"), voiced, work]);
 step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : []), ...(lang ? ["--lang", lang] : [])]);
 step("edit", "node", [join(here, "compose.mjs"), "--work", work, "--out", out, ...(args.fps ? ["--fps", String(args.fps)] : []), ...(args.scale ? ["--scale", String(args.scale)] : []), ...(musicFile ? ["--music", musicFile, "--music-volume", String(whole.music.volume ?? MUSIC_VOLUME)] : [])]);
 step("gate", "node", [join(here, "check.mjs"), "--work", work]);
@@ -82,11 +83,16 @@ step("gate", "node", [join(here, "check.mjs"), "--work", work]);
 // The same recording, in its other forms. Only after the gate has passed.
 const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
 // A borrowed track carries its credit (find.mjs records it beside the file).
+const borrowed = (() => { try { return (JSON.parse(readFileSync(join(work, "timeline.json"), "utf8")).effects || []).filter((e) => e.kind === "cutaway" && e.creditLine); } catch { return []; } })();
+if (borrowed.length && !musicFile) {
+  writeFileSync(beside("-credits.txt"), ["Credits for the pictures in this video. Paste them where the video is posted.", "", ...borrowed.map((e) => e.creditLine), ...(borrowed.some((e) => e.shareAlike) ? ["", "A picture here is share-alike (CC BY-SA): a video that uses it is shared under the same licence."] : [])].join("\n") + "\n");
+  console.log(`\ncredits OK: ${beside("-credits.txt")}`);
+}
 if (musicFile) {
   let credit = null;
   try { credit = JSON.parse(readFileSync(join(dirname(musicFile), "credits.json"), "utf8"))[basename(musicFile)]; } catch { /* the user's own track: nothing to credit */ }
   if (credit) {
-    writeFileSync(beside("-credits.txt"), ["Credit for the music in this video. Paste it where the video is posted.", "", `"${credit.title}" by ${credit.author}, ${String(credit.licenceName).replace(/ \(.*/, "")}${credit.licenceUrl ? ` (${credit.licenceUrl})` : ""}. ${credit.page}`, ...(credit.shareAlike ? ["", "This track is share-alike (CC BY-SA): a video that uses it is shared under the same licence."] : [])].join("\n") + "\n");
+    writeFileSync(beside("-credits.txt"), ["Credit for the music in this video. Paste it where the video is posted.", "", `"${credit.title}" by ${credit.author}, ${String(credit.licenceName).replace(/ \(.*/, "")}${credit.licenceUrl ? ` (${credit.licenceUrl})` : ""}. ${credit.page}`, ...(credit.shareAlike ? ["", "This track is share-alike (CC BY-SA): a video that uses it is shared under the same licence."] : []), ...(borrowed.length ? ["", "Pictures:", ...borrowed.map((e) => e.creditLine)] : []), ...(borrowed.some((e) => e.shareAlike) ? ["", "A picture here is share-alike (CC BY-SA): a video that uses it is shared under the same licence."] : [])].join("\n") + "\n");
     console.log(`\ncredits OK: ${beside("-credits.txt")}`);
   } else console.log("\nmusic: no credit recorded beside the track, so none was written (your own track needs none).");
 }

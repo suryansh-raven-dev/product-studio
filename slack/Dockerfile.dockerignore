@@ -1,0 +1,7 @@
+.git
+examples
+dist
+**/node_modules
+slack/data
+slack/.env
+**/*.session.json

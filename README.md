@@ -131,11 +131,39 @@ need the full skill below. It runs on a computer and in this repository's tests;
 the three chat apps it depends on what each app's sandbox allows, and Gemini's is the
 most limited.
 
+## Use it from Slack
+
+For a team: a bot on a small cloud server, so anyone in a channel can get a video
+without installing anything. Type `/demo how to create a task`. The bot opens a thread,
+asks what it needs, records the app and posts the video there. Or drop a recording, clips
+or screenshots you already have, and it polishes those. Each person's videos run on their
+own Claude key, added once in a private form; the bot says what videos have cost so far
+before it starts, and what each step used. Apps behind a sign-in are set up once by an
+admin with a demo account, so nobody types a password into Slack. Setup and safety:
+[slack/README.md](slack/README.md).
+
+## Already have a video?
+
+The same skill works on a video you already have, on your own machine:
+
+- **Short clips from a long recording.** A webinar or a demo call goes in; it reads the
+  words, suggests stretches that start and end cleanly, and cuts the ones you pick into
+  vertical, square or wide clips with captions.
+- **Dub it into another language.** It reads the words, you (or the agent) translate
+  them, and a new voice speaks each line where the original was said, with translated
+  subtitles.
+- **Make one like this.** Give it a video you like: it measures the pacing (how often it
+  cuts, when the first word comes, how it opens) so your new demo can follow the same
+  structure, never the same words or pictures.
+
+Reading the words runs offline (Whisper, through faster-whisper). How each works:
+[product-demo/references/existing-video.md](product-demo/references/existing-video.md).
+
 ## Contents
 
 0. [What it makes](#what-it-makes)
 1. [Start in two minutes](#start-in-two-minutes)
-2. [Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini)
+2. [Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini), or [from Slack](#use-it-from-slack), or on [a video you already have](#already-have-a-video)
 3. [What you get](#what-you-get)
 4. [What it is built with](#what-it-is-built-with)
 5. [How it is put together](#how-it-is-put-together)
@@ -200,6 +228,8 @@ All 16 caption styles, one after another, each with its number and name (silent)
 | ffmpeg | encodes the video, the GIF and the stills |
 | A Mac's Siri voices | narration made on the computer |
 | edge-tts (through `uv`) | free neural voices on Windows and Linux, and for other languages |
+| Piper (through `uv`) | a free voice that runs offline, on any system |
+| faster-whisper (through `uv`) | reads the words out of a video you already have, offline |
 | Slidev | the slide deck format (only if you present from the deck itself; the PDF needs nothing) |
 
 ## How it is put together
@@ -235,11 +265,16 @@ product-studio/
 │   │   ├── guide.mjs, deck.mjs       the help article and the slide deck
 │   │   ├── styles.mjs                the caption style sheet you pick from
 │   │   ├── browser.mjs               opens the recording browser for sign-in
-│   │   └── narrate.swift, narrate_edge.py   the voices
+│   │   ├── terminal.mjs              a terminal page for command-line demos
+│   │   ├── transcribe.py             reads the words out of a video
+│   │   ├── clips.py, dub.py          short clips, and a dub into another language
+│   │   ├── reference.mjs             measures a video you like
+│   │   └── narrate.swift, narrate_edge.py, narrate_piper.py   the voices
 │   └── selftest/                     a tiny sample page and its shot lists
 ├── examples/                         sample clips, shot lists, a guide, a deck
 ├── CHAT.md                           what an assistant in a chat app reads
 ├── chat/chat_video.py                the chat engine: one Python file
+├── slack/                            the Slack bot (setup in slack/README.md)
 └── dist/product-demo.md              the whole skill as one file
 ```
 
@@ -272,7 +307,7 @@ product-studio/
 | ffmpeg | `brew install ffmpeg` | `winget install ffmpeg` | `sudo apt install ffmpeg` |
 | Chrome, Edge, Brave or Chromium | `brew install --cask google-chrome` (Safari cannot be used) | Edge is already there | `sudo apt install chromium` |
 | Swift (runs the Siri voices) | `xcode-select --install` | not needed | not needed |
-| uv (free neural voices) | `brew install uv`, only for other languages | `winget install astral-sh.uv` | see [uv's install page](https://docs.astral.sh/uv/) |
+| uv (free voices, and the tools for a video you already have) | `brew install uv`, only for other languages, Piper or an existing video | `winget install astral-sh.uv` | see [uv's install page](https://docs.astral.sh/uv/) |
 
 On another Linux, install the same things with its own package manager (`dnf`, `pacman`
 and so on).
@@ -293,6 +328,12 @@ a free neural voice, which needs `uv`.
 | "also in Spanish" | a second clip with its own voice and timing |
 | "like a launch film" | the launch look: product as a floating card, title cards, dissolves |
 | "end on a slide that says where to find it" | a closing slide |
+| "with an offline voice" | a Piper voice: nothing is sent anywhere |
+| "with a picture of a busy team before the product" | a cutaway picture, from your files or a free library, with its credit |
+| "a demo of our command-line tool" | a terminal page that plays the commands and their output |
+| "cut this webinar into clips for LinkedIn" | short square or vertical clips with captions |
+| "dub this video into Spanish" | the same video with a Spanish voice and subtitles |
+| "make it like this video" | a demo with the same pacing and structure as the one you give |
 | "in dark mode" | the product recorded in its dark theme, if it has one |
 
 ## What you get back
@@ -313,6 +354,8 @@ a free neural voice, which needs `uv`.
 | "No Chromium browser found" | install Chrome, Edge or Brave, or set `DEMO_BROWSER` to the browser's program file |
 | "No natural voice installed" (Mac) | install a Siri voice: System Settings, Accessibility, Read & Speak, System voice |
 | "The edge-tts package is missing" | install `uv`, or run `pip install edge-tts==7.4.2` |
+| "Could not download the voice" (Piper) | check the connection; the voice file downloads once |
+| "Some lines are too long to be spoken" (dub) | shorten the lines it lists in the translation and run again |
 | "the voice service did not answer" | check the internet connection and run again |
 | "The shot list is not ready" | each line under it names one thing to fix; the agent fixes it and runs again |
 | A step "never appeared on screen" | the product changed or loaded slowly; the agent walks the step again and corrects it |
@@ -330,7 +373,9 @@ a free neural voice, which needs `uv`.
 
 ## What it cannot do yet
 
-- Desktop and phone apps: it records web products, in a browser.
+- Desktop and phone apps: it records web products, in a browser. (A command-line tool
+  is shown as a written terminal session, not recorded.)
+- Download a video from a video site for you: give it the file.
 - Languages written without spaces (Chinese, Japanese, Thai) and right-to-left languages.
 - Sign in for you: for a product behind a login, you sign in once in the recording
   browser, yourself.
