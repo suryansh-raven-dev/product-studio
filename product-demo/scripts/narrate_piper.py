@@ -2,7 +2,7 @@
 voice file is on the machine, so the narration text never leaves it. Writes one audio
 file per scene plus narration.json, in the same shape narrate.swift writes.
 
-Used when the shot list's "voice" is a Piper voice (say en_US-lessac-high), or when
+Used when the shot list's "voice" is a Piper voice (say en_GB-cori-high), or when
 DEMO_VOICE_ENGINE=piper is set. Run by make.mjs:
     uv run --with piper-tts==1.9.0 narrate_piper.py <demo.json> <workdir>
     python narrate_piper.py <demo.json> <workdir>     (after: pip install piper-tts==1.9.0)
@@ -23,7 +23,10 @@ import sys
 import wave
 from pathlib import Path
 
-DEFAULT_VOICE = "en_US-lessac-high"
+DEFAULT_VOICE = "en_GB-cori-high"
+# Voices whose recordings are in the public domain, so a video may use them for anything.
+# Many other Piper voices are for non-commercial use only: read a voice's model card first.
+FREE_VOICES = {"en_GB-cori-high", "en_GB-cori-medium", "en_US-ljspeech-high", "en_US-ljspeech-medium"}
 VOICE = re.compile(r"[a-z]{2,3}_[A-Z]{2}-[A-Za-z0-9_]+-(x_low|low|medium|high)")
 
 
@@ -114,7 +117,7 @@ def by_sounds(chunk, count):
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "--get":
         if not VOICE.fullmatch(sys.argv[2]):
-            fail(f'"{sys.argv[2]}" is not a Piper voice name (like en_US-lessac-high).', 3)
+            fail(f'"{sys.argv[2]}" is not a Piper voice name (like en_GB-cori-high).', 3)
         print(fetch(sys.argv[2]))
         return
     if len(sys.argv) < 3:
@@ -127,6 +130,8 @@ def main():
         name = DEFAULT_VOICE
     if name.endswith("low"):
         fail(f'"{name}" is a low-quality voice and sounds robotic. Use its medium or high version.', 3)
+    if name not in FREE_VOICES:
+        print(f'note: check the licence of "{name}" on its model card (huggingface.co/rhasspy/piper-voices) before publishing: several Piper voices are for non-commercial use only. Public domain: {", ".join(sorted(FREE_VOICES))}.', file=sys.stderr)
     respell = spec.get("respell") or {}
     model = fetch(name)
     try:
