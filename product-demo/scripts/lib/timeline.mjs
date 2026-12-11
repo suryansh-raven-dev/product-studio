@@ -48,7 +48,7 @@ export const NARRATION_TAIL_MS = 550;
 //   celebrate  a tick and a small burst where a task completes
 //   compare    an earlier moment (a "snapshot" step) beside the screen as it is now
 export const EFFECTS = { callout: 2400, spotlight: 2400, claim: 2200, stat: 2600, celebrate: 1500, compare: 3200, cutaway: 3200 };
-export const CUTAWAY_TYPES = [".jpg", ".jpeg", ".png", ".webp"]; // a still picture shown over the screen
+export const CUTAWAY_TYPES = [".jpg", ".jpeg", ".png", ".webp", ".svg"]; // a still picture shown over the screen
 export const CUTAWAY_SHARE = 0.25; // of the footage at most: a demo shows the product, not stock pictures
 export const EFFECT_WORDS = ["text", "label", "before", "after", "prefix", "suffix"]; // what an effect prints, and a translation replaces
 export const EFFECT_MIN_MS = 900; // shorter than this cannot be read

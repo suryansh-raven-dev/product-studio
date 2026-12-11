@@ -1,144 +1,144 @@
 {
- "name": "selftest-effects",
- "cover": {
-  "title": "Find Any Project",
-  "subtitle": "Search your projects and open one to see its details.",
-  "logo": "logo.svg",
-  "sting": true
- },
- "closing": {
-  "title": "Try It Yourself",
-  "subtitle": "Search is at the top of the project list."
- },
- "captions": {
-  "style": "bar"
- },
- "coverage": [
-  {
-   "what": "Where the search box is",
-   "scene": "search"
+  "name": "selftest-effects",
+  "cover": {
+    "title": "Find Any Project",
+    "subtitle": "Search your projects and open one to see its details.",
+    "logo": "logo.svg",
+    "sting": true
   },
-  {
-   "what": "Typing part of a name",
-   "scene": "search"
+  "closing": {
+    "title": "Try It Yourself",
+    "subtitle": "Search is at the top of the project list."
   },
-  {
-   "what": "The list narrowing to matching projects",
-   "scene": "search"
+  "captions": {
+    "style": "bar"
   },
-  {
-   "what": "Clicking a project row",
-   "scene": "open"
-  },
-  {
-   "what": "The details panel filling in on the right",
-   "scene": "open"
-  },
-  {
-   "what": "How much faster search is than scrolling",
-   "scene": "wrap"
-  }
- ],
- "url": "app.html",
- "ready": "text=Projects",
- "scenes": [
-  {
-   "id": "search",
-   "say": "Start in the project list. Type a few letters into the search box to narrow it down.",
-   "steps": [
+  "coverage": [
     {
-     "do": "focus",
-     "target": "css=#search-wrap",
-     "pad": 90
+      "what": "Where the search box is",
+      "scene": "search"
     },
     {
-     "do": "callout",
-     "target": "css=#search",
-     "text": "Search starts here",
-     "ms": 2000
+      "what": "Typing part of a name",
+      "scene": "search"
     },
     {
-     "do": "type",
-     "target": "css=#search",
-     "text": "Web"
+      "what": "The list narrowing to matching projects",
+      "scene": "search"
     },
     {
-     "do": "focus",
-     "target": "css=#list",
-     "pad": 40
+      "what": "Clicking a project row",
+      "scene": "open"
     },
     {
-     "do": "spotlight",
-     "target": "css=#list",
-     "ms": 1800
+      "what": "The details panel filling in on the right",
+      "scene": "open"
+    },
+    {
+      "what": "How much faster search is than scrolling",
+      "scene": "wrap"
     }
-   ],
-   "section": "Search The Project List"
-  },
-  {
-   "id": "open",
-   "say": "Open the first project, and its details appear on the right: team, status and due date.",
-   "steps": [
+  ],
+  "url": "app.html",
+  "ready": "text=Projects",
+  "scenes": [
     {
-     "do": "snapshot",
-     "as": "before"
+      "id": "search",
+      "say": "Start in the project list. Type a few letters into the search box to narrow it down.",
+      "steps": [
+        {
+          "do": "focus",
+          "target": "css=#search-wrap",
+          "pad": 90
+        },
+        {
+          "do": "callout",
+          "target": "css=#search",
+          "text": "Search starts here",
+          "ms": 2000
+        },
+        {
+          "do": "type",
+          "target": "css=#search",
+          "text": "Web"
+        },
+        {
+          "do": "focus",
+          "target": "css=#list",
+          "pad": 40
+        },
+        {
+          "do": "spotlight",
+          "target": "css=#list",
+          "ms": 1800
+        }
+      ],
+      "section": "Search The Project List"
     },
     {
-     "do": "click",
-     "target": "text=Website Refresh"
+      "id": "open",
+      "say": "Open the first project, and its details appear on the right: team, status and due date.",
+      "steps": [
+        {
+          "do": "snapshot",
+          "as": "before"
+        },
+        {
+          "do": "click",
+          "target": "text=Website Refresh"
+        },
+        {
+          "do": "focus",
+          "target": "css=#details",
+          "pad": 40
+        },
+        {
+          "do": "pause",
+          "ms": 900
+        },
+        {
+          "do": "focus",
+          "wide": true
+        },
+        {
+          "do": "compare",
+          "with": "before",
+          "ms": 3200
+        },
+        {
+          "do": "celebrate",
+          "target": "css=#details",
+          "ms": 1500
+        }
+      ],
+      "section": "Open A Project"
     },
     {
-     "do": "focus",
-     "target": "css=#details",
-     "pad": 40
-    },
-    {
-     "do": "pause",
-     "ms": 900
-    },
-    {
-     "do": "focus",
-     "wide": true
-    },
-    {
-     "do": "compare",
-     "with": "before",
-     "ms": 3200
-    },
-    {
-     "do": "celebrate",
-     "target": "css=#details",
-     "ms": 1500
+      "id": "wrap",
+      "section": "Why It Matters",
+      "say": "Searching is about three times faster than scrolling the whole list.",
+      "steps": [
+        {
+          "do": "cutaway",
+          "file": "media/desk.svg",
+          "ms": 1800
+        },
+        {
+          "do": "stat",
+          "value": 3,
+          "suffix": "x",
+          "label": "faster than scrolling",
+          "ms": 2600
+        },
+        {
+          "do": "claim",
+          "text": "Found in seconds",
+          "ms": 2200
+        }
+      ]
     }
-   ],
-   "section": "Open A Project"
-  },
-  {
-   "id": "wrap",
-   "section": "Why It Matters",
-   "say": "Searching is about three times faster than scrolling the whole list.",
-   "steps": [
-    {
-     "do": "cutaway",
-     "file": "media/desk.jpg",
-     "ms": 1800
-    },
-    {
-     "do": "stat",
-     "value": 3,
-     "suffix": "x",
-     "label": "faster than scrolling",
-     "ms": 2600
-    },
-    {
-     "do": "claim",
-     "text": "Found in seconds",
-     "ms": 2200
-    }
-   ]
-  }
- ],
- "frame": "browser",
- "address": "projects.example",
- "progress": "chapters"
+  ],
+  "frame": "browser",
+  "address": "projects.example",
+  "progress": "chapters"
 }

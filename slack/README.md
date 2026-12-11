@@ -14,13 +14,14 @@ person who asked for it.** Everyone adds their own key once, in a private Slack 
 
 1. In a channel the bot is in, type `/demo how to create a task in Harbor`, or mention
    the bot.
-2. A thread opens. The bot asks only what it still needs to know: which app (or your own
+2. A thread opens. The bot first says what videos made there have cost so far (once
+   three have been made), then asks only what it still needs to know: which app (or your own
    recording), what the viewer should learn, wide, square or vertical, and the caption
    style (it posts the sixteen styles as a picture and you pick a number).
 3. Answer in the thread, or drop your files there.
 4. It posts the plan and then works through it, with an hourglass on your message while it
    works. At the end it posts the video, plus a GIF and thumbnail if you asked for them.
-   Each step shows what it cost on your key.
+   Each step shows what it cost on your key, and what the thread has used so far.
 5. Ask for changes in the thread ("shorter", "change the second line"). Type `stop` to
    interrupt it, and `done` when you are happy: the bot then deletes the thread's files
    and recordings from the server (the video stays in Slack).
@@ -43,6 +44,11 @@ private note saying so.
 - **Your own recording:** dropped into the thread. It gets a cover, steps, zoom,
   headings and captions. It does not get the automatic zoom on every click, because the
   bot did not watch the clicks happen.
+- **A long recording, cut into short clips** ("cut this webinar into clips for
+  LinkedIn"), **a video dubbed into another language**, or **a video you like as a model**
+  for a new demo: drop the video in the thread. It cannot download from video sites.
+- **A command-line tool:** shown as a written terminal session, played back and filmed,
+  rather than recorded on the server.
 
 ## Setting it up (admin, about 30 minutes)
 
@@ -104,8 +110,16 @@ docker run -d --name product-studio --restart unless-stopped --env-file slack/.e
 `docker logs -f product-studio` should end with "Product Studio bot is up". After changing
 `apps.json`, restart it with `docker restart product-studio`.
 
-Without Docker, the server needs Node 22+, ffmpeg, Chromium, Python 3 with `pillow` and
-`edge-tts==7.4.2`, and Noto fonts. Then run `npm ci` in `slack/` and `npm start`.
+Without Docker, the server needs Node 22+, ffmpeg, Chromium, Python 3 with `pillow`,
+`edge-tts==7.4.2`, `piper-tts[alignment]==1.9.0` and `faster-whisper==1.2.1`, and Noto
+fonts. Set `DEMO_VOICE_ENGINE=piper` so English narration stays on the server. Then run
+`npm ci` in `slack/` and `npm start`.
+
+The image narrates with a Piper voice (`en_GB-cori-high`, public domain) that it
+downloads while it is built, so English narration never leaves the server. A clip in
+another language still uses a Microsoft voice, which sends that narration's text to
+Microsoft. The speech reader's model (Whisper `base`) is downloaded while it is built
+too.
 
 ## Each person's key
 
@@ -114,7 +128,11 @@ Without Docker, the server needs Node 22+, ffmpeg, Chromium, Python 3 with `pill
 - A key is used only for the threads its owner starts. It is stored encrypted (AES-256-GCM)
   and never shown, logged or passed to anything but the agent of its owner's own thread.
 - One step stops itself once it has used `MAX_USD_PER_TURN` (10 dollars by default). A
-  short video usually costs far less. The thread then says what each step used.
+  short video usually costs far less. The thread then says what each step used and what
+  the thread has used so far.
+- Before a new thread starts, the bot says what the last videos made on this server cost
+  (lowest, highest and typical, from the last 50), once there are three. It keeps only
+  those amounts (`costs.json` in the data folder), never who made them.
 - A key the API refuses is reported in the thread, with a button to add a new one.
 - The bot ignores any `ANTHROPIC_API_KEY` set on the server, so nobody's video ever runs
   on a shared key by mistake.

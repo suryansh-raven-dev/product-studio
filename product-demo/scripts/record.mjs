@@ -503,7 +503,7 @@ function cutaway(file, where, n) {
   try { credit = JSON.parse(readFileSync(join(dirname(full), "credits.json"), "utf8"))[basename(full)]; } catch { /* the person's own picture */ }
   if (!credit) return { file: name, credit: null };
   const licence = String(credit.licenceName || "").replace(/ \(.*/, "");
-  return { file: name, credit: `Photo: ${credit.author}, ${licence}`, creditLine: `"${credit.title}" by ${credit.author}, ${licence}${credit.licenceUrl ? ` (${credit.licenceUrl})` : ""}. ${credit.page}`, shareAlike: !!credit.shareAlike };
+  return { file: name, credit: `Picture: ${credit.author}, ${licence}`, creditLine: `"${credit.title}" by ${credit.author}, ${licence}${credit.licenceUrl ? ` (${credit.licenceUrl})` : ""}. ${credit.page}`, shareAlike: !!credit.shareAlike };
 }
 
 let failure = null;

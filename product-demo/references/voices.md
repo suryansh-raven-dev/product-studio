@@ -1,15 +1,26 @@
 # Voices and platforms
 
-- **A voice.** Two engines write the same output, so everything after them is identical:
+- **A voice.** Three engines write the same output, so everything after them is identical:
 
   | Voice | Where | Needs | Notes |
   |---|---|---|---|
   | Siri (`narrate.swift`) | macOS only | Swift (Xcode command line tools), one Siri voice installed | offline; nothing leaves the machine |
   | Microsoft neural (`narrate_edge.py`) | Windows, Linux, macOS | `uv`, or Python with `pip install edge-tts==7.4.2`; internet | the voices Edge's Read Aloud uses, through the open-source `edge-tts` package |
+| Piper (`narrate_piper.py`) | Windows, Linux, macOS | `uv`, or Python with `pip install "piper-tts[alignment]==1.9.0"`; internet once, for the voice file | offline; nothing leaves the machine; a little less natural than the other two |
 
   `make.mjs` picks Siri on a Mac and the neural voice everywhere else. A shot list whose
   `voice` ends in `Neural` (say `en-GB-SoniaNeural`) uses the neural voice on a Mac too:
-  do that when Mac and Windows clips must sound the same.
+  do that when Mac and Windows clips must sound the same. A `voice` named like
+  `en_GB-cori-high` is a Piper voice, on any system; with no `voice` named,
+  `DEMO_VOICE_ENGINE=piper` makes Piper the default (the Slack bot's server sets it).
+- **Piper voices.** The first run downloads the voice file once (60 to 110 MB) into
+  `~/.cache/product-demo/piper`, or `DEMO_PIPER_VOICES`. Use a public-domain voice for
+  anything published: `en_GB-cori-high` (the default, British, female) or
+  `en_US-ljspeech-high` (American, female). Many other Piper voices are for
+  non-commercial use only: read a voice's model card on huggingface.co/rhasspy/piper-voices
+  before choosing it. `low` voices sound robotic and are refused. Piper voices are named
+  by language too (`de_DE-...`, `es_ES-...`), so other languages can stay offline, but
+  check each one's licence.
 - **Tell the person before the first neural run:** it is an unofficial route to
   Microsoft's service, it sends the narration text (only the text) to Microsoft, and it
   can stop working until `edge-tts` is updated. Never put anything confidential in

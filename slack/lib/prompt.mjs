@@ -50,8 +50,16 @@ thread's own folder: everything you write goes there, and every video lands in .
 - Every step runs on the person's own Claude key, so do not redo work without reason.
 
 ## Commands on this server
+- Narration: leave "voice" out of an English shot list (the server's offline voice is
+  used); name a Microsoft voice only for another language.
 - One program per command, plain arguments: node with the skill's scripts, python3 with
-  the chat engine, ffmpeg, ffprobe, ls, mkdir, cp, mv. No pipes, no "&&", no variables.
+  the chat engine or the skill's transcribe.py, clips.py and dub.py (never "uv": their
+  packages are installed here), ffmpeg, ffprobe, ls, mkdir, cp, mv. No pipes, no "&&",
+  no variables.
+- A long recording to cut into short clips, a video to dub into another language, or a
+  video they like to model a new one on: follow
+  ${repoDir}/product-demo/references/existing-video.md, with every file in this
+  thread's folder. A command-line product: ${repoDir}/product-demo/references/terminal-demo.md.
 - Always pass --out ./out/<name>.mp4 (and --work ./work/<name> when the skill needs a
   work folder) so nothing leaves this thread's folder.
 - make.mjs can take several minutes: give the Bash call a timeout of 600000.

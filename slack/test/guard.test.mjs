@@ -90,3 +90,25 @@ test("a shot list may only open public pages and the apps an admin set up", () =
   }
   assert.deepEqual(addressesIn({ a: ["//x.test/y", "app.html", { b: "https://z.test" }] }), ["//x.test/y", "https://z.test"]);
 });
+
+test("runs the tools for an existing video only on files in the thread's folder", () => {
+  const scripts = join(repo, "product-demo", "scripts");
+  for (const command of [
+    `python3 ${join(scripts, "transcribe.py")} ./in/talk.mp4 --out ./talk --model small`,
+    `python3 ${join(scripts, "clips.py")} find ./talk/transcript.json --out ./talk --min 20 --max 60`,
+    `python3 ${join(scripts, "clips.py")} cut ./in/talk.mp4 ./talk/candidates.json --pick 1,3 --shape 9:16`,
+    `python3 ${join(scripts, "dub.py")} make ./in/talk.mp4 ./talk/lines.es.json --voice es-ES-ElviraNeural --out ./out/talk.es.mp4`,
+    `node ${join(scripts, "reference.mjs")} ./in/liked.mp4 --out ./ref --transcript ./ref/transcript.json`,
+    `node ${join(scripts, "terminal.mjs")} ./terminal-session.json --out ./terminal.html`,
+  ]) assert.equal(check("Bash", { command }), null, command);
+  for (const command of [
+    `python3 ${join(scripts, "narrate_edge.py")} ./a.json ./work`,
+    `python3 ${join(scripts, "clips.py")} cut ${join(repo, "examples", "harbor", "app.html")} ./talk/candidates.json --pick 1`,
+    `python3 ${join(scripts, "clips.py")} cut ./in/talk.mp4 /srv/studio/jobs/other/candidates.json --pick 1`,
+    `python3 ${join(scripts, "transcribe.py")} ./in/talk.mp4 --out /srv/studio/keys`,
+    `python3 ${join(scripts, "dub.py")} make ./in/talk.mp4 ./talk/lines.es.json --voice x --font /etc/fonts/a.ttf`,
+    `node ${join(scripts, "reference.mjs")} /etc/passwd --out ./ref`,
+    `node ${join(scripts, "terminal.mjs")} ./terminal-session.json --out ${join(repo, "product-demo", "terminal.html")}`,
+    "uv run --with pillow clips.py find ./t.json --out ./talk",
+  ]) assert.notEqual(check("Bash", { command }), null, command);
+});

@@ -4,7 +4,7 @@
 // looks the same in the sheet a person picks from as in the clip they get.
 import { createServer } from "node:http";
 import { createReadStream, existsSync } from "node:fs";
-import { join, normalize, sep } from "node:path";
+import { join, normalize, sep, extname } from "node:path";
 import { once } from "node:events";
 import { launch, connect, shutdown } from "./cdp.mjs";
 
@@ -86,7 +86,15 @@ const presence = (p) => Math.min(easeOut(p / 0.12), p > 0.86 ? clamp01((1 - p) /
 const pop = (p) => { const q = clamp01(p) - 1; return 1 + 2.70158 * q * q * q + 1.70158 * q * q; };
 const bitmaps = {};
 async function bitmap(name) {
-  if (!bitmaps[name]) bitmaps[name] = await createImageBitmap(await (await fetch("/frames/" + name)).blob());
+  if (bitmaps[name]) return bitmaps[name];
+  if (/\.svg$/i.test(name)) { // a drawing is decoded as an image element (it cannot run scripts there)
+    const img = new Image();
+    img.src = "/frames/" + name;
+    await img.decode();
+    if (!img.width || !img.height) throw new Error(name + " has no size: give the svg a width and height");
+    return (bitmaps[name] = img);
+  }
+  bitmaps[name] = await createImageBitmap(await (await fetch("/frames/" + name)).blob());
   return bitmaps[name];
 }
 
@@ -695,7 +703,7 @@ export async function openStage({ work, vw, vh, frame, bg = "rgb(244, 246, 249)"
     if (path === "/") return res.writeHead(200, { "content-type": "text/html" }).end(page);
     const file = normalize(join(work, path));
     if (!file.startsWith(join(work, "frames") + sep) || !existsSync(file)) return res.writeHead(404).end();
-    res.writeHead(200, { "content-type": "image/jpeg" });
+    res.writeHead(200, { "content-type": { ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml" }[extname(file).toLowerCase()] || "image/jpeg" });
     createReadStream(file).pipe(res);
   });
   server.listen(0, "127.0.0.1");

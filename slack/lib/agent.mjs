@@ -96,7 +96,7 @@ function studioTools({ thread, apps, dataDir, slack, posted }) {
 
 /** The environment the agent runs with: never the bot's own Slack tokens or secret. */
 export function agentEnv({ apiKey, jobDir }) {
-  const keep = ["PATH", "HOME", "LANG", "LC_ALL", "DEMO_BROWSER", "TZ", "NODE_OPTIONS"];
+  const keep = ["PATH", "HOME", "LANG", "LC_ALL", "DEMO_BROWSER", "TZ", "NODE_OPTIONS", "DEMO_VOICE_ENGINE", "DEMO_PIPER_VOICES", "DEMO_WHISPER_MODELS"];
   const env = Object.fromEntries(keep.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
   const tmp = join(jobDir, "tmp");
   mkdirSync(tmp, { recursive: true });

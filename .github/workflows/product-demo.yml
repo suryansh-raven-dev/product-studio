@@ -20,7 +20,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,13 +63,49 @@ jobs:
           node product-demo/scripts/make.mjs product-demo/selftest/launch-tmp.json --headless --work work-la --out launch-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "launch look failed" }
           Remove-Item product-demo/selftest/launch-tmp.json
-      - name: Motion graphics (callout, spotlight, compare, stat, claim, tick, window bar, progress, logo sting)
+      - name: Motion graphics (callout, spotlight, compare, stat, claim, tick, cutaway, window bar, progress, logo sting)
         shell: pwsh
         run: |
           node product-demo/scripts/make.mjs product-demo/selftest/effects.json --headless --work work-fx --out effects-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the clip with motion graphics failed" }
           node product-demo/scripts/make.mjs product-demo/selftest/effects.json --headless --shape vertical --work work-fxv --out effects-vertical-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the vertical clip with motion graphics failed" }
+      - name: A terminal demo (a written command-line session, played and filmed)
+        shell: pwsh
+        run: |
+          node product-demo/scripts/terminal.mjs product-demo/selftest/terminal-session.json --out product-demo/selftest/terminal.html
+          if ($LASTEXITCODE -ne 0) { throw "the terminal page failed" }
+          git diff --exit-code product-demo/selftest/terminal.html
+          if ($LASTEXITCODE -ne 0) { throw "selftest/terminal.html is stale: run terminal.mjs on terminal-session.json" }
+          node product-demo/scripts/make.mjs product-demo/selftest/terminal.json --headless --work work-term --out terminal-${{ runner.os }}.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the terminal demo failed" }
+      - name: The offline voice (Piper)
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          $env:DEMO_VOICE_ENGINE = "piper"
+          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --work work-piper --out piper-${{ runner.os }}.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the clip with the offline voice failed" }
+      - name: A video the person already has (read its words, clips, a dub, a reference)
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          $s = "product-demo/scripts"
+          uv run --quiet --with faster-whisper==1.2.1 "$s/transcribe.py" effects-${{ runner.os }}.mp4 --out work-old
+          if ($LASTEXITCODE -ne 0) { throw "reading the words failed" }
+          uv run --quiet --with pillow==12.3.0 "$s/clips.py" find work-old/transcript.json --out work-old --min 8 --max 20 --count 3
+          if ($LASTEXITCODE -ne 0) { throw "finding clips failed" }
+          uv run --quiet --with pillow==12.3.0 "$s/clips.py" cut effects-${{ runner.os }}.mp4 work-old/candidates.json --pick 1 --shape 9:16
+          if ($LASTEXITCODE -ne 0) { throw "cutting a clip failed" }
+          uv run --quiet --with pillow==12.3.0 "$s/dub.py" lines work-old/transcript.json --out work-old
+          if ($LASTEXITCODE -ne 0) { throw "the dub's lines failed" }
+          $l = Get-Content work-old/lines.json -Raw | ConvertFrom-Json
+          foreach ($r in $l.lines) { $r.say = $r.text }
+          $l | ConvertTo-Json -Depth 10 | Set-Content work-old/lines.en.json
+          uv run --quiet --with pillow==12.3.0 "$s/dub.py" make effects-${{ runner.os }}.mp4 work-old/lines.en.json --voice en-US-AriaNeural --captions burn --out work-old/dubbed.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the dub failed" }
+          node "$s/reference.mjs" effects-${{ runner.os }}.mp4 --out work-old/ref --transcript work-old/transcript.json
+          if ($LASTEXITCODE -ne 0) { throw "measuring a reference video failed" }
       - name: A slide deck, built by the slide tool itself
         shell: pwsh
         run: |
