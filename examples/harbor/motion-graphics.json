@@ -1,0 +1,58 @@
+{
+  "name": "motion-graphics",
+  "cover": { "title": "Create A Task", "subtitle": "Three fields and one click, shown with motion graphics.", "sting": true },
+  "closing": { "title": "That Is It", "subtitle": "New Task is always in the top right corner." },
+  "captions": { "style": "bar" },
+  "frame": "browser",
+  "address": "harbor.example",
+  "progress": "chapters",
+  "outputs": ["video", "gif"],
+  "coverage": [
+    { "what": "Where New Task lives", "scene": "open" },
+    { "what": "The dialog opening", "scene": "open" },
+    { "what": "Typing the title", "scene": "fill" },
+    { "what": "Choosing an owner", "scene": "fill" },
+    { "what": "Typing a due date", "scene": "fill" },
+    { "what": "Pressing Create Task", "scene": "done" },
+    { "what": "The list before and after", "scene": "done" },
+    { "what": "The new task at the top of the list", "scene": "done" },
+    { "what": "How little the form asks for", "scene": "wrap" }
+  ],
+  "url": "app.html",
+  "ready": "text=All Tasks",
+  "scenes": [
+    { "id": "open", "section": "Start A New Task",
+      "say": "New Task sits in the top right corner. Press it to open a short form.",
+      "steps": [
+        { "do": "snapshot", "as": "before" },
+        { "do": "focus", "target": "css=#new", "pad": 220 },
+        { "do": "callout", "target": "css=#new", "text": "Start here", "ms": 1800 },
+        { "do": "click", "target": "css=#new" },
+        { "do": "wait", "for": "css=.shade.open .dialog" },
+        { "do": "focus", "target": "css=.dialog", "pad": 60 }
+      ] },
+    { "id": "fill", "section": "Fill In The Details",
+      "say": "Type a title, choose who owns it, and add a due date.",
+      "steps": [
+        { "do": "type", "target": "css=#t-title", "text": "Book venue for launch" },
+        { "do": "select", "target": "css=#t-owner", "value": "Chen" },
+        { "do": "type", "target": "css=#t-due", "text": "21 Mar" }
+      ] },
+    { "id": "done", "section": "Create It",
+      "say": "Press Create Task, and the task appears at the top of your list.",
+      "steps": [
+        { "do": "click", "target": "css=#create" },
+        { "do": "wait", "for": "css=.toast.show" },
+        { "do": "focus", "wide": true },
+        { "do": "compare", "with": "before", "ms": 3200 },
+        { "do": "spotlight", "target": "css=#rows tr", "ms": 2000 },
+        { "do": "celebrate", "target": "css=#rows tr td", "ms": 1500 }
+      ] },
+    { "id": "wrap", "section": "Why It Helps",
+      "say": "Three fields and one click, and the work is on the list.",
+      "steps": [
+        { "do": "stat", "value": 3, "label": "fields to fill in", "ms": 2400 },
+        { "do": "claim", "text": "One click to create", "ms": 2200 }
+      ] }
+  ]
+}

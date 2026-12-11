@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- A sample clip of the motion graphics, with its shot list and a GIF, in
+  `examples/harbor`; the README shows it.
+
 ## 1.9.0
 
 - Motion graphics, each only when the shot list asks for it. As steps: `callout` (a ring

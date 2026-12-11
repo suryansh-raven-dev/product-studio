@@ -38,6 +38,14 @@ Hoppscotch is not affiliated with this project.
 
 https://github.com/user-attachments/assets/982d2a04-2207-443b-bd68-e8e8e5f59e2e
 
+**With motion graphics:** creating a task in the sample app that ships with this
+repository. A logo sting, a labelled ring, a before and after, a spotlight, a success
+tick, a counting number and a few large words, inside a browser window bar with a
+progress line. [Clip with sound](examples/harbor/clips/motion-graphics.mp4).
+[Shot list](examples/harbor/motion-graphics.json).
+
+![Motion graphics in a demo: a callout, a before and after, a spotlight, a tick, a number and a claim](examples/harbor/clips/motion-graphics.gif)
+
 **Square, for social feeds:** finding an article on [Wikipedia](https://www.wikipedia.org),
 recorded on the live site, then jumping to a section and switching to dark. The same run
 also wrote this [help article](examples/wikipedia/guide/guide.md) and this
@@ -163,8 +171,9 @@ most limited.
 - **Motion graphics, when you ask for them.** A labelled ring around a control, a
   spotlight, a few large words, a number that counts up, a before and after, a success
   tick, a browser window bar, a progress line and a logo sting, all drawn in your
-  product's own colour ([the list](product-demo/references/motion-graphics.md)). Camera
-  moves carry motion blur.
+  product's own colour ([the list](product-demo/references/motion-graphics.md),
+  [sample clip](examples/harbor/clips/motion-graphics.mp4)). Camera moves carry motion
+  blur.
 - **A slide deck** to present at your own pace: one slide per step with a looping cut of
   that moment, your narration as speaker notes, and a PDF copy to send
   ([sample PDF](examples/harbor/create-a-task-deck/deck.pdf),
