@@ -1,0 +1,33 @@
+{
+  "title": "acme: getting started",
+  "prompt": "$",
+  "commands": [
+    {
+      "run": "npm install -g acme",
+      "output": [
+        "# fetching acme 2.4.0",
+        "added 38 packages in 3s",
+        "+ acme is ready"
+      ],
+      "ms": 900
+    },
+    {
+      "run": "acme init my-site",
+      "output": [
+        "Creating my-site ...",
+        "+ wrote acme.config.json",
+        "+ wrote pages/index.md"
+      ],
+      "ms": 700
+    },
+    {
+      "run": "acme build",
+      "output": [
+        "Building 1 page ...",
+        "+ built in 0.4s",
+        "# output in my-site/dist"
+      ],
+      "ms": 800
+    }
+  ]
+}
