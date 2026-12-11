@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Two effects placed back to back no longer count as overlapping: the recorder now holds
+  each one for its full length by the timeline's own clock (a timer waking a millisecond
+  early made the gate fail now and then).
+
 - A Slack bot (`slack/`): `/demo` opens a thread where the bot asks what to make, records
   the app with the Product Demo skill and posts the video, or polishes a recording, clips
   or screenshots dropped into the thread. It runs on a small cloud server (Docker, Socket

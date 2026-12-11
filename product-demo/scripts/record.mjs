@@ -466,7 +466,9 @@ async function run(step, where) {
       if (step.do === "compare") Object.assign(e, { beforeT: snaps[step.with], before: step.before || "Before", after: step.after || "After" });
       effects.push(e);
       // The screen holds while the effect plays, unless the step says to carry on under it.
-      if (step.wait !== false) await sleep(ms);
+      // A timer can wake a millisecond early, which would start the next effect inside this
+      // one: wait on the clock the timeline is measured by.
+      if (step.wait !== false) while (now() < e.t + ms) await sleep(e.t + ms - now());
       break;
     }
     case "scroll": {
