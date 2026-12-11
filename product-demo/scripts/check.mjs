@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { parseArgs } from "./lib/cdp.mjs";
-import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay, frameFor, cardShare, CARD_SHARE_MIN, effectOnCamera, EFFECTS, liftAt } from "./lib/timeline.mjs";
+import { cameraAt, specProblems, CAPTION_STYLES, coverReadMs, coverSpokenMs, MIN_ZOOM, MAX_ZOOM, CAPTION_MAX, CAPTION_WIDTH, COVER_FADE_MS, COVER_LEAD_MS, COVER_TITLE_WEIGHT, coverSay, frameFor, cardShare, CARD_SHARE_MIN, effectOnCamera, EFFECTS, liftAt, CUTAWAY_SHARE } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work) {
@@ -153,9 +153,17 @@ if (fx.length) {
   const late = fx.filter((e) => e.t + e.ms > timeline.total + 1);
   add("effects", !late.length, late.length ? `${late[0].kind} runs past the end of the recording: ${late[0].where}` : "every effect finishes inside the recording");
   // Two sets of words over the screen at once cannot both be read.
-  const wordy = fx.filter((e) => e.kind === "claim" || e.kind === "stat" || e.kind === "compare");
+  const wordy = fx.filter((e) => e.kind === "claim" || e.kind === "stat" || e.kind === "compare" || e.kind === "cutaway");
   const clash = wordy.find((e, i) => wordy.some((o, j) => j > i && o.t < e.t + e.ms && e.t < o.t + o.ms));
   add("effects", !clash, clash ? `two full-screen effects overlap at ${sec(clash.t)}: ${clash.where}` : "full-screen effects never overlap");
+  // A demo shows the product: borrowed pictures may only take a small part of it.
+  const cuts = fx.filter((e) => e.kind === "cutaway");
+  if (cuts.length) {
+    const share = cuts.reduce((n, e) => n + e.ms, 0) / timeline.total;
+    add("effects", share <= CUTAWAY_SHARE, `cutaway pictures take ${Math.round(share * 100)}% of the footage (limit ${CUTAWAY_SHARE * 100}%: the rest shows the product)`);
+    const lost = cuts.filter((e) => !existsSync(join(work, "frames", e.file || "-")));
+    add("effects", !lost.length, lost.length ? `the picture for a cutaway is missing: ${lost[0].where}` : `every cutaway has its picture${cuts.some((e) => e.credit) ? ", with its credit on screen" : ""}`);
+  }
   // In the launch look a detail lifted out of the screen stands in front of it: a spotlight
   // or a compare drawn on the screen behind would not be seen.
   if (timeline.look === "launch") {
