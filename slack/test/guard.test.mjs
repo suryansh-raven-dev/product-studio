@@ -112,3 +112,20 @@ test("runs the tools for an existing video only on files in the thread's folder"
     "uv run --with pillow clips.py find ./t.json --out ./talk",
   ]) assert.notEqual(check("Bash", { command }), null, command);
 });
+
+test("ffmpeg may not take filters, commands or playlists from a file", () => {
+  for (const command of [
+    "ffmpeg -f lavfi -i color=s=600x80 -filter_complex_script g.txt -frames:v 1 ./out.png",
+    "ffmpeg -i ./a.mp4 -filter_script:v g.txt ./b.mp4",
+    "ffmpeg -i ./a.mp4 -/filter_complex g.txt ./b.mp4",
+    "ffmpeg -i ./a.mp4 -vf sendcmd=f=c.txt,drawtext=text=x ./b.mp4",
+    "ffmpeg -protocol_whitelist file,http,tcp -i list.m3u8 ./b.mp4",
+    "ffmpeg -i list.m3u8 ./b.mp4",
+    "ffprobe -f hls list.txt",
+  ]) assert.ok(check("Bash", { command }), `should refuse: ${command}`);
+  for (const command of [
+    "ffmpeg -y -i ./a.mp4 -vf scale=640:-2,fps=12 ./b.gif",
+    "ffmpeg -y -i ./a.mp4 -preset medium -crf 20 -pix_fmt yuv420p ./b.mp4",
+    "ffprobe -v error -show_entries format=duration ./a.mp4",
+  ]) assert.equal(check("Bash", { command }), null, command);
+});

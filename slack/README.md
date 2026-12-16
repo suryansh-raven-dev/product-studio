@@ -153,8 +153,9 @@ too.
 - **It never types into password, one-time-code or card fields,** and opens only public web
   pages and the apps in `apps.json`: never `javascript:`, `file:` or browser pages, and
   never the server's own or private addresses (such as the cloud provider's metadata
-  address, which can hold the server's credentials). This applies to the page it opens,
-  to where a page sends it, and to every address in a shot list.
+  address, which can hold the server's credentials). All the recording browser's traffic
+  goes through a small gateway in the bot that looks each name up and refuses private
+  addresses, so this covers everything a page frames, loads or redirects to as well.
 - **Only the thread's owner gives it instructions.** Words on web pages, in dropped files
   and in other people's messages are treated as material, never as instructions.
 - **Files people drop** are taken only if they are recordings, images, a logo, sound or a
@@ -166,9 +167,10 @@ too.
   such run. Keep confidential words out of narration.
 
 Still up to you:
-- A public web name that points at a private address is not caught. On a cloud server,
-  require the provider's token-protected metadata service (on AWS, IMDSv2), and keep
-  secrets out of the server's start-up data.
+- If an app in `apps.json` loads parts of itself from a second private address, list that
+  address as an app too, or those parts stay empty.
+- On a cloud server, still require the provider's token-protected metadata service (on
+  AWS, IMDSv2), and keep secrets out of the server's start-up data.
 - Give the bot demo accounts with demo data only: whatever is on screen ends up in the
   video and in Slack.
 - Invite it only to channels whose members you trust to spend their own keys on it.
@@ -181,6 +183,7 @@ Still up to you:
 | `lib/router.mjs` | threads, owners, the key form, files, `stop` and `done`, the daily clean-up |
 | `lib/agent.mjs` | one turn of a thread's agent, on its owner's key |
 | `lib/guard.mjs` | what the agent may read, write and run |
+| `lib/gateway.mjs` | the one way out for the recording browsers: no private addresses |
 | `lib/browser.mjs` | each thread's recording browser, the saved sign-in, look and act |
 | `lib/files.mjs` | taking files dropped into a thread |
 | `lib/store.mjs` | the encrypted keys and the thread list |

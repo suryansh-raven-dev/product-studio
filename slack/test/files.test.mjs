@@ -75,3 +75,8 @@ test("never opens the server's own or private addresses, unless an admin listed 
   assert.ok(mayOpen("http://10.0.0.5:3000/other", apps));
   assert.equal(mayOpen("http://10.0.0.5:4000/", apps), false);
 });
+
+test("other ways to write or name a private address are refused too", () => {
+  for (const h of ["localhost.", "metadata.google.internal.", "[::7f00:1]", "[64:ff9b::a9fe:a9fe]", "[2002:7f00:1::]", "192.0.0.192"]) assert.equal(mayOpen(`http://${h}/`), false, h);
+  for (const h of ["harbor.example.", "[2606:4700::1111]", "[64:ff9b::808:808]"]) assert.ok(mayOpen(`https://${h}/`), h);
+});

@@ -11,6 +11,7 @@ import { createRouter, keyModal } from "./lib/router.mjs";
 import { runTurn } from "./lib/agent.mjs";
 import { closeBrowser, webAddress } from "./lib/browser.mjs";
 import { inside } from "./lib/guard.mjs";
+import { openGateway } from "./lib/gateway.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const need = (name) => {
@@ -57,6 +58,7 @@ const app = new App({ token: botToken, appToken: need("SLACK_APP_TOKEN"), socket
 const keys = keyStore(join(cfg.dataDir, "keys.json"), need("BOT_SECRET"));
 const threads = threadStore(join(cfg.dataDir, "threads.json"));
 const apps = loadApps();
+cfg.gateway = (await openGateway(apps)).url;
 const costs = costLog(join(cfg.dataDir, "costs.json"));
 const router = createRouter({ slack: app.client, keys, threads, apps, cfg, runTurn, closeBrowser, botToken, costs });
 

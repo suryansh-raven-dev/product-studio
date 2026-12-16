@@ -14,7 +14,7 @@ const ok = (text) => ({ content: [{ type: "text", text }] });
 const fail = (text) => ({ content: [{ type: "text", text }], isError: true });
 const brief = (page) => JSON.stringify(page);
 
-function studioTools({ thread, apps, dataDir, slack, posted }) {
+function studioTools({ thread, apps, dataDir, gateway, slack, posted }) {
   const job = thread.jobDir;
   return createSdkMcpServer({
     name: "studio",
@@ -33,6 +33,7 @@ function studioTools({ thread, apps, dataDir, slack, posted }) {
               jobDir: job,
               url: url || a?.url,
               sessionFile: a?.session ? resolve(dataDir, a.session) : null,
+              gateway,
               apps,
             });
             return ok(`Recording browser open on port ${thread.port}.\n${brief(page)}`);
@@ -123,7 +124,7 @@ export async function runTurn({ prompt, thread, apiKey, apps, cfg, slack, say, a
       env: agentEnv({ apiKey, jobDir: thread.jobDir }),
       settingSources: [],
       tools: BUILT_IN_TOOLS,
-      mcpServers: { studio: studioTools({ thread, apps, dataDir: cfg.dataDir, slack, posted }) },
+      mcpServers: { studio: studioTools({ thread, apps, dataDir: cfg.dataDir, gateway: cfg.gateway, slack, posted }) },
       permissionMode: "default",
       canUseTool: async (name, input) => {
         const why = check(name, input);

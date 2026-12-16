@@ -2323,7 +2323,7 @@ await Promise.all(items.map(async (c, i) => {
 }));
 writeFileSync(join(dir, "candidates.json"), JSON.stringify({ query, kind, slug: slug(query), items }, null, 2));
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}audio{width:300px}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}${kind === "music" && /^https:\/\//.test(c.url) ? `<audio controls preload="none" src="${esc(c.url)}"></audio>` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br><a href="${esc(c.page)}">source page</a></p></div>`).join(""));
+writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}audio{width:300px}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}${kind === "music" && /^https:\/\//.test(c.url) ? `<audio controls preload="none" src="${esc(c.url)}"></audio>` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br>${/^https?:\/\//i.test(c.page) ? `<a href="${esc(c.page)}">source page</a>` : "no source page"}</p></div>`).join(""));
 console.log(`${items.length} reusable ${kind === "music" ? "tracks" : kind + "s"} for "${query}". Nothing is taken yet.\n`);
 items.forEach((c, i) => console.log(`${String(i + 1).padStart(2)}. ${c.title}\n    by ${c.author} · ${LICENCE_NAME[c.licence]} · ${c.library}${c.width ? ` · ${c.width} x ${c.height}` : ""}${c.seconds ? ` · ${Math.round(c.seconds)}s` : ""}\n    ${c.page}${c.thumb ? `\n    preview: ${join(dir, c.thumb)}` : ""}`));
 console.log(`\nAll previews on one page: ${join(dir, "picks.html")}\nTo take some: node find.mjs --take "${dir}" --pick 1,3 --out <media folder>`);
@@ -2448,7 +2448,7 @@ async function alive(port) {
 
 // The three anti-throttle flags matter: without them a covered or hidden
 // window runs timers at 1 Hz and every step of the recording crawls.
-export async function launch({ port, profile, headless = false, url = "about:blank", detached = false, size }) {
+export async function launch({ port, profile, headless = false, url = "about:blank", detached = false, size, proxy }) {
   if (await alive(port)) throw new Error(`Port ${port} is already in use; attach to it or pick another.`);
   mkdirSync(profile, { recursive: true });
   const args = [
@@ -2460,6 +2460,8 @@ export async function launch({ port, profile, headless = false, url = "about:bla
     "--disable-renderer-backgrounding",
     "--disable-background-timer-throttling",
     ...(size ? [`--window-size=${size.width},${size.height}`] : []),
+    // Everything the pages load goes through this proxy, this computer's own addresses too.
+    ...(proxy ? [`--proxy-server=${proxy}`, "--proxy-bypass-list=<-loopback>", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] : []),
     ...(headless ? ["--headless=new", "--hide-scrollbars", "--mute-audio"] : []),
     // Small Linux machines and containers give the browser a tiny shared-memory
     // area; drawing full-size frames overflows it and the browser dies mid-run.
@@ -5359,6 +5361,8 @@ if (!specPath || (!args.port && !args.headless)) {
   process.exit(2);
 }
 const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
+// The name becomes a folder: the same rule as make.mjs, so it cannot point elsewhere.
+if (!/^[a-z0-9][a-z0-9-]*$/.test(spec.name || "")) throw new Error('The shot list needs a "name" in lowercase-with-dashes.');
 const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
 const viewport = viewportFor(args.shape || spec.shape || "wide", spec);
 mkdirSync(join(work, "frames"), { recursive: true });
