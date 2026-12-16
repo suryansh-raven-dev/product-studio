@@ -24,6 +24,8 @@ if (!specPath || (!args.port && !args.headless)) {
   process.exit(2);
 }
 const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
+// The name becomes a folder: the same rule as make.mjs, so it cannot point elsewhere.
+if (!/^[a-z0-9][a-z0-9-]*$/.test(spec.name || "")) throw new Error('The shot list needs a "name" in lowercase-with-dashes.');
 const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
 const viewport = viewportFor(args.shape || spec.shape || "wide", spec);
 mkdirSync(join(work, "frames"), { recursive: true });

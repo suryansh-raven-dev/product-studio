@@ -34,7 +34,7 @@ async function alive(port) {
 
 // The three anti-throttle flags matter: without them a covered or hidden
 // window runs timers at 1 Hz and every step of the recording crawls.
-export async function launch({ port, profile, headless = false, url = "about:blank", detached = false, size }) {
+export async function launch({ port, profile, headless = false, url = "about:blank", detached = false, size, proxy }) {
   if (await alive(port)) throw new Error(`Port ${port} is already in use; attach to it or pick another.`);
   mkdirSync(profile, { recursive: true });
   const args = [
@@ -46,6 +46,8 @@ export async function launch({ port, profile, headless = false, url = "about:bla
     "--disable-renderer-backgrounding",
     "--disable-background-timer-throttling",
     ...(size ? [`--window-size=${size.width},${size.height}`] : []),
+    // Everything the pages load goes through this proxy, this computer's own addresses too.
+    ...(proxy ? [`--proxy-server=${proxy}`, "--proxy-bypass-list=<-loopback>", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] : []),
     ...(headless ? ["--headless=new", "--hide-scrollbars", "--mute-audio"] : []),
     // Small Linux machines and containers give the browser a tiny shared-memory
     // area; drawing full-size frames overflows it and the browser dies mid-run.

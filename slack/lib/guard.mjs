@@ -18,6 +18,13 @@ const PROGRAMS = new Set(["ls", "mkdir", "cp", "mv", "ffmpeg", "ffprobe", "du", 
 const WRITERS = new Set(["mkdir", "cp", "mv", "ffmpeg"]);
 const SHELL = /[;&|`$<>\\\n\r*?~{}()!#]/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+// ffmpeg can be told to read its filters, commands or playlists from a file, and what that
+// file names is never checked here: a filter script could draw any file on the server into a
+// picture. So no options that read such a file or widen what ffmpeg opens, and no playlists.
+const FFMPEG_OPTION = /^--?(\/|filter(_complex)?_script\b|protocol_(whitelist|blacklist)\b|allowed_(segment_)?extensions\b|extension_picky\b|enable_drefs\b|use_absolute_path\b|safe\b|[vasf]?pre\b|init_hw_device\b)/i;
+const FFMPEG_FILTER = /\b(a?sendcmd|a?zmq|ladspa|lv2|frei0r(_src)?)\b/i;
+const PLAYLIST = /\.(m3u8?|mpd|ffconcat|ism|sdp)$/i;
+const PLAYLIST_FORMAT = /^(concat|hls|applehttp|dash|imf|sdp|tee)$/i;
 
 export function inside(dir, p) {
   const rel = relative(dir, p);
@@ -94,7 +101,11 @@ export function makeGuard({ jobDir, repoDir, port, mayOpen = () => true, toolPre
       const a = args[i];
       if (SCHEME.test(a)) return "web addresses cannot go in a command; open them with the open_app tool";
       if (a.includes("/") && /[=:]/.test(a)) return `${a}: a path cannot be part of an option or filter here`;
-      if (program === "ffmpeg" && (a === "-safe" || a === "concat")) return "ffmpeg's concat reader is not allowed here";
+      if (program === "ffmpeg" || program === "ffprobe") {
+        if (PLAYLIST_FORMAT.test(a) || PLAYLIST.test(a)) return "ffmpeg's concat and playlist readers are not allowed here";
+        if (FFMPEG_OPTION.test(a)) return `${a} is not allowed here: write the filters in the command itself`;
+        if (FFMPEG_FILTER.test(a)) return "that filter reads its commands from outside the command line and is not allowed here";
+      }
       if (a === "--port" && Number(args[i + 1]) !== port) return `this thread's recording browser is on port ${port}`;
       if ((a === "--out" || a === "--work") && !writable(args[i + 1] ?? "")) return `${a} must point inside this thread's folder`;
       if (a === "--headless") return `record in this thread's browser instead: open it with open_app, then pass --port ${port}`;

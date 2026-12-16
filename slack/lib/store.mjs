@@ -36,7 +36,7 @@ export function keyStore(file, secret) {
     has: (user) => Boolean(f.load()[user]),
     set(user, apiKey) {
       const iv = randomBytes(12);
-      const c = createCipheriv("aes-256-gcm", key, iv);
+      const c = createCipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
       c.setAAD(Buffer.from(user));
       const data = Buffer.concat([c.update(apiKey.trim(), "utf8"), c.final()]);
       const all = f.load();
@@ -46,7 +46,7 @@ export function keyStore(file, secret) {
     get(user) {
       const e = f.load()[user];
       if (!e) return null;
-      const d = createDecipheriv("aes-256-gcm", key, Buffer.from(e.iv, "base64"));
+      const d = createDecipheriv("aes-256-gcm", key, Buffer.from(e.iv, "base64"), { authTagLength: 16 });
       d.setAAD(Buffer.from(user));
       d.setAuthTag(Buffer.from(e.tag, "base64"));
       return Buffer.concat([d.update(Buffer.from(e.data, "base64")), d.final()]).toString("utf8");

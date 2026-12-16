@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Security, for anyone running the Slack bot: ffmpeg may no longer take filters, commands
+  or playlists from a file (one could draw any file the bot can read into a picture). The
+  recording browser's traffic now goes through a gateway in the bot that refuses private
+  addresses however they are written, named, framed or redirected to. The caption style
+  sheet checks the shot list's `name` as the recorder does, so it cannot write outside its
+  work folder.
+
 - A free voice that runs offline on any system (Piper): name one in `voice`
   (`en_GB-cori-high`), or set `DEMO_VOICE_ENGINE=piper`. The voice file downloads once;
   after that the narration never leaves the machine. Captions follow its own word
