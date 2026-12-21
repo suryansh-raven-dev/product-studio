@@ -30,6 +30,14 @@
   voice on a Mac: the person picks one once in System Settings > Accessibility > Read &
   Speak > System voice.
 
+- **An Indian English voice:** `en-IN-PrabhatNeural` (male) at `"rate": 1.1` was picked for
+  real demos; at 1 it is a little slow. `en-IN-NeerjaNeural` is the female one.
+- **Abbreviations and codes.** Neural voices read "SOP" as a word and stumble on "P-101A".
+  Respell them: `"SOP": "S-O-P"`, `"Q&A": "Q-and-A"`, `"P-101A": "P one zero one A"`. The
+  caption keeps the plain spelling. Listen to each before delivery.
+- **The Siri voice on macOS 27** no longer sends the empty last buffer older versions did, so
+  every line waited 90 seconds. `narrate.swift` now also takes the voice's own "finished".
+
 ## Other languages
 
 A language in the shot list's `languages` with no `voice` takes this Microsoft neural

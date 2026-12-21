@@ -75,7 +75,16 @@ func utterance(_ text: String) -> AVSpeechUtterance {
   return u
 }
 
+// A voice says it has finished in one of two ways: an empty last buffer (macOS 26 and
+// before) or only the delegate's word (macOS 27, where waiting for the empty buffer
+// held every line for the full 90 seconds). Either one ends the line.
+final class Finish: NSObject, AVSpeechSynthesizerDelegate {
+  var spoken = false
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { spoken = true }
+}
+let finish = Finish()
 let synth = AVSpeechSynthesizer()
+synth.delegate = finish
 // Returns the clip's length and, for each spoken word, the moment the voice
 // starts it: captions are cut on these marks, so they cannot drift from the audio.
 func render(_ text: String, to url: URL) -> (Double, [[String: Any]]) {
@@ -86,6 +95,7 @@ func render(_ text: String, to url: URL) -> (Double, [[String: Any]]) {
   var frames = 0.0
   var sampleRate = 1.0
   var done = false
+  finish.spoken = false
   synth.write(utterance(text), toBufferCallback: { buffer in
     guard let pcm = buffer as? AVAudioPCMBuffer else { return }
     if pcm.frameLength == 0 { done = true; return }
@@ -101,7 +111,9 @@ func render(_ text: String, to url: URL) -> (Double, [[String: Any]]) {
     for m in markers where m.mark == .word { marks.append((m.byteSampleOffset, m.textRange.location, m.textRange.length)) }
   })
   let deadline = Date().addingTimeInterval(90)
-  while !done && Date() < deadline { RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+  while !done && !finish.spoken && Date() < deadline { RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+  // Sound still on its way when the voice says it has finished is taken in too.
+  if !done { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
   file = nil
   for (offset, location, length) in marks {
     let word = (text as NSString).substring(with: NSRange(location: location, length: length))

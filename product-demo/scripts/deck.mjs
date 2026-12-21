@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { parseArgs, launch, connect, shutdown, sleep } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, frameFor, keyLabel } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, fingerAt, frameFor, keyLabel } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -24,7 +24,7 @@ const video = args.video ? resolve(String(args.video)) : null;
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const edit = existsSync(join(work, "edit.json")) ? JSON.parse(readFileSync(join(work, "edit.json"), "utf8")) : null;
 const { width: vw, height: vh } = timeline.viewport;
-const frame = frameFor("wide", timeline.viewport);
+const frame = frameFor("wide", timeline.viewport, timeline.device === "phone" ? 2 : 1);
 const frames = timeline.frames;
 const fileAt = (t) => {
   let i = 0;
@@ -47,7 +47,8 @@ for (const [i, s] of timeline.scenes.entries()) {
   const bytes = await stage.frame({
     file: fileAt(t),
     crop: cameraAt(timeline, t),
-    cursor: k && k.kind !== "key" ? cursorAt(timeline, t) : null,
+    cursor: k && k.kind !== "key" && timeline.device !== "phone" ? cursorAt(timeline, t) : null,
+    finger: k && k.kind !== "key" && timeline.device === "phone" ? fingerAt(timeline, t) : null,
     keys: k && k.kind === "key" ? [{ label: keyLabel(k.key), p: 0.4 }] : [],
     ripples: k && k.kind !== "key" ? [{ x: k.x, y: k.y, box: k.box || null, p: 0.12 }] : [],
     heading: null, caption: null, cover: null, closing: null,

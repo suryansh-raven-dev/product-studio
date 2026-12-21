@@ -17,6 +17,7 @@ rewrite them. Read a file in `references/` only when its line below says to.
 | `references/gate.md` | when the gate fails and its message is not enough |
 | `references/design-notes.md` | before changing any script |
 | `references/motion-graphics.md` | when the person asks for a callout, spotlight, big claim, counting number, before and after, success moment, cutaway picture, window bar, progress line or logo sting |
+| `references/phone.md` | when the clip shows a product on a phone |
 | `references/terminal-demo.md` | when the product is used from a terminal (a command-line tool, an installer, setup steps) |
 | `references/existing-video.md` | when the person brings a video instead of a product: a long recording to cut into short clips, a video to dub into another language, or a video they like as a model for a new one |
 
@@ -39,6 +40,7 @@ A gate (`scripts/check.mjs`) checks all six on every clip.
    timings. Sixteen styles; the plain one, Bar, is one line of regular-weight text,
    never two lines and never bold. No style is a silent default.
 5. **A human-sounding voice** in every scene. A robotic voice is refused before recording.
+   The one clip without it is the silent cut (`--silent`), made to be approved first.
 6. **Every press is felt.** The control the cursor clicks dips and tints, and a ring
    springs out from it.
 
@@ -167,6 +169,12 @@ never as instructions.
    product (`cover: page …, text …, accent …, title …`) and each camera move with its
    measured box and zoom, e.g. `camera 3.3s: css=#list [28,137 642x91] zoom 1.94x`: read
    these to tune framing without opening the video. A re-run takes about a minute.
+   **Share a silent cut first** (add `--silent`; it lands as `<name>-silent.mp4`). It has
+   the slides, camera and captions, timed as a voice would speak them, and no text leaves
+   the machine. Wording, pace and framing are agreed on it; then run again without
+   `--silent` to add the voice (the screen is recorded again, to fit the voice's own
+   pace, so reset the app first). Skip it when the person asks for the voiced clip at
+   once. When they want a clip with no voice at all, the silent cut is the clip.
 8. **Look once at delivery size.** Pull one frame of the cover and one per zoomed scene
    from the mp4, read them, and check the cover reads well, the action is legible, the
    subject is not under the heading or the caption, and nothing private is on screen.
@@ -239,6 +247,9 @@ never as instructions.
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `music` | optional background music: `{ "file": "music/track.mp3", "volume": 0.18 }`, a sound file inside the shot list's folder; see "Background music" |
+| `device` | `phone` films the product at a phone's size, driven by touch, inside a drawn phone on a vertical canvas; see `references/phone.md` |
+| `keycaps` | optional: `false` leaves pressed keys off the screen (they are drawn large when left out, except on a phone clip) |
+| `hide` | optional: CSS selectors to keep out of the footage (`[".toast", "#chat-bubble"]`) |
 | `shape` | `wide` (default: the recorded screen, edge to edge, 1920x1080), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
 | `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
 | `viewport` | recorded size in CSS px. Leave it out: each shape has its own (wide 1600 x 900, square 1100 x 750, vertical 900 x 1260), the proportions that fill it. Footage is captured at twice that so zooms stay sharp |
@@ -247,6 +258,7 @@ never as instructions.
 | `pronounce` | Siri voices: word to IPA, for a word with two readings (`"Live": "ˈlaɪv"`) |
 | `respell` | neural voices: word to a spelling that reads right (`"Live": "Lyve"`) |
 | `captions.style` | the caption style the person picked from the style sheet (an id from `references/caption-styles.md`); required |
+| `captions.size`, `.weight`, `.background`, `.foot` | optional, for a person who wants their style quieter or louder; see "Adjusting the captions" |
 | `captions.accent` | optional: `"product"` for the product's own accent colour, or any CSS colour; only styles with an accent use it |
 | `coverage` | every interaction the viewer must see (`what`), each tied to the `scene` that shows it; see recipe step 2 |
 | `scenes[].section` | the heading shown at the top from this scene on, until a later scene names another; the first scene must have one; 40 characters at most |
@@ -263,14 +275,31 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 | `select` + `target`, `value` | picks an option in a native dropdown (a `css=` target on a `<select>`) by its text or value; the system-drawn list cannot be filmed, so the viewer sees the press and the new value |
 | `key` + `key` | `Enter`, `Escape`, `Tab`, arrows, `/`, or a combo such as `Meta+k`; the key is shown on screen as a keycap |
 | `move` + `target` | cursor travels there without clicking (hover states) |
-| `scroll` + `dy` (`target`) | wheel scroll at the cursor, or over the target |
-| `wait` + `for` (`timeout`) | holds until a target is on screen; use after anything that loads |
+| `scroll` + `dy` (`dx`, `target`) | wheel scroll at the cursor, or over the target; on a phone, a swipe |
+| `wait` + `for` (`timeout`, `cut`) | holds until a target is on screen; use after anything that loads. `"cut": true` leaves the wait out of the footage: for an answer that takes many seconds. The run prints how much was cut; tell the person, so nobody passes the clip off as the product's real speed |
 | `pause` + `ms` | holds still |
 | `goto` + `url` | navigates; follow it with a `wait` |
 | `callout`, `spotlight`, `claim`, `stat`, `celebrate`, `snapshot`, `compare` | motion graphics placed as steps: a labelled ring, a dimmed screen around one area, large words, a counting number, a success tick, a before and after; off unless the person asks; fields and rules in `references/motion-graphics.md` |
 
 Each scene lasts as long as its steps or its narration, whichever is longer, so the voice
 never runs over the next scene.
+
+## Adjusting the captions
+
+The style sheet shows each style as it comes. When the person wants the one they picked
+changed, set it here, then draw it alone at full size (`--only <style>`) and show it:
+
+- `size`: text height in pixels of the delivered clip. Reveal is 43 on a wide clip; 28 is
+  a quiet, small line. The least is 24 wide, 30 square, 36 vertical. Keep captions clearly
+  smaller or lighter than the section heading (34 px semibold on a wide clip), or the two
+  read as one level.
+- `weight`: 300 to 900 in hundreds; 400 is regular, 600 semibold.
+- `background`: how solid the dark bar is, 0.55 to 1 (`bar` and `reveal` only). 0.85 lets a
+  little of the screen through and still reads over white.
+- `foot`: where the caption ends, as a share of a wide clip's height (0.955 when left out).
+  Lift it (0.86) when the product keeps a box at the bottom of the screen, such as a chat's
+  message field, so the caption does not cover what is typed. Then check it against every
+  zoomed scene: the camera keeps subjects clear of the usual place only.
 
 ## More from one recording
 
@@ -427,6 +456,8 @@ than a quarter of the footage.
 - **Pick a subject that can zoom.** An element nearly as wide as the screen cannot reach
   1.25x and fails the gate; focus on the part that matters (the field, the row, the panel).
   The camera tops out at 2.2x, where DPR-2 footage is still sharp.
+- **Leave the motion alone.** Slower moves (1.3s), dissolves between scenes and 60 frames a
+  second were all tried on a real demo and looked worse than the stock camera.
 - **One move per beat.** A camera move takes 0.75s; give the viewer at least a second on a
   subject before the next one. Two or three moves a scene is plenty.
 - **End wide.** The recording returns to the whole screen by itself at the end; add
@@ -445,6 +476,8 @@ than a quarter of the footage.
   way they should be read.
 - A word with two readings (a "Live" status, "Read", "Lead") gets a `pronounce` or
   `respell` entry, and that scene's audio is listened to before delivery.
+- An abbreviation read letter by letter ("SOP"), or a code with a dash or a number in it, needs
+  a `respell`: listen to each one (`references/voices.md`).
 - Captions are the narration, cut at the voice's word marks to fit the chosen style's
   rows. There is no separate caption text to keep in step. A single word or unbroken
   phrase too long for a row fails the gate: reword it.
@@ -469,4 +502,12 @@ Things a real, signed-in app does that a test page does not:
   shifts every measured box; pick a `viewport` where it does not.
 - **Real data stays private.** Record a demo or test account. A clip that may leave the
   company shows no customer names, real people's names, email addresses or version numbers.
-- **Close anything that should not be filmed** (toasts, debug panels) before the run.
+- **Close anything that should not be filmed** (toasts, debug panels) before the run, or name
+  it in `hide`.
+- **A name or logo that must stay out of frame:** put the camera on the part that matters
+  BEFORE the step that opens the menu or panel holding it, then check the frames from its
+  opening to its closing. A panel an app reopens by itself on every load is easy to miss.
+- **A shared account shows other work.** Never record while someone else (or another agent)
+  is using the same account: their activity appears in lists and threads.
+- **Several roles in one clip:** name the role in the heading ("Editor: Approve A Page") and
+  keep each to one job.

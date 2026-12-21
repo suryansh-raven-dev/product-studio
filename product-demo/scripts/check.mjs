@@ -28,6 +28,8 @@ const edit = need("edit.json");
 // With background music the mixed track is never silent, so every narration is measured on the voice alone.
 const voiceTrack = edit.music ? edit.music.voiceOnly : edit.out;
 const { width: vw, height: vh } = timeline.viewport;
+const silent = timeline.voice === "silent"; // a cut made to be approved before it is voiced
+const phone = timeline.device === "phone";
 
 const rows = [];
 const add = (group, ok, text) => rows.push({ group, ok, text });
@@ -46,9 +48,9 @@ add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (${s
 // A social clip is watched on a phone: a screen card that covers less than
 // half the canvas leaves the product too small to read there.
 if (edit.shape && edit.shape !== "wide") {
-  const share = cardShare(frameFor(edit.shape, timeline.viewport));
+  const share = cardShare(frameFor(edit.shape, timeline.viewport, 1, timeline.device));
   const min = CARD_SHARE_MIN[edit.shape];
-  add("file", share >= min, share >= min ? `the screen fills ${Math.round(share * 100)}% of the ${edit.shape} frame` : `the screen fills only ${Math.round(share * 100)}% of the ${edit.shape} frame (needs ${Math.round(min * 100)}%): record a ${edit.shape === "vertical" ? "taller" : "squarer"} viewport, or leave "viewport" out to take the shape's own`);
+  add("file", share >= min, share >= min ? `the ${phone ? "phone" : "screen"} fills ${Math.round(share * 100)}% of the ${edit.shape} frame` : `the screen fills only ${Math.round(share * 100)}% of the ${edit.shape} frame (needs ${Math.round(min * 100)}%): record a ${edit.shape === "vertical" ? "taller" : "squarer"} viewport, or leave "viewport" out to take the shape's own`);
 }
 
 // ── Cover slide and section headings ────────────────────────────────────────
@@ -64,7 +66,7 @@ const held = edit.offset - stingMs - COVER_FADE_MS;
 const cover = timeline.cover || {};
 add("cover", held + 1 >= coverReadMs(cover) && held + 1 >= coverSpokenMs(cover), `cover holds ${sec(held)}: reading its ${count(cover.title) + count(cover.subtitle)} words takes ${sec(coverReadMs(cover))}, the voice takes ${sec(coverSpokenMs(cover))}`);
 const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String((stingMs + COVER_LEAD_MS) / 1000), "-t", String(cover.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
-add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
+if (!silent) add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
 const st = cover.style;
 add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product${st.logo ? ", with its logo" : ""}: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
 // Every word on a slide is heard: the voice's own word marks are matched,
@@ -79,7 +81,7 @@ const unheard = (id, slide) => {
 for (const [id, slide] of [["cover", timeline.cover], ["closing", timeline.closing]]) {
   if (!slide) continue;
   const missed = unheard(id, slide);
-  add("cover", !missed.length, missed.length ? `the voice skips words on the ${id} slide: ${missed.slice(0, 6).join(", ")}` : `every word on the ${id} slide is read aloud, title and sub-header`);
+  if (!silent) add("cover", !missed.length, missed.length ? `the voice skips words on the ${id} slide: ${missed.slice(0, 6).join(", ")}` : `every word on the ${id} slide is read aloud, title and sub-header`);
 }
 // The closing slide is optional; when there is one it is held and read like the cover.
 const closing = timeline.closing;
@@ -90,7 +92,8 @@ if (closing) {
   const at = (edit.footageEnd + COVER_FADE_MS + COVER_LEAD_MS) / 1000;
   const level = closing.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(at), "-t", String(closing.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1] ?? -91) : -91;
   add("cover", closing.style?.variant === "closing" && closing.style.background !== timeline.cover?.style?.background, closing.style?.variant === "closing" ? `closing slide looks unlike the cover: filled with ${closing.style.background}, text ${closing.style.text}` : "the closing slide was built like the cover: record again");
-  add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
+  if (silent) add("cover", existsSync(join(work, "frames", closing.image || "-")), "the closing slide has its picture");
+  else add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
 }
 add("cover", !!st && st.titleWeight <= COVER_TITLE_WEIGHT, `title weight ${st?.titleWeight ?? "?"} (semibold, ${COVER_TITLE_WEIGHT}, is the heaviest allowed)`);
 if (timeline.look === "launch") {
@@ -136,12 +139,18 @@ const lost = timeline.clicks.filter((k) => {
 });
 add("zoom", lost.length === 0, lost.length ? `click off camera: ${lost.map((k) => k.where).join("; ")}. Focus on its area first` : `all ${timeline.clicks.filter((k) => k.kind === "click").length} clicks happen on camera`);
 const keyed = timeline.clicks.filter((k) => k.kind === "key");
-if (keyed.length) add("press", keyed.every((k) => k.key), `${keyed.length} key press${keyed.length === 1 ? "" : "es"} shown as a keycap: ${keyed.map((k) => k.key).join(", ")}`);
+if (keyed.length) add("press", keyed.every((k) => k.key), `${keyed.length} key press${keyed.length === 1 ? "" : "es"} ${edit.keycaps === false ? "made, not drawn on screen (keycaps are off)" : "shown as a keycap"}: ${keyed.map((k) => k.key).join(", ")}`);
 
 // ── Press highlight ─────────────────────────────────────────────────────────
 const presses = timeline.clicks.filter((k) => k.kind === "click");
 const bare = presses.filter((k) => !k.box || k.box.w < 2 || k.box.h < 2);
 add("press", bare.length === 0, bare.length ? `no control to highlight for: ${bare[0].where}` : `all ${presses.length} clicks highlight the control they press`);
+
+if (phone) {
+  const unseen = presses.filter((k) => !(timeline.touches || []).some(([from, to]) => k.t >= from && k.t <= to));
+  add("press", !unseen.length, unseen.length ? `no fingertip shown for a tap: ${unseen[0].where}` : `filmed on a phone: every tap shows a fingertip (${(timeline.touches || []).length} touches, swipes included)`);
+}
+for (const c of timeline.cuts || []) add("file", true, `${sec(c.ms)} of waiting was cut at ${sec(c.t + edit.offset)}: say so when you hand the clip over`);
 
 // ── Motion graphics ─────────────────────────────────────────────────────────
 // An effect the viewer cannot see, or cannot read in time, is not delivered.
@@ -182,7 +191,7 @@ for (const s of timeline.scenes) {
 }
 // Fit is judged in the chosen style: its row limit, and each row inside the frame.
 const cs = edit.style || {};
-add("captions", !!CAPTION_STYLES[cs.id], CAPTION_STYLES[cs.id] ? `style ${CAPTION_STYLES[cs.id].n} ${cs.name} (${CAPTION_STYLES[cs.id].group})${cs.accent ? `, accent ${cs.accent}` : ""}` : "no caption style was chosen");
+add("captions", !!CAPTION_STYLES[cs.id], CAPTION_STYLES[cs.id] ? `style ${CAPTION_STYLES[cs.id].n} ${cs.name} (${CAPTION_STYLES[cs.id].group})${cs.accent ? `, accent ${cs.accent}` : ""}, text ${cs.px || "?"} px` : "no caption style was chosen");
 const long = edit.captions.filter((c) => c.rows > (cs.lines || 1) || !(c.width <= CAPTION_WIDTH));
 const widest = Math.max(...edit.captions.map((c) => c.width || 9));
 const rowWord = cs.lines === 2 ? "two rows at most" : "a single line";
@@ -207,7 +216,8 @@ add("captions", !!stream("subtitle"), stream("subtitle") ? "subtitle track prese
 
 // ── Voiceover ───────────────────────────────────────────────────────────────
 const natural = /siri|premium|enhanced|Neural$|-(medium|high)$/i.test(timeline.voice || "");
-add("voice", natural, `voice ${timeline.voiceName || "?"} (${timeline.voice || "none"})${natural ? "" : ": a compact voice, sounds robotic"}`);
+if (silent) add("voice", true, "no voice yet: this is the silent cut, for approval before it is voiced");
+else add("voice", natural, `voice ${timeline.voiceName || "?"} (${timeline.voice || "none"})${natural ? "" : ": a compact voice, sounds robotic"}`);
 add("voice", !!stream("audio"), stream("audio") ? `audio track ${stream("audio").codec_name}` : "audio track missing");
 // With background music the mixed track is never silent, so the narration is measured on the
 // voice alone (kept by the edit), and the music is checked against it.
@@ -224,13 +234,13 @@ if (edit.music) {
   const between = quiet ? levelOf(edit.out, quiet.from, quiet.ms) : -91;
   add("music", between > -50, quiet ? `music is heard between the voice's lines (${between.toFixed(0)} dB in the ${sec(quiet.ms)} pause at ${sec(quiet.from)})` : "no pause in the voice long enough to hear the music in");
   const worst = timeline.scenes.map((s) => ({ id: s.id, over: levelOf(edit.out, edit.offset + s.narrationStart, s.audioMs) - levelOf(voiceTrack, edit.offset + s.narrationStart, s.audioMs) })).sort((a, b) => b.over - a.over)[0];
-  add("music", worst.over < 3, `music stays under the voice (at most ${worst.over.toFixed(1)} dB added while it speaks, in scene ${worst.id}; must be under 3)`);
+  if (!silent) add("music", worst.over < 3, `music stays under the voice (at most ${worst.over.toFixed(1)} dB added while it speaks, in scene ${worst.id}; must be under 3)`);
 }
 for (const s of timeline.scenes) {
   const r = spawnSync("ffmpeg", ["-hide_banner", "-ss", String((edit.offset + s.narrationStart) / 1000), "-t", String(s.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
   const mean = Number((r.stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91);
-  add("voice", mean > -40, `scene ${s.id}: narration ${sec(s.audioMs)}, level ${mean.toFixed(0)} dB${mean > -40 ? "" : " (silent)"}`);
-  add("voice", s.end - s.start >= s.audioMs, `scene ${s.id}: narration fits its scene`);
+  if (!silent) add("voice", mean > -40, `scene ${s.id}: narration ${sec(s.audioMs)}, level ${mean.toFixed(0)} dB${mean > -40 ? "" : " (silent)"}`);
+  add("voice", s.end - s.start >= s.audioMs, `scene ${s.id}: ${silent ? "time for the narration" : "narration"} fits its scene`);
 }
 
 let group = "";
@@ -239,5 +249,5 @@ for (const r of rows) {
   console.log(`  ${r.ok ? "ok  " : "FAIL"}  ${r.text}`);
 }
 const failed = rows.filter((r) => !r.ok).length;
-console.log(failed ? `\ngate FAIL: ${failed} problem${failed === 1 ? "" : "s"}. Do not deliver ${edit.out}` : `\ngate PASS: ${edit.out}`);
+console.log(failed ? `\ngate FAIL: ${failed} problem${failed === 1 ? "" : "s"}. Do not deliver ${edit.out}` : `\ngate PASS${silent ? " (silent cut, for approval)" : ""}: ${edit.out}`);
 process.exit(failed ? 1 : 0);

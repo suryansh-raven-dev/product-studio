@@ -15,7 +15,7 @@ import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, viewportFor, localize, safeUrl } from "./lib/timeline.mjs";
+import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, wideScale, viewportFor, localize, safeUrl, shapeFor, dprFor, PHONE_AGENT } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -27,7 +27,9 @@ const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
 // The name becomes a folder: the same rule as make.mjs, so it cannot point elsewhere.
 if (!/^[a-z0-9][a-z0-9-]*$/.test(spec.name || "")) throw new Error('The shot list needs a "name" in lowercase-with-dashes.');
 const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
-const viewport = viewportFor(args.shape || spec.shape || "wide", spec);
+const shape = shapeFor(spec, args.shape);
+const phone = spec.device === "phone";
+const viewport = viewportFor(shape, spec);
 mkdirSync(join(work, "frames"), { recursive: true });
 
 // 1. A still of the product's own screen, to put the captions over.
@@ -35,7 +37,8 @@ const port = Number(args.port || 9400 + Math.floor(Math.random() * 400));
 const child = args.headless ? await launch({ port, profile: join(work, "profile-headless"), headless: true, size: viewport }) : null;
 const cdp = await connect(port);
 await cdp.send("Page.enable");
-await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 2, mobile: false });
+await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: dprFor(spec), mobile: phone });
+if (phone) await cdp.send("Emulation.setUserAgentOverride", { userAgent: PHONE_AGENT, platform: "iPhone" });
 if (spec.url) {
   const url = safeUrl(String(spec.url), dirname(resolve(specPath)));
   if (cdp.url !== url) await cdp.send("Page.navigate", { url });
@@ -46,6 +49,7 @@ writeFileSync(join(work, "frames", "styles-bg.jpg"), Buffer.from(shot.data, "bas
 if (child) await shutdown(cdp, child, join(work, "profile-headless"));
 else {
   await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+  if (phone) await cdp.send("Emulation.setUserAgentOverride", { userAgent: "" }).catch(() => {});
   cdp.close();
 }
 
@@ -55,17 +59,19 @@ const say = spec.scenes?.[0]?.say || "Pick the caption style that suits this cli
 const WORD_MS = 300;
 const words = say.split(/\s+/).filter(Boolean).map((text, i) => ({ text, ms: i * WORD_MS }));
 const sample = { scenes: [{ id: "sample", words, narrationStart: 0, audioMs: words.length * WORD_MS }] };
+// Drawn in the clip's own shape, so the pick is made on what will be delivered.
+const frame = frameFor(shape, viewport, wideScale(viewport), spec.device);
 const ids = Object.keys(CAPTION_STYLES).filter((id) => !args.only || id === args.only);
 if (!ids.length) throw new Error(`Unknown style "${args.only}". Styles: ${Object.keys(CAPTION_STYLES).join(", ")}`);
 const styled = ids.map((id) => {
-  const style = captionStyle({ style: id, accent: spec.captions?.accent }, null);
+  // The sheet shows each style as it comes; one style alone wears the shot list's own size, weight and background.
+  const own = args.only ? spec.captions || {} : { accent: spec.captions?.accent };
+  const style = captionStyle({ ...own, style: id }, null, frame);
   return { id, style, captions: buildCaptions(sample, style) };
 });
 const tag = (st) => `${String(st.n).padStart(2, "0")}  ${st.name}`;
 const base = { file: "styles-bg.jpg", crop: { x: 0, y: 0, w: viewport.width, h: viewport.height }, cursor: null, ripples: [], heading: null, cover: null };
 
-// Drawn in the clip's own shape, so the pick is made on what will be delivered.
-const frame = frameFor(args.shape || spec.shape, viewport);
 const { W, H } = frame;
 const stage = await openStage({ work, vw: viewport.width, vh: viewport.height, frame });
 

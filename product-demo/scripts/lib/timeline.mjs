@@ -221,13 +221,37 @@ export const CAPTION_STYLES = {
   bar: { n: 16, name: "Bar", group: "Plain", lines: 1, max: CAPTION_MAX, size: 1, weight: 400, color: "#ffffff", bg: "pill", mode: "line", pos: "bottom" },
 };
 
+// What a person may change about the style they picked.
+export const CAPTION_BASE = 0.0205; // the plain subtitle's text size, as a share of the frame's unit
+export const CAPTION_PX_MIN = { wide: 24, square: 30, vertical: 36 }; // smaller cannot be read at the size each shape is watched
+export const CAPTION_PX_MAX = 96;
+export const CAPTION_BG_MIN = 0.55; // fainter, and white words are lost over a white screen
+export const CAPTION_FOOT = 0.955; // where a wide clip's caption ends, as a share of the frame's height
+export const CAPTION_FOOT_MIN = 0.5;
+const hasDarkBar = (st) => st.bg === "bar" || st.bg === "pill";
+
 // The style a clip uses: the one its shot list names, with its accent swapped
-// for the product's own (captions.accent "product") or any colour given.
-export function captionStyle(captions, productAccent) {
+// for the product's own (captions.accent "product") or any colour given, and its
+// text size, weight, background and height as the shot list sets them. frame is
+// what sizes are measured against: the clip's own, from frameFor().
+export function captionStyle(captions, productAccent, frame) {
   const base = CAPTION_STYLES[captions?.style];
   if (!base) return null;
   const want = captions.accent === "product" ? productAccent : captions.accent;
-  return { id: captions.style, ...base, ...(want && base.accent ? { accent: want } : {}) };
+  const natural = (frame?.U || WIDE_WIDTH) * CAPTION_BASE * base.size * (frame?.S?.phone ? PHONE.caption : 1);
+  const px = Math.round(captions.size || natural);
+  const max = frame?.S?.phone ? Math.min(base.max, PHONE.captionMax) : base.max;
+  return {
+    id: captions.style,
+    ...base,
+    ...(want && base.accent ? { accent: want } : {}),
+    px,
+    // Larger text takes fewer characters to a row, so a line still fits the frame.
+    max: Math.max(12, Math.round(max * Math.min(1, natural / px))),
+    ...(captions.weight ? { weight: captions.weight, ...(base.weights ? { weights: [captions.weight, captions.weight] } : {}) } : {}),
+    ...(captions.background !== undefined && hasDarkBar(base) ? { bgAlpha: captions.background } : {}),
+    ...(captions.foot ? { foot: captions.foot } : {}),
+  };
 }
 
 const textLen = (ws) => ws.reduce((n, w) => n + w.text.length, 0) + ws.length - 1;
@@ -324,17 +348,48 @@ export const SHAPES = { wide: null, square: { w: 1080, h: 1080, unit: 1.3 }, ver
 // take the proportions of the room between heading and captions, so the card
 // reaches the canvas's side margins instead of floating small in the middle.
 export const VIEWPORTS = { wide: { width: 1600, height: 900 }, square: { width: 1100, height: 750 }, vertical: { width: 900, height: 1260 } };
-export const viewportFor = (shape, spec) => ({ ...(VIEWPORTS[shape] || VIEWPORTS.wide), ...(spec?.viewport || {}) });
+export const viewportFor = (shape, spec) => (spec?.device === "phone" ? { ...PHONE.page } : { ...(VIEWPORTS[shape] || VIEWPORTS.wide), ...(spec?.viewport || {}) });
+// The device a clip is filmed on. None: a desktop browser. "phone": the product at
+// a phone's size, driven by touch, inside a drawn phone on a vertical canvas.
+export const DEVICES = ["phone"];
+// The phone, in its own points: the body, the screen inside it, and the page
+// area between the status bar and the home indicator. caption and unit set its
+// text sizes: at the vertical shape's own, words came out too small beside a phone.
+export const PHONE = { w: 468, h: 984, screen: { x: 14, y: 14, w: 440, h: 956, r: 62 }, status: 62, page: { width: 440, height: 860 }, dpr: 3, unit: 2.86, slide: 2, caption: 0.65, captionMax: 38, top: 200, foot: 180 };
+export const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+export const dprFor = (spec) => (spec?.device === "phone" ? PHONE.dpr : 2);
+// The shape a run delivers. A phone clip is always vertical.
+export function shapeFor(spec, override) {
+  const shape = override || spec?.shape || (spec?.device === "phone" ? "vertical" : "wide");
+  if (!(shape in SHAPES)) throw new Error(`shape "${shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
+  if (spec?.device === "phone" && shape !== "vertical") throw new Error(`"device": "phone" makes a vertical clip: drop the "${shape}" shape.`);
+  return shape;
+}
+// Selectors hidden while filming. A phone never shows a hover tooltip, but the
+// emulated one keeps its pointer where the last tap landed, so they appear there.
+export const hiddenFor = (spec) => [...(spec?.device === "phone" ? ["[role=tooltip]"] : []), ...(spec?.hide || [])];
+const TOUCH_FADE_MS = 180;
+// The fingertip at one moment: where it is and how present (0 to 1), or null.
+export function fingerAt(timeline, t) {
+  const a = Math.max(0, ...(timeline.touches || []).map(([from, to]) => Math.min(1, (t - from) / TOUCH_FADE_MS, (to - t) / TOUCH_FADE_MS)));
+  return a > 0 ? { ...cursorAt(timeline, t), a } : null;
+}
 // A wide clip is delivered 1920 px across whatever width was recorded (footage
 // is captured at twice the viewport, so this never enlarges a pixel).
 export const WIDE_WIDTH = 1920;
 export const wideScale = (viewport, dpr = 2) => Math.min(dpr, WIDE_WIDTH / viewport.width);
 // How much of a social canvas the screen card covers (0 to 1): what the gate
 // judges "fills the frame" by.
-export const cardShare = (frame) => (frame.wide ? 1 : (frame.S.w * frame.S.h) / (frame.W * frame.H));
+export const cardShare = (frame) => { const c = frame.S.phone || frame.S; return frame.wide ? 1 : (c.w * c.h) / (frame.W * frame.H); };
 export const CARD_SHARE_MIN = { square: 0.5, vertical: 0.5 };
-export function frameFor(shape, viewport, scale = 1) {
+export function frameFor(shape, viewport, scale = 1, device = null) {
   const even = (n) => Math.round(n / 2) * 2;
+  if (device === "phone") {
+    const { w: W, h: H } = SHAPES.vertical;
+    const h = H - PHONE.top - PHONE.foot, k = h / PHONE.h, w = PHONE.w * k, x = (W - w) / 2, y = PHONE.top;
+    const page = { x: x + PHONE.screen.x * k, y: y + (PHONE.screen.y + PHONE.status) * k, w: viewport.width * k, h: viewport.height * k, r: 0 };
+    return { shape: "vertical", wide: false, W, H, U: W * PHONE.unit, S: { ...page, phone: { x, y, w, h, k } } };
+  }
   const s = SHAPES[shape];
   if (!s) {
     const W = even(viewport.width * scale);
@@ -359,8 +414,8 @@ export function frameFor(shape, viewport, scale = 1) {
 // Where a slide (cover, closing) is built inside the product's page: a box of
 // the clip's shape that fits the recorded viewport, photographed at the
 // clip's own pixel size.
-export function slideBox(shape, viewport, dpr = 2) {
-  const s = SHAPES[shape];
+export function slideBox(shape, viewport, dpr = 2, device = null) {
+  const s = device === "phone" ? { ...SHAPES.vertical, unit: PHONE.slide } : SHAPES[shape];
   if (!s) return { w: viewport.width, h: viewport.height, unit: viewport.width, scale: 1 };
   let h = viewport.height;
   let w = (h * s.w) / s.h;
@@ -469,6 +524,17 @@ export function specProblems(spec) {
   if (spec.progress !== undefined && !PROGRESS.includes(spec.progress)) out.push(`progress: "${spec.progress}" is not one of: ${PROGRESS.join(", ")}`);
   if (spec.transition !== undefined && !TRANSITIONS.includes(spec.transition)) out.push(`transition: "${spec.transition}" is not one of: ${TRANSITIONS.join(", ")}`);
   if (spec.transition && spec.transition !== "dissolve" && spec.look !== "launch") out.push(`transition "${spec.transition}" is how a title card arrives: it needs "look": "launch"`);
+  if (spec.keycaps !== undefined && typeof spec.keycaps !== "boolean") out.push("keycaps is true or false (true when left out): whether a pressed key is drawn on screen");
+  if (spec.device !== undefined && !DEVICES.includes(spec.device)) out.push(`device: "${spec.device}" is not one of: ${DEVICES.join(", ")}`);
+  if (spec.device === "phone") {
+    if (spec.shape && spec.shape !== "vertical") out.push('device "phone" makes a vertical clip: drop "shape", or set it to "vertical"');
+    if (spec.viewport) out.push('device "phone" has its own screen size: drop "viewport"');
+    if (spec.look && spec.look !== "plain") out.push('device "phone" is filmed in the plain look: drop "look"');
+    if (spec.frame) out.push('device "phone" is already a frame: drop "frame"');
+    for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { if (x.do === "move") out.push(`scene "${s.id}" step ${i + 1} (move): a phone has no pointer to hover with`); });
+  }
+  if (spec.hide !== undefined && !(Array.isArray(spec.hide) && spec.hide.every((h) => typeof h === "string" && h.trim() && !/[{}]/.test(h)))) out.push('hide is a list of CSS selectors to keep out of the footage, such as [".toast"]');
+  for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { const where = `scene "${s.id}" step ${i + 1} (${x.do})`; if (x.cut !== undefined && x.do !== "wait") out.push(`${where}: only a "wait" can be cut`); else if (x.cut !== undefined && typeof x.cut !== "boolean") out.push(`${where}: "cut" is true or false, without quotes`); });
   if (spec.motionBlur !== undefined && typeof spec.motionBlur !== "boolean") out.push("motionBlur is true or false (true when left out)");
   // Motion graphics placed as steps: short words, a readable length, a place to point at.
   const snaps = new Set();
@@ -511,7 +577,7 @@ export function specProblems(spec) {
     const text = [local.cover?.title, local.cover?.subtitle, ...local.scenes.map((s) => s.say)].filter(Boolean).join(" ");
     if (NO_SPACES.test(text)) say("languages written without spaces between words (Chinese, Japanese, Thai) are not supported yet");
     else if (RIGHT_TO_LEFT.test(text)) say("right-to-left languages (Arabic, Hebrew) are not supported yet");
-    else if (!out.some((p) => p.startsWith(`languages.${code}:`))) for (const p of specProblems(local)) if (!/^coverage|^scene ".*" shows nothing|^captions.style|^outputs|^shape/.test(p)) say(p);
+    else if (!out.some((p) => p.startsWith(`languages.${code}:`))) for (const p of specProblems(local)) if (!/^coverage|^scene ".*" shows nothing|^captions\.|^outputs|^shape/.test(p)) say(p);
   }
   const title = words(spec.cover?.title);
   const subtitle = words(spec.cover?.subtitle);
@@ -552,6 +618,17 @@ export function specProblems(spec) {
   // The caption style is a choice the person makes by eye, never a silent default.
   if (!spec.captions?.style) out.push('captions.style is missing: show the person the style sheet (styles.mjs), then write the style they pick');
   else if (!CAPTION_STYLES[spec.captions.style]) out.push(`captions.style "${spec.captions.style}" is not one of: ${Object.keys(CAPTION_STYLES).join(", ")}`);
+  else {
+    const c = spec.captions, st = CAPTION_STYLES[c.style];
+    const num = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi;
+    const least = CAPTION_PX_MIN[spec.device === "phone" ? "vertical" : spec.shape] || CAPTION_PX_MIN.wide;
+    if (c.size !== undefined && !num(c.size, least, CAPTION_PX_MAX)) out.push(`captions.size is the text height in pixels of the delivered clip, from ${least} to ${CAPTION_PX_MAX} for this shape`);
+    if (c.weight !== undefined && !(num(c.weight, 300, 900) && c.weight % 100 === 0)) out.push("captions.weight is 300 to 900 in hundreds (400 is regular, 600 semibold)");
+    if (c.background !== undefined && !hasDarkBar(st)) out.push(`captions.background sets how solid a caption's dark bar is: style "${c.style}" has none (bar and reveal do)`);
+    else if (c.background !== undefined && !num(c.background, CAPTION_BG_MIN, 1)) out.push(`captions.background is between ${CAPTION_BG_MIN} and 1 (1 is solid): fainter than that, words are lost over a white screen`);
+    if (c.foot !== undefined && !num(c.foot, CAPTION_FOOT_MIN, CAPTION_FOOT)) out.push(`captions.foot is where the caption ends, as a share of the frame's height, from ${CAPTION_FOOT_MIN} to ${CAPTION_FOOT}`);
+    else if (c.foot !== undefined && (st.pos !== "bottom" || spec.device || (spec.shape && spec.shape !== "wide"))) out.push("captions.foot lifts a caption that sits at the bottom of a wide clip: this style or shape places its own");
+  }
   const all = [spec.cover?.title, spec.cover?.subtitle, spec.closing?.title, spec.closing?.subtitle, ...(spec.scenes || []).flatMap((s) => [s.section, s.say])].filter(Boolean);
   if (all.some((t) => /[\u2013\u2014]/.test(t))) out.push("a long dash appears in on-screen text: use a comma, colon or full stop");
   return out;

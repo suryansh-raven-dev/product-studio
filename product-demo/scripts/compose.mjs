@@ -10,7 +10,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS, framedFrame, effectsAt, STING_MS, SHUTTER_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS, framedFrame, effectsAt, STING_MS, SHUTTER_MS, fingerAt } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -24,7 +24,8 @@ const fps = Number(args.fps || 30);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
 const launch = timeline.look === "launch";
-const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || wideScale(timeline.viewport, timeline.dpr || 2)));
+const phone = timeline.device === "phone";
+const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || wideScale(timeline.viewport, timeline.dpr || 2)), timeline.device);
 const placed = launch ? launchFrame(whole) : whole;
 // A window bar around the screen, when the shot list asks for one.
 const frame = timeline.frame === "browser" ? framedFrame(placed) : placed;
@@ -34,7 +35,7 @@ const { W, H } = frame;
 // everything recorded shifts later by their length.
 const stingMs = timeline.sting ? STING_MS : 0;
 const offset = stingMs + coverMs(timeline.cover);
-const style = captionStyle(timeline.captions, timeline.cover?.style?.accent);
+const style = captionStyle(timeline.captions, timeline.cover?.style?.accent, frame);
 if (!style) throw new Error("The recording names no caption style. Set captions.style in the shot list and record again.");
 const shift = (c) => ({ ...c, start: c.start + offset, end: c.end + offset, words: c.words.map((w) => ({ ...w, at: w.at + offset })) });
 const captions = buildCaptions(timeline, style).map(shift);
@@ -132,7 +133,8 @@ const ffDone = once(ffmpeg, "close");
 
 const PRESS_MS = 560;
 // A key press has no place on screen, so the key itself is shown: a keycap
-// that drops in over the footage and fades.
+// that drops in over the footage and fades, unless the shot list turns keycaps off.
+const keycaps = timeline.keycaps !== false;
 const KEY_MS = 1300;
 const widths = [];
 for (const c of captions) c.width = +(await stage.call("measureCaption", style, captionAt(c, c.start).rows)).toFixed(3);
@@ -146,6 +148,8 @@ const cuts = timeline.progress === "chapters" ? headings.map((h) => [(h.start - 
 const fileAt = (ms) => { let k = 0; while (k + 1 < frames.length && frames[k + 1].t <= ms) k++; return frames[k].file; };
 const blur = timeline.motionBlur !== false;
 const moved = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs((a.w ?? 0) - (b.w ?? 0));
+// A phone's clock: the time of day it was recorded.
+const clockAt = (t) => { const d = new Date(Number(timeline.startedAt || 0) + t); return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`; };
 let fi = 0;
 for (let i = 0; i < count; i++) {
   const at = (i * 1000) / fps; // time in the delivered clip
@@ -157,8 +161,10 @@ for (let i = 0; i < count; i++) {
   const frame = {
     file: frames[fi].file,
     crop: cameraAt(timeline, t),
-    cursor: live ? cursorAt(timeline, t) : null,
-    keys: live ? timeline.clicks.filter((c) => c.kind === "key" && t >= c.t && t - c.t < KEY_MS).map((c) => ({ label: keyLabel(c.key), p: (t - c.t) / KEY_MS })) : [],
+    cursor: live && !phone ? cursorAt(timeline, t) : null,
+    finger: live && phone ? fingerAt(timeline, t) : null,
+    clock: phone ? clockAt(t) : null,
+    keys: live && keycaps ? timeline.clicks.filter((c) => c.kind === "key" && t >= c.t && t - c.t < KEY_MS).map((c) => ({ label: keyLabel(c.key), p: (t - c.t) / KEY_MS })) : [],
     ripples: live ? timeline.clicks.filter((c) => c.kind !== "key" && t >= c.t && t - c.t < PRESS_MS).map((c) => ({ x: c.x, y: c.y, box: c.box || null, p: (t - c.t) / PRESS_MS })) : [],
     heading: heading ? { text: heading.text, p: Math.min(1, (at - heading.start) / 380) } : null,
     at,
@@ -208,5 +214,5 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, music: music ? { file: music.file, volume: music.volume, gainDb: music.gainDb, voiceOnly } : null, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, stingMs, footageEnd, closingMs, total, card: frame.wide ? null : { x: frame.S.x, y: frame.S.y - (frame.S.bar || 0), w: frame.S.w, h: frame.S.h + (frame.S.bar || 0), W: frame.W }, effects: (timeline.effects || []).length, frame: timeline.frame || null, progress: timeline.progress || null, motionBlur: blur, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, music: music ? { file: music.file, volume: music.volume, gainDb: music.gainDb, voiceOnly } : null, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, stingMs, footageEnd, closingMs, total, card: frame.wide ? null : frame.S.phone ? { x: frame.S.phone.x, y: frame.S.phone.y, w: frame.S.phone.w, h: frame.S.phone.h, W: frame.W } : { x: frame.S.x, y: frame.S.y - (frame.S.bar || 0), w: frame.S.w, h: frame.S.h + (frame.S.bar || 0), W: frame.W }, effects: (timeline.effects || []).length, frame: timeline.frame || null, progress: timeline.progress || null, motionBlur: blur, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null, px: style.px, weight: style.weight ?? null }, device: timeline.device || null, keycaps, captions, headings, look: timeline.look || "plain", palette }));
 console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);
