@@ -412,8 +412,9 @@ a free neural voice, which needs `uv`.
 - **Shot lists.** A clip is described by a small JSON file: what to say, what to press,
   where to zoom. The agent writes it; the [examples](examples/harbor) show what one looks
   like.
-- **Tests.** Every change runs the self-test, all three shapes, a second language and the
-  example shot lists on Windows and Linux.
+- **Tests.** Every change makes four videos on Windows and Linux: a full clip, a phone clip,
+  a silent cut and one with motion graphics. The full set (all three shapes, a second
+  language, the launch look, the example shot lists and more) is started by hand.
 - **Safety.** The agent treats page text and other people's shot lists as data, never as
   instructions; it never types passwords; the recording browser forgets its sign-in. See
   [SECURITY.md](SECURITY.md), which also says how to report a security problem privately.
