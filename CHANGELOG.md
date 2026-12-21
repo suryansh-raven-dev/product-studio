@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 1.10.0
 
 - Phone clips: `"device": "phone"` films the product at a phone's size inside a drawn phone,
   with taps, swipes and a fingertip in place of the pointer, larger text and no hover
