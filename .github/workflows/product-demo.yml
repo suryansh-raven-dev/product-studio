@@ -13,6 +13,9 @@ concurrency:
 # Read-only: the tests need to check out the code and nothing more.
 permissions:
   contents: read
+# Test videos are drawn at 2 pictures a second (--fps 2): about 45 in all, what 1.5 seconds of a
+# finished clip takes. Every check still runs; only the clip from the single-file edition is
+# drawn at full rate, so one shows what a person gets.
 jobs:
   selftest:
     # The full set has its own name, so it never stands in for (or holds up) the required checks.
@@ -51,28 +54,28 @@ jobs:
       - name: Full set, a clip from the folder
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
-        run: node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --work work --out demo-${{ runner.os }}.mp4
+        run: node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --fps 2 --work work --out demo-${{ runner.os }}.mp4
       - name: Full set, square and vertical
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
-          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --shape square --work work-sq --out square-${{ runner.os }}.mp4
-          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --shape vertical --work work-v --out vertical-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --fps 2 --shape square --work work-sq --out square-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --fps 2 --shape vertical --work work-v --out vertical-${{ runner.os }}.mp4
       - name: A phone clip (touch, a swipe, a cut wait) with its GIF, article and thumbnail, and a silent cut
         shell: pwsh
         run: |
-          node product-demo/scripts/make.mjs product-demo/selftest/phone.json --headless --outputs video,thumbnail,gif,guide --work work-ph --out phone-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/phone.json --headless --fps 2 --outputs video,thumbnail,gif,guide --work work-ph --out phone-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the phone clip failed" }
           foreach ($f in "phone-${{ runner.os }}.gif", "phone-${{ runner.os }}-thumbnail.jpg", "phone-${{ runner.os }}-guide/guide.md") { if (-not (Test-Path $f)) { throw "missing $f" } }
           node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('product-demo/selftest/demo.json','utf8'));d.name='selftest-silent';d.keycaps=false;d.captions={style:'reveal',size:28,weight:400,background:0.85,foot:0.86};fs.writeFileSync('product-demo/selftest/silent-tmp.json',JSON.stringify(d))"
-          node product-demo/scripts/make.mjs product-demo/selftest/silent-tmp.json --headless --silent --work work-si --out silent-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/silent-tmp.json --headless --fps 2 --silent --work work-si --out silent-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the silent cut failed" }
           Remove-Item product-demo/selftest/silent-tmp.json
       - name: Full set, another language, with a help article, a GIF and a thumbnail
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
-          node product-demo/scripts/make.mjs product-demo/selftest/languages.json --headless --lang es --work work-l --out lang-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/languages.json --headless --fps 2 --lang es --work work-l --out lang-${{ runner.os }}.mp4
           foreach ($f in "lang-${{ runner.os }}.es.mp4", "lang-${{ runner.os }}.es.gif", "lang-${{ runner.os }}.es-thumbnail.jpg", "lang-${{ runner.os }}.es-guide/guide.md") { if (-not (Test-Path $f)) { throw "missing $f" } }
       - name: Full set, the launch look
         if: github.event_name == 'workflow_dispatch'
@@ -81,19 +84,19 @@ jobs:
           $j = Get-Content product-demo/selftest/demo.json -Raw | ConvertFrom-Json
           $j | Add-Member -NotePropertyName look -NotePropertyValue launch
           $j | ConvertTo-Json -Depth 20 | Set-Content product-demo/selftest/launch-tmp.json
-          node product-demo/scripts/make.mjs product-demo/selftest/launch-tmp.json --headless --work work-la --out launch-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/launch-tmp.json --headless --fps 2 --work work-la --out launch-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "launch look failed" }
           Remove-Item product-demo/selftest/launch-tmp.json
       - name: Motion graphics (callout, spotlight, compare, stat, claim, tick, cutaway, window bar, progress, logo sting)
         shell: pwsh
         run: |
-          node product-demo/scripts/make.mjs product-demo/selftest/effects.json --headless --work work-fx --out effects-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/effects.json --headless --fps 2 --work work-fx --out effects-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the clip with motion graphics failed" }
       - name: Full set, motion graphics on a vertical clip
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
-          node product-demo/scripts/make.mjs product-demo/selftest/effects.json --headless --shape vertical --work work-fxv --out effects-vertical-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/effects.json --headless --fps 2 --shape vertical --work work-fxv --out effects-vertical-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the vertical clip with motion graphics failed" }
       - name: Full set, a terminal demo (a written command-line session, played and filmed)
         if: github.event_name == 'workflow_dispatch'
@@ -103,14 +106,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the terminal page failed" }
           git diff --exit-code product-demo/selftest/terminal.html
           if ($LASTEXITCODE -ne 0) { throw "selftest/terminal.html is stale: run terminal.mjs on terminal-session.json" }
-          node product-demo/scripts/make.mjs product-demo/selftest/terminal.json --headless --work work-term --out terminal-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/terminal.json --headless --fps 2 --work work-term --out terminal-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the terminal demo failed" }
       - name: Full set, the offline voice (Piper)
         if: runner.os == 'Linux' && github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           $env:DEMO_VOICE_ENGINE = "piper"
-          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --work work-piper --out piper-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --fps 2 --work work-piper --out piper-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the clip with the offline voice failed" }
       - name: Full set, a video the person already has (read its words, clips, a dub, a reference)
         if: runner.os == 'Linux' && github.event_name == 'workflow_dispatch'
@@ -136,7 +139,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
-          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --outputs video,deck --work work-d --out deck-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --fps 2 --outputs video,deck --work work-d --out deck-${{ runner.os }}.mp4
           $d = "deck-${{ runner.os }}-deck"
           foreach ($f in "slides.md", "deck.pdf", "package.json", "public/images/01-search.gif", "public/images/01-search.jpg") { if (-not (Test-Path "$d/$f")) { throw "missing $d/$f" } }
           Push-Location $d
@@ -151,14 +154,14 @@ jobs:
         run: |
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=220:d=6" -f lavfi -i "sine=f=330:d=6" -filter_complex "amix=inputs=2,tremolo=f=2:d=0.5" product-demo/selftest/music.wav
           node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('product-demo/selftest/demo.json','utf8'));d.name='selftest-music';d.music={file:'music.wav'};fs.writeFileSync('product-demo/selftest/demo-music.json',JSON.stringify(d))"
-          node product-demo/scripts/make.mjs product-demo/selftest/demo-music.json --headless --work work-music --out music-${{ runner.os }}.mp4
+          node product-demo/scripts/make.mjs product-demo/selftest/demo-music.json --headless --fps 2 --work work-music --out music-${{ runner.os }}.mp4
           if ($LASTEXITCODE -ne 0) { throw "the clip with music failed" }
           Remove-Item product-demo/selftest/music.wav, product-demo/selftest/demo-music.json
       - name: Full set, the example shot lists (dialog, dropdown, menu, panel, keys, dark mode, motion graphics)
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
-          foreach ($n in "create-a-task", "filter-and-review", "shortcuts-in-dark-mode", "motion-graphics") { node product-demo/scripts/make.mjs examples/harbor/$n.json --headless --work "work-$n" --out "$n-${{ runner.os }}.mp4"; if ($LASTEXITCODE -ne 0) { throw "$n failed" } }
+          foreach ($n in "create-a-task", "filter-and-review", "shortcuts-in-dark-mode", "motion-graphics") { node product-demo/scripts/make.mjs examples/harbor/$n.json --headless --fps 2 --work "work-$n" --out "$n-${{ runner.os }}.mp4"; if ($LASTEXITCODE -ne 0) { throw "$n failed" } }
       - name: A full clip from the single-file edition, which is up to date and unpacks
         shell: pwsh
         run: |

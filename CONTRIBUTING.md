@@ -32,7 +32,7 @@ of real data.
 Installed copies update only when the version changes, so every release:
 
 1. When the release changes how clips are drawn or recorded, start the full set of test videos
-   (about 40 minutes; pull requests make only four):
+   (pull requests make only four):
 
    ```bash
    gh workflow run product-demo --ref <branch>
