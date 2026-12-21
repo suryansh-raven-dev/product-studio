@@ -27,7 +27,10 @@
       "id": "scroll",
       "section": "Find A Task",
       "say": "Swipe up to see the rest of the list.",
-      "steps": [{ "do": "scroll", "dy": 420 }]
+      "steps": [
+        { "do": "scroll", "dy": 420 },
+        { "do": "wait", "for": "text=Back To Top", "timeout": 3000 }
+      ]
     },
     {
       "id": "open",

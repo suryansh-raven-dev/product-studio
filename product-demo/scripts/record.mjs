@@ -359,29 +359,50 @@ const tapped = () => phone && touches.push([now() - 420, now() + 420]);
 // A swipe: the finger lands on the content, drags it, and holds before it lifts, so
 // the page stops where the finger does. It starts in the middle of the screen (or of
 // its target), never where the last tap was: a drag that begins on a button outside
-// the scroller scrolls nothing. dx and dy are how far the page scrolls.
+// the scroller scrolls nothing. For the same reason the whole drag stays inside its
+// target: a short panel takes several short swipes. dx and dy are how far it scrolls.
 const SLOP = 15; // the first points of a drag are spent telling it from a tap
-async function swipe(dx, dy, on) {
-  const span = (d, size) => Math.sign(d) * Math.min(Math.abs(d), size * 0.62);
+const SWIPE_MS = 700;
+// A finger's move is lost when a still is being taken, or is taken before the page has
+// acted on it (a 420 point swipe once scrolled 140, or nothing): the still in flight
+// finishes first, and the page gets a moment before the next one.
+async function between(act) {
+  pressing = true;
+  await shooting;
+  await act();
+  await sleep(20);
+  pressing = false;
+}
+async function swipe(dx, dy, on, where) {
+  // The part of the target (or of the screen) a finger can move in, clear of its edges.
+  const lane = (from, size, whole) => {
+    const lo = Math.max(0, from), hi = Math.min(whole, from + size), edge = Math.min(24, (hi - lo) * 0.1);
+    return { lo: lo + edge, hi: hi - edge };
+  };
+  const across = lane(on ? on.x : 0, on ? on.w : viewport.width, viewport.width);
+  const down = lane(on ? on.y : 0, on ? on.h : viewport.height, viewport.height);
+  const reach = (l, whole) => Math.min(l.hi - l.lo - SLOP, whole * 0.62);
+  if ((dx && reach(across, viewport.width) < 20) || (dy && reach(down, viewport.height) < 20)) throw new Error(`${where}: the target is too small to swipe in. Name the whole part that scrolls.`);
+  const span = (d, l, whole) => Math.sign(d) * Math.min(Math.abs(d), reach(l, whole));
   let left = { x: dx, y: dy };
   while (Math.abs(left.x) > 1 || Math.abs(left.y) > 1) {
-    const go = { x: span(left.x, viewport.width), y: span(left.y, viewport.height) };
+    const go = { x: span(left.x, across, viewport.width), y: span(left.y, down, viewport.height) };
     const far = { x: go.x + Math.sign(go.x) * SLOP, y: go.y + Math.sign(go.y) * SLOP };
-    const mid = on || { cx: viewport.width / 2, cy: viewport.height / 2 };
-    const keep = (v, size) => Math.min(size - 24, Math.max(24, v));
-    const from = { x: keep(mid.cx + far.x / 2, viewport.width), y: keep(mid.cy + far.y / 2, viewport.height) };
+    // Centred in its lane, so the drag begins and ends inside it.
+    const from = { x: (across.lo + across.hi) / 2 + far.x / 2, y: (down.lo + down.hi) / 2 + far.y / 2 };
     await moveTo(from.x, from.y, 260);
     const began = now();
-    await touch("touchStart", cur.x, cur.y);
-    for (let i = 1; i <= 26; i++) {
-      const p = ease(i / 26);
-      cur = { x: from.x - far.x * p, y: from.y - far.y * p };
-      await touch("touchMove", cur.x, cur.y);
+    await between(() => touch("touchStart", cur.x, cur.y));
+    for (const start = Date.now(); ; ) {
+      const p = Math.min(1, (Date.now() - start) / SWIPE_MS);
+      cur = { x: from.x - far.x * ease(p), y: from.y - far.y * ease(p) };
+      await between(() => touch("touchMove", cur.x, cur.y));
       cursor.push({ t: now(), x: cur.x, y: cur.y });
-      await sleep(26);
+      if (p >= 1) break;
+      await sleep(12); // the camera takes its next still here
     }
     await sleep(120);
-    await touch("touchEnd");
+    await between(() => touch("touchEnd"));
     touches.push([began - 180, now() + 220]);
     await sleep(260);
     left = { x: left.x - go.x, y: left.y - go.y };
@@ -550,7 +571,7 @@ async function run(step, where) {
     }
     case "scroll": {
       if (phone) {
-        await swipe(step.dx ?? 0, step.dy ?? (step.dx ? 0 : 400), step.target ? await onScreen(step.target, where) : null);
+        await swipe(step.dx ?? 0, step.dy ?? (step.dx ? 0 : 400), step.target ? await onScreen(step.target, where) : null, where);
         await sleep(350);
         break;
       }

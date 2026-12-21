@@ -69,6 +69,9 @@ Read before changing a script.
 - **A phone's page is driven by touch events alone.** One mouse event wakes hover states no
   phone has. The emulated pointer still rests where the last tap landed, so tooltips are
   hidden with an adopted style sheet (a page's security policy can refuse a `<style>`).
+- **A swipe and the camera take turns.** A finger's move is lost when a still is in flight, or
+  is taken before the page has acted on the move: a 420 point swipe once scrolled 140. The
+  self-test page shows a button only after the full distance, so a short swipe fails the run.
 - **The phone's top strip takes the page's corner pixel, the foot the middle colour of the
   last row.** One pixel at the foot flickers as content scrolls across it.
 - **A cut wait stops the clock with the camera** (`t0` moves on by the wait), so captions,

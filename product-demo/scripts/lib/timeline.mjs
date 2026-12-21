@@ -534,7 +534,7 @@ export function specProblems(spec) {
     for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { if (x.do === "move") out.push(`scene "${s.id}" step ${i + 1} (move): a phone has no pointer to hover with`); });
   }
   if (spec.hide !== undefined && !(Array.isArray(spec.hide) && spec.hide.every((h) => typeof h === "string" && h.trim() && !/[{}]/.test(h)))) out.push('hide is a list of CSS selectors to keep out of the footage, such as [".toast"]');
-  for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { if (x.cut !== undefined && x.do !== "wait") out.push(`scene "${s.id}" step ${i + 1} (${x.do}): only a "wait" can be cut`); });
+  for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { const where = `scene "${s.id}" step ${i + 1} (${x.do})`; if (x.cut !== undefined && x.do !== "wait") out.push(`${where}: only a "wait" can be cut`); else if (x.cut !== undefined && typeof x.cut !== "boolean") out.push(`${where}: "cut" is true or false, without quotes`); });
   if (spec.motionBlur !== undefined && typeof spec.motionBlur !== "boolean") out.push("motionBlur is true or false (true when left out)");
   // Motion graphics placed as steps: short words, a readable length, a place to point at.
   const snaps = new Set();
@@ -577,7 +577,7 @@ export function specProblems(spec) {
     const text = [local.cover?.title, local.cover?.subtitle, ...local.scenes.map((s) => s.say)].filter(Boolean).join(" ");
     if (NO_SPACES.test(text)) say("languages written without spaces between words (Chinese, Japanese, Thai) are not supported yet");
     else if (RIGHT_TO_LEFT.test(text)) say("right-to-left languages (Arabic, Hebrew) are not supported yet");
-    else if (!out.some((p) => p.startsWith(`languages.${code}:`))) for (const p of specProblems(local)) if (!/^coverage|^scene ".*" shows nothing|^captions.style|^outputs|^shape/.test(p)) say(p);
+    else if (!out.some((p) => p.startsWith(`languages.${code}:`))) for (const p of specProblems(local)) if (!/^coverage|^scene ".*" shows nothing|^captions\.|^outputs|^shape/.test(p)) say(p);
   }
   const title = words(spec.cover?.title);
   const subtitle = words(spec.cover?.subtitle);

@@ -22,7 +22,8 @@ A working example: `selftest/phone.json` with `selftest/phone.html`.
   long one becomes several swipes. `move` is refused: a phone has nothing to hover with.
 - **A swipe starts in the middle of the screen,** or of its `target`. Give a `target` when
   the part that scrolls is smaller than the screen (a sheet, a row of cards): a swipe that
-  starts outside it scrolls nothing.
+  starts outside it scrolls nothing. The whole swipe stays inside the target, so a short
+  panel takes several short ones.
 - **Hover tooltips are hidden** (`[role=tooltip]`), because a phone never shows them. Add a
   product's own to `hide` if one slips through.
 - **Text is larger.** A phone clip is watched small: headings are 54 px and captions about

@@ -646,6 +646,9 @@ Read before changing a script.
 - **A phone's page is driven by touch events alone.** One mouse event wakes hover states no
   phone has. The emulated pointer still rests where the last tap landed, so tooltips are
   hidden with an adopted style sheet (a page's security policy can refuse a `<style>`).
+- **A swipe and the camera take turns.** A finger's move is lost when a still is in flight, or
+  is taken before the page has acted on the move: a 420 point swipe once scrolled 140. The
+  self-test page shows a button only after the full distance, so a short swipe fails the run.
 - **The phone's top strip takes the page's corner pixel, the foot the middle colour of the
   last row.** One pixel at the foot flickers as content scrolls across it.
 - **A cut wait stops the clock with the camera** (`t0` moves on by the wait), so captions,
@@ -1017,7 +1020,8 @@ A working example: `selftest/phone.json` with `selftest/phone.html`.
   long one becomes several swipes. `move` is refused: a phone has nothing to hover with.
 - **A swipe starts in the middle of the screen,** or of its `target`. Give a `target` when
   the part that scrolls is smaller than the screen (a sheet, a row of cards): a swipe that
-  starts outside it scrolls nothing.
+  starts outside it scrolls nothing. The whole swipe stays inside the target, so a short
+  panel takes several short ones.
 - **Hover tooltips are hidden** (`[role=tooltip]`), because a phone never shows them. Add a
   product's own to `hide` if one slips through.
 - **Text is larger.** A phone clip is watched small: headings are 54 px and captions about
@@ -4061,7 +4065,7 @@ export function specProblems(spec) {
     for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { if (x.do === "move") out.push(`scene "${s.id}" step ${i + 1} (move): a phone has no pointer to hover with`); });
   }
   if (spec.hide !== undefined && !(Array.isArray(spec.hide) && spec.hide.every((h) => typeof h === "string" && h.trim() && !/[{}]/.test(h)))) out.push('hide is a list of CSS selectors to keep out of the footage, such as [".toast"]');
-  for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { if (x.cut !== undefined && x.do !== "wait") out.push(`scene "${s.id}" step ${i + 1} (${x.do}): only a "wait" can be cut`); });
+  for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { const where = `scene "${s.id}" step ${i + 1} (${x.do})`; if (x.cut !== undefined && x.do !== "wait") out.push(`${where}: only a "wait" can be cut`); else if (x.cut !== undefined && typeof x.cut !== "boolean") out.push(`${where}: "cut" is true or false, without quotes`); });
   if (spec.motionBlur !== undefined && typeof spec.motionBlur !== "boolean") out.push("motionBlur is true or false (true when left out)");
   // Motion graphics placed as steps: short words, a readable length, a place to point at.
   const snaps = new Set();
@@ -4104,7 +4108,7 @@ export function specProblems(spec) {
     const text = [local.cover?.title, local.cover?.subtitle, ...local.scenes.map((s) => s.say)].filter(Boolean).join(" ");
     if (NO_SPACES.test(text)) say("languages written without spaces between words (Chinese, Japanese, Thai) are not supported yet");
     else if (RIGHT_TO_LEFT.test(text)) say("right-to-left languages (Arabic, Hebrew) are not supported yet");
-    else if (!out.some((p) => p.startsWith(`languages.${code}:`))) for (const p of specProblems(local)) if (!/^coverage|^scene ".*" shows nothing|^captions.style|^outputs|^shape/.test(p)) say(p);
+    else if (!out.some((p) => p.startsWith(`languages.${code}:`))) for (const p of specProblems(local)) if (!/^coverage|^scene ".*" shows nothing|^captions\.|^outputs|^shape/.test(p)) say(p);
   }
   const title = words(spec.cover?.title);
   const subtitle = words(spec.cover?.subtitle);
@@ -4205,7 +4209,7 @@ if (!args.port && !args.headless) {
   console.error("Say where to record: --port <n> (the signed-in recording browser) or --headless (no sign-in needed).");
   process.exit(2);
 }
-const problems = [...placeProblems(whole, dirname(resolve(specPath))), ...specProblems(whole)];
+const problems = [...placeProblems(whole, dirname(resolve(specPath))), ...specProblems(args.shape ? { ...whole, shape: String(args.shape) } : whole)]; // judged in the shape this run delivers
 if (problems.length) {
   console.error(`The shot list is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   process.exit(1);
@@ -5175,29 +5179,50 @@ const tapped = () => phone && touches.push([now() - 420, now() + 420]);
 // A swipe: the finger lands on the content, drags it, and holds before it lifts, so
 // the page stops where the finger does. It starts in the middle of the screen (or of
 // its target), never where the last tap was: a drag that begins on a button outside
-// the scroller scrolls nothing. dx and dy are how far the page scrolls.
+// the scroller scrolls nothing. For the same reason the whole drag stays inside its
+// target: a short panel takes several short swipes. dx and dy are how far it scrolls.
 const SLOP = 15; // the first points of a drag are spent telling it from a tap
-async function swipe(dx, dy, on) {
-  const span = (d, size) => Math.sign(d) * Math.min(Math.abs(d), size * 0.62);
+const SWIPE_MS = 700;
+// A finger's move is lost when a still is being taken, or is taken before the page has
+// acted on it (a 420 point swipe once scrolled 140, or nothing): the still in flight
+// finishes first, and the page gets a moment before the next one.
+async function between(act) {
+  pressing = true;
+  await shooting;
+  await act();
+  await sleep(20);
+  pressing = false;
+}
+async function swipe(dx, dy, on, where) {
+  // The part of the target (or of the screen) a finger can move in, clear of its edges.
+  const lane = (from, size, whole) => {
+    const lo = Math.max(0, from), hi = Math.min(whole, from + size), edge = Math.min(24, (hi - lo) * 0.1);
+    return { lo: lo + edge, hi: hi - edge };
+  };
+  const across = lane(on ? on.x : 0, on ? on.w : viewport.width, viewport.width);
+  const down = lane(on ? on.y : 0, on ? on.h : viewport.height, viewport.height);
+  const reach = (l, whole) => Math.min(l.hi - l.lo - SLOP, whole * 0.62);
+  if ((dx && reach(across, viewport.width) < 20) || (dy && reach(down, viewport.height) < 20)) throw new Error(`${where}: the target is too small to swipe in. Name the whole part that scrolls.`);
+  const span = (d, l, whole) => Math.sign(d) * Math.min(Math.abs(d), reach(l, whole));
   let left = { x: dx, y: dy };
   while (Math.abs(left.x) > 1 || Math.abs(left.y) > 1) {
-    const go = { x: span(left.x, viewport.width), y: span(left.y, viewport.height) };
+    const go = { x: span(left.x, across, viewport.width), y: span(left.y, down, viewport.height) };
     const far = { x: go.x + Math.sign(go.x) * SLOP, y: go.y + Math.sign(go.y) * SLOP };
-    const mid = on || { cx: viewport.width / 2, cy: viewport.height / 2 };
-    const keep = (v, size) => Math.min(size - 24, Math.max(24, v));
-    const from = { x: keep(mid.cx + far.x / 2, viewport.width), y: keep(mid.cy + far.y / 2, viewport.height) };
+    // Centred in its lane, so the drag begins and ends inside it.
+    const from = { x: (across.lo + across.hi) / 2 + far.x / 2, y: (down.lo + down.hi) / 2 + far.y / 2 };
     await moveTo(from.x, from.y, 260);
     const began = now();
-    await touch("touchStart", cur.x, cur.y);
-    for (let i = 1; i <= 26; i++) {
-      const p = ease(i / 26);
-      cur = { x: from.x - far.x * p, y: from.y - far.y * p };
-      await touch("touchMove", cur.x, cur.y);
+    await between(() => touch("touchStart", cur.x, cur.y));
+    for (const start = Date.now(); ; ) {
+      const p = Math.min(1, (Date.now() - start) / SWIPE_MS);
+      cur = { x: from.x - far.x * ease(p), y: from.y - far.y * ease(p) };
+      await between(() => touch("touchMove", cur.x, cur.y));
       cursor.push({ t: now(), x: cur.x, y: cur.y });
-      await sleep(26);
+      if (p >= 1) break;
+      await sleep(12); // the camera takes its next still here
     }
     await sleep(120);
-    await touch("touchEnd");
+    await between(() => touch("touchEnd"));
     touches.push([began - 180, now() + 220]);
     await sleep(260);
     left = { x: left.x - go.x, y: left.y - go.y };
@@ -5366,7 +5391,7 @@ async function run(step, where) {
     }
     case "scroll": {
       if (phone) {
-        await swipe(step.dx ?? 0, step.dy ?? (step.dx ? 0 : 400), step.target ? await onScreen(step.target, where) : null);
+        await swipe(step.dx ?? 0, step.dy ?? (step.dx ? 0 : 400), step.target ? await onScreen(step.target, where) : null, where);
         await sleep(350);
         break;
       }
@@ -6592,6 +6617,7 @@ main()
   #sheet { flex: none; display: none; padding: 20px 16px 28px; background: #fff; border-top: 1px solid #dfe4ea; }
   #sheet h2 { margin: 0 0 8px; font-size: 20px; }
   #sheet p { margin: 0; color: #475467; }
+  #up { position: fixed; right: 16px; bottom: 20px; display: none; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #1b2430; color: #fff; font: inherit; }
   /* A closed menu: laid out, off screen, with a red row that must not colour the slides. */
   nav { position: fixed; top: 0; left: -300px; width: 280px; height: 100%; background: #fff; }
   nav button { display: block; width: 100%; height: 48px; border: 0; background: #d92d20; color: #fff; }
@@ -6600,15 +6626,20 @@ main()
 <header><h1>Tasks</h1><button id="add">New Task</button></header>
 <main id="list"></main>
 <section id="sheet"></section>
+<button id="up">Back To Top</button>
 <nav><button>Log Out</button><button>Delete Account</button><button>Remove All</button></nav>
 <script>
   const names = ["Call the supplier", "Order new filters", "Check the pump", "Update the handbook", "Book the training room", "Send the invoice", "Review the budget", "Clean the workshop", "Label the shelves", "Test the alarm", "Renew the licence", "Plan the open day", "Count the stock", "Replace the lamp", "Write the summary", "Thank the volunteers"];
-  const list = document.getElementById("list"), sheet = document.getElementById("sheet");
+  const list = document.getElementById("list"), sheet = document.getElementById("sheet"), up = document.getElementById("up");
+  // Appears only once the list has moved as far as the shot list swipes it: a swipe that falls short fails the run.
+  list.onscroll = () => { up.style.display = list.scrollTop >= 400 && !sheet.innerHTML ? "block" : "none"; };
+  up.onclick = () => list.scrollTo(0, 0);
   names.forEach((n, i) => {
     const row = document.createElement("div");
     row.className = "row";
     row.innerHTML = "<span>" + n + "</span><span>Day " + (i + 1) + "</span>";
     row.onclick = () => {
+      up.style.display = "none";
       // The answer takes a while, as a real one does: the shot list cuts the wait.
       sheet.style.display = "block";
       sheet.innerHTML = "<h2>" + n + "</h2><p>Loading</p>";
@@ -6653,7 +6684,10 @@ main()
       "id": "scroll",
       "section": "Find A Task",
       "say": "Swipe up to see the rest of the list.",
-      "steps": [{ "do": "scroll", "dy": 420 }]
+      "steps": [
+        { "do": "scroll", "dy": 420 },
+        { "do": "wait", "for": "text=Back To Top", "timeout": 3000 }
+      ]
     },
     {
       "id": "open",

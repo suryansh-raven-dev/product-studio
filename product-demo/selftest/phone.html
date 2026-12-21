@@ -15,6 +15,7 @@
   #sheet { flex: none; display: none; padding: 20px 16px 28px; background: #fff; border-top: 1px solid #dfe4ea; }
   #sheet h2 { margin: 0 0 8px; font-size: 20px; }
   #sheet p { margin: 0; color: #475467; }
+  #up { position: fixed; right: 16px; bottom: 20px; display: none; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #1b2430; color: #fff; font: inherit; }
   /* A closed menu: laid out, off screen, with a red row that must not colour the slides. */
   nav { position: fixed; top: 0; left: -300px; width: 280px; height: 100%; background: #fff; }
   nav button { display: block; width: 100%; height: 48px; border: 0; background: #d92d20; color: #fff; }
@@ -23,15 +24,20 @@
 <header><h1>Tasks</h1><button id="add">New Task</button></header>
 <main id="list"></main>
 <section id="sheet"></section>
+<button id="up">Back To Top</button>
 <nav><button>Log Out</button><button>Delete Account</button><button>Remove All</button></nav>
 <script>
   const names = ["Call the supplier", "Order new filters", "Check the pump", "Update the handbook", "Book the training room", "Send the invoice", "Review the budget", "Clean the workshop", "Label the shelves", "Test the alarm", "Renew the licence", "Plan the open day", "Count the stock", "Replace the lamp", "Write the summary", "Thank the volunteers"];
-  const list = document.getElementById("list"), sheet = document.getElementById("sheet");
+  const list = document.getElementById("list"), sheet = document.getElementById("sheet"), up = document.getElementById("up");
+  // Appears only once the list has moved as far as the shot list swipes it: a swipe that falls short fails the run.
+  list.onscroll = () => { up.style.display = list.scrollTop >= 400 && !sheet.innerHTML ? "block" : "none"; };
+  up.onclick = () => list.scrollTo(0, 0);
   names.forEach((n, i) => {
     const row = document.createElement("div");
     row.className = "row";
     row.innerHTML = "<span>" + n + "</span><span>Day " + (i + 1) + "</span>";
     row.onclick = () => {
+      up.style.display = "none";
       // The answer takes a while, as a real one does: the shot list cuts the wait.
       sheet.style.display = "block";
       sheet.innerHTML = "<h2>" + n + "</h2><p>Loading</p>";

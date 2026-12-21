@@ -39,7 +39,7 @@ if (!args.port && !args.headless) {
   console.error("Say where to record: --port <n> (the signed-in recording browser) or --headless (no sign-in needed).");
   process.exit(2);
 }
-const problems = [...placeProblems(whole, dirname(resolve(specPath))), ...specProblems(whole)];
+const problems = [...placeProblems(whole, dirname(resolve(specPath))), ...specProblems(args.shape ? { ...whole, shape: String(args.shape) } : whole)]; // judged in the shape this run delivers
 if (problems.length) {
   console.error(`The shot list is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   process.exit(1);
