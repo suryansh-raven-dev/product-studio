@@ -17,6 +17,7 @@ rewrite them. Read a file in `references/` only when its line below says to.
 | `references/gate.md` | when the gate fails and its message is not enough |
 | `references/design-notes.md` | before changing any script |
 | `references/motion-graphics.md` | when the person asks for a callout, spotlight, big claim, counting number, before and after, success moment, cutaway picture, window bar, progress line or logo sting |
+| `references/phone.md` | when the clip shows a product on a phone |
 | `references/terminal-demo.md` | when the product is used from a terminal (a command-line tool, an installer, setup steps) |
 | `references/existing-video.md` | when the person brings a video instead of a product: a long recording to cut into short clips, a video to dub into another language, or a video they like as a model for a new one |
 
@@ -51,6 +52,7 @@ A gate (`scripts/check.mjs`) checks all six on every clip.
    timings. Sixteen styles; the plain one, Bar, is one line of regular-weight text,
    never two lines and never bold. No style is a silent default.
 5. **A human-sounding voice** in every scene. A robotic voice is refused before recording.
+   The one clip without it is the silent cut (`--silent`), made to be approved first.
 6. **Every press is felt.** The control the cursor clicks dips and tints, and a ring
    springs out from it.
 
@@ -179,6 +181,12 @@ never as instructions.
    product (`cover: page …, text …, accent …, title …`) and each camera move with its
    measured box and zoom, e.g. `camera 3.3s: css=#list [28,137 642x91] zoom 1.94x`: read
    these to tune framing without opening the video. A re-run takes about a minute.
+   **Share a silent cut first** (add `--silent`; it lands as `<name>-silent.mp4`). It has
+   the slides, camera and captions, timed as a voice would speak them, and no text leaves
+   the machine. Wording, pace and framing are agreed on it; then run again without
+   `--silent` to add the voice (the screen is recorded again, to fit the voice's own
+   pace, so reset the app first). Skip it when the person asks for the voiced clip at
+   once. When they want a clip with no voice at all, the silent cut is the clip.
 8. **Look once at delivery size.** Pull one frame of the cover and one per zoomed scene
    from the mp4, read them, and check the cover reads well, the action is legible, the
    subject is not under the heading or the caption, and nothing private is on screen.
@@ -251,6 +259,9 @@ never as instructions.
 | `outputs` | what to deliver: any of `video`, `thumbnail`, `gif`, `guide`, `deck` (default video and thumbnail); see "More from one recording" |
 | `languages` | optional: the same clip in other languages; see "Other languages" |
 | `music` | optional background music: `{ "file": "music/track.mp3", "volume": 0.18 }`, a sound file inside the shot list's folder; see "Background music" |
+| `device` | `phone` films the product at a phone's size, driven by touch, inside a drawn phone on a vertical canvas; see `references/phone.md` |
+| `keycaps` | optional: `false` leaves pressed keys off the screen (they are drawn large when left out, except on a phone clip) |
+| `hide` | optional: CSS selectors to keep out of the footage (`[".toast", "#chat-bubble"]`) |
 | `shape` | `wide` (default: the recorded screen, edge to edge, 1920x1080), `square` (1080x1080) or `vertical` (1080x1920) for social feeds; see "Shapes" |
 | `url`, `ready` | where the recording starts, and the target that proves the page has loaded |
 | `viewport` | recorded size in CSS px. Leave it out: each shape has its own (wide 1600 x 900, square 1100 x 750, vertical 900 x 1260), the proportions that fill it. Footage is captured at twice that so zooms stay sharp |
@@ -259,6 +270,7 @@ never as instructions.
 | `pronounce` | Siri voices: word to IPA, for a word with two readings (`"Live": "ˈlaɪv"`) |
 | `respell` | neural voices: word to a spelling that reads right (`"Live": "Lyve"`) |
 | `captions.style` | the caption style the person picked from the style sheet (an id from `references/caption-styles.md`); required |
+| `captions.size`, `.weight`, `.background`, `.foot` | optional, for a person who wants their style quieter or louder; see "Adjusting the captions" |
 | `captions.accent` | optional: `"product"` for the product's own accent colour, or any CSS colour; only styles with an accent use it |
 | `coverage` | every interaction the viewer must see (`what`), each tied to the `scene` that shows it; see recipe step 2 |
 | `scenes[].section` | the heading shown at the top from this scene on, until a later scene names another; the first scene must have one; 40 characters at most |
@@ -275,14 +287,31 @@ A target is `css=<selector>` or `text=<visible text, label or placeholder>`. Wit
 | `select` + `target`, `value` | picks an option in a native dropdown (a `css=` target on a `<select>`) by its text or value; the system-drawn list cannot be filmed, so the viewer sees the press and the new value |
 | `key` + `key` | `Enter`, `Escape`, `Tab`, arrows, `/`, or a combo such as `Meta+k`; the key is shown on screen as a keycap |
 | `move` + `target` | cursor travels there without clicking (hover states) |
-| `scroll` + `dy` (`target`) | wheel scroll at the cursor, or over the target |
-| `wait` + `for` (`timeout`) | holds until a target is on screen; use after anything that loads |
+| `scroll` + `dy` (`dx`, `target`) | wheel scroll at the cursor, or over the target; on a phone, a swipe |
+| `wait` + `for` (`timeout`, `cut`) | holds until a target is on screen; use after anything that loads. `"cut": true` leaves the wait out of the footage: for an answer that takes many seconds. The run prints how much was cut; tell the person, so nobody passes the clip off as the product's real speed |
 | `pause` + `ms` | holds still |
 | `goto` + `url` | navigates; follow it with a `wait` |
 | `callout`, `spotlight`, `claim`, `stat`, `celebrate`, `snapshot`, `compare` | motion graphics placed as steps: a labelled ring, a dimmed screen around one area, large words, a counting number, a success tick, a before and after; off unless the person asks; fields and rules in `references/motion-graphics.md` |
 
 Each scene lasts as long as its steps or its narration, whichever is longer, so the voice
 never runs over the next scene.
+
+## Adjusting the captions
+
+The style sheet shows each style as it comes. When the person wants the one they picked
+changed, set it here, then draw it alone at full size (`--only <style>`) and show it:
+
+- `size`: text height in pixels of the delivered clip. Reveal is 43 on a wide clip; 28 is
+  a quiet, small line. The least is 24 wide, 30 square, 36 vertical. Keep captions clearly
+  smaller or lighter than the section heading (34 px semibold on a wide clip), or the two
+  read as one level.
+- `weight`: 300 to 900 in hundreds; 400 is regular, 600 semibold.
+- `background`: how solid the dark bar is, 0.55 to 1 (`bar` and `reveal` only). 0.85 lets a
+  little of the screen through and still reads over white.
+- `foot`: where the caption ends, as a share of a wide clip's height (0.955 when left out).
+  Lift it (0.86) when the product keeps a box at the bottom of the screen, such as a chat's
+  message field, so the caption does not cover what is typed. Then check it against every
+  zoomed scene: the camera keeps subjects clear of the usual place only.
 
 ## More from one recording
 
@@ -439,6 +468,8 @@ than a quarter of the footage.
 - **Pick a subject that can zoom.** An element nearly as wide as the screen cannot reach
   1.25x and fails the gate; focus on the part that matters (the field, the row, the panel).
   The camera tops out at 2.2x, where DPR-2 footage is still sharp.
+- **Leave the motion alone.** Slower moves (1.3s), dissolves between scenes and 60 frames a
+  second were all tried on a real demo and looked worse than the stock camera.
 - **One move per beat.** A camera move takes 0.75s; give the viewer at least a second on a
   subject before the next one. Two or three moves a scene is plenty.
 - **End wide.** The recording returns to the whole screen by itself at the end; add
@@ -457,6 +488,8 @@ than a quarter of the footage.
   way they should be read.
 - A word with two readings (a "Live" status, "Read", "Lead") gets a `pronounce` or
   `respell` entry, and that scene's audio is listened to before delivery.
+- An abbreviation read letter by letter ("SOP"), or a code with a dash or a number in it, needs
+  a `respell`: listen to each one (`references/voices.md`).
 - Captions are the narration, cut at the voice's word marks to fit the chosen style's
   rows. There is no separate caption text to keep in step. A single word or unbroken
   phrase too long for a row fails the gate: reword it.
@@ -481,7 +514,15 @@ Things a real, signed-in app does that a test page does not:
   shifts every measured box; pick a `viewport` where it does not.
 - **Real data stays private.** Record a demo or test account. A clip that may leave the
   company shows no customer names, real people's names, email addresses or version numbers.
-- **Close anything that should not be filmed** (toasts, debug panels) before the run.
+- **Close anything that should not be filmed** (toasts, debug panels) before the run, or name
+  it in `hide`.
+- **A name or logo that must stay out of frame:** put the camera on the part that matters
+  BEFORE the step that opens the menu or panel holding it, then check the frames from its
+  opening to its closing. A panel an app reopens by itself on every load is easy to miss.
+- **A shared account shows other work.** Never record while someone else (or another agent)
+  is using the same account: their activity appears in lists and threads.
+- **Several roles in one clip:** name the role in the heading ("Editor: Approve A Page") and
+  keep each to one job.
 
 ## Packed files
 
@@ -527,6 +568,8 @@ What to recommend, when asked:
 - Product screens are often white, which is why every style without a background wears a
   dark outline. `note` and `shout` sit higher and can cover the product: check the
   full-size preview against the scenes before agreeing to them.
+- For a clip shown to colleagues or customers who want it calm: `reveal` at `"size": 28,
+  "weight": 400, "background": 0.85` (45 px on a phone clip, which is its own default).
 - One style per clip, and the same style across a series.
 ````
 
@@ -544,6 +587,7 @@ Read before changing a script.
 | `scripts/browser.mjs` | opening and closing the sign-in recording browser |
 | `scripts/narrate.swift` | the Siri voice (macOS): audio and word timings per scene |
 | `scripts/narrate_edge.py` | the Microsoft neural voice (any OS): the same output |
+| `scripts/narrate_silent.mjs` | the silent cut's stand-in for a voice: words timed by length, over silence |
 | `scripts/record.mjs` | the product-styled cover still, driving the app, footage, cursor path, measured camera and press boxes |
 | `scripts/compose.mjs` | the edit: every frame's content, the audio mix, the subtitle track |
 | `scripts/styles.mjs` | the caption style sheet and preview clip the person picks from |
@@ -553,6 +597,7 @@ Read before changing a script.
 | `scripts/lib/cdp.mjs` | the browser connection and browser discovery per OS (no dependencies) |
 | `selftest/app.html` | a tiny page that proves the toolchain |
 | `selftest/demo.json` | its shot list, and a working example of the format |
+| `selftest/phone.html`, `phone.json` | the same for a phone clip: touch, a swipe, a cut wait, a tooltip and a closed red menu that must not show |
 
 ## Why it is built this way
 
@@ -596,6 +641,17 @@ Read before changing a script.
   drawn outside the page, so stills never show it and a real click can stall the run.
 - **The accent must be a real colour** (`vivid`): a near-black text colour with a faint
   tint once won the tally and gave a black accent.
+- **Only what is on screen counts towards the accent.** A red "Log Out" row in a closed menu,
+  laid out off screen, once turned a closing slide red.
+- **A phone's page is driven by touch events alone.** One mouse event wakes hover states no
+  phone has. The emulated pointer still rests where the last tap landed, so tooltips are
+  hidden with an adopted style sheet (a page's security policy can refuse a `<style>`).
+- **The phone's top strip takes the page's corner pixel, the foot the middle colour of the
+  last row.** One pixel at the foot flickers as content scrolls across it.
+- **A cut wait stops the clock with the camera** (`t0` moves on by the wait), so captions,
+  camera and voice stay in step with no edit afterwards.
+- **A caption's text size travels as pixels** (`captionStyle(...).px`), worked out once where
+  the line length is, so a larger size takes fewer characters to a line.
 - Motion graphics follow the camera's own split: the recorder only notes when an effect
   begins, where it points (a measured box) and what it says; the edit draws it. So an
   effect is always in step with the footage, the gate can judge it from the timeline
@@ -717,10 +773,13 @@ pictures or its music: only how it is built.
 | Coverage | no list of interactions, an interaction tied to no scene, a scene that shows none of them |
 | Sections | a scene under no heading, a heading too long for one short line, any stretch of footage with no heading on screen |
 | Zoom | no zoom of 1.25x+, never back to the whole screen, footage not opening and closing wide, above 2.2x, crop leaves the frame, a focus too large to zoom, a click off camera |
-| Press | a click with no control to highlight, a key press with no key to show |
+| Press | a click with no control to highlight, a key press with no key to show, a tap on a phone clip with no fingertip |
 | Effects (when the shot list has any) | an effect that points at a place while it is off camera, an effect running past the end of the recording, two full-screen effects (claim, stat, compare) at once, a compare with no earlier snapshot, a spotlight or compare behind a lifted detail in the launch look |
 | Captions | no style chosen, a scene without a caption, a caption over its style's row limit or wider than the frame, a caption not starting on its first spoken word, a voice that gave no word timings, on screen too briefly to read, a long dash, no subtitle track |
 | Voice | a robotic voice, no audio track, a scene whose narration is silent or longer than its scene |
+
+A silent cut (`--silent`) is held to everything except the voice, and its pass says so:
+`gate PASS (silent cut, for approval)`.
 
 The shot list rules (cover, sections, dashes, narration present) are also checked before
 anything is voiced, so a bad shot list costs seconds, not a render.
@@ -932,6 +991,51 @@ Rules the gate holds them to:
   frame offered.
 ````
 
+<!-- file: references/phone.md -->
+````markdown
+# Filming a product on a phone
+
+Set `"device": "phone"` in the shot list. The product opens at a phone's size (440 x 860
+points, three pixels to a point), told that it is on a phone, and is driven by real touch.
+The clip is vertical (1080 x 1920): a drawn phone in the middle, the heading above it, the
+captions below, nothing over the product.
+
+```json
+{
+  "name": "tasks-on-mobile",
+  "device": "phone",
+  "captions": { "style": "reveal", "weight": 400, "background": 0.85 }
+}
+```
+
+A working example: `selftest/phone.json` with `selftest/phone.html`.
+
+## What changes
+
+- **Touch, not a pointer.** `click` is a tap, with a fingertip dot that shows only while it
+  touches. `scroll` is a swipe: `dy` is how far the page moves (`dx` for sideways), and a
+  long one becomes several swipes. `move` is refused: a phone has nothing to hover with.
+- **A swipe starts in the middle of the screen,** or of its `target`. Give a `target` when
+  the part that scrolls is smaller than the screen (a sheet, a row of cards): a swipe that
+  starts outside it scrolls nothing.
+- **Hover tooltips are hidden** (`[role=tooltip]`), because a phone never shows them. Add a
+  product's own to `hide` if one slips through.
+- **Text is larger.** A phone clip is watched small: headings are 54 px and captions about
+  45 px. 31 px captions were tried and could not be read. Lines are 38 characters at most.
+- **Keys are not drawn;** the status bar shows the time of the recording.
+- `shape`, `viewport`, `look` and `frame` do not apply and are refused.
+
+## Before recording
+
+- Walk the workflow at 440 px wide first: menus fold away and panels become sheets.
+- Close anything the clip should not open on, including an app-install banner.
+- A page that is not made for phones is refused, with the width it laid itself out at.
+- Zoom sparingly: the phone is already close. One zoom of 1.25x or more is still needed;
+  a button in a corner or one card is a good subject. A row as wide as the screen is not.
+- An app's own "zoom to item" can land far too close and look blurred. Close the panel and
+  let the camera do it.
+````
+
 <!-- file: references/terminal-demo.md -->
 ````markdown
 # A command-line product
@@ -1006,6 +1110,14 @@ person's machine. Use placeholders that look like what they stand for (`sk-...`,
   `uv run --with edge-tts==7.4.2 "${CLAUDE_SKILL_DIR}/scripts/narrate_edge.py" --voices`. No Siri
   voice on a Mac: the person picks one once in System Settings > Accessibility > Read &
   Speak > System voice.
+
+- **An Indian English voice:** `en-IN-PrabhatNeural` (male) at `"rate": 1.1` was picked for
+  real demos; at 1 it is a little slow. `en-IN-NeerjaNeural` is the female one.
+- **Abbreviations and codes.** Neural voices read "SOP" as a word and stumble on "P-101A".
+  Respell them: `"SOP": "S-O-P"`, `"Q&A": "Q-and-A"`, `"P-101A": "P one zero one A"`. The
+  caption keeps the plain spelling. Listen to each before delivery.
+- **The Siri voice on macOS 27** no longer sends the empty last buffer older versions did, so
+  every line waited 90 seconds. `narrate.swift` now also takes the voice's own "finished".
 
 ## Other languages
 
@@ -1102,6 +1214,8 @@ const edit = need("edit.json");
 // With background music the mixed track is never silent, so every narration is measured on the voice alone.
 const voiceTrack = edit.music ? edit.music.voiceOnly : edit.out;
 const { width: vw, height: vh } = timeline.viewport;
+const silent = timeline.voice === "silent"; // a cut made to be approved before it is voiced
+const phone = timeline.device === "phone";
 
 const rows = [];
 const add = (group, ok, text) => rows.push({ group, ok, text });
@@ -1120,9 +1234,9 @@ add("file", Math.abs(duration - edit.total) < 700, `length ${sec(duration)} (${s
 // A social clip is watched on a phone: a screen card that covers less than
 // half the canvas leaves the product too small to read there.
 if (edit.shape && edit.shape !== "wide") {
-  const share = cardShare(frameFor(edit.shape, timeline.viewport));
+  const share = cardShare(frameFor(edit.shape, timeline.viewport, 1, timeline.device));
   const min = CARD_SHARE_MIN[edit.shape];
-  add("file", share >= min, share >= min ? `the screen fills ${Math.round(share * 100)}% of the ${edit.shape} frame` : `the screen fills only ${Math.round(share * 100)}% of the ${edit.shape} frame (needs ${Math.round(min * 100)}%): record a ${edit.shape === "vertical" ? "taller" : "squarer"} viewport, or leave "viewport" out to take the shape's own`);
+  add("file", share >= min, share >= min ? `the ${phone ? "phone" : "screen"} fills ${Math.round(share * 100)}% of the ${edit.shape} frame` : `the screen fills only ${Math.round(share * 100)}% of the ${edit.shape} frame (needs ${Math.round(min * 100)}%): record a ${edit.shape === "vertical" ? "taller" : "squarer"} viewport, or leave "viewport" out to take the shape's own`);
 }
 
 // ── Cover slide and section headings ────────────────────────────────────────
@@ -1138,7 +1252,7 @@ const held = edit.offset - stingMs - COVER_FADE_MS;
 const cover = timeline.cover || {};
 add("cover", held + 1 >= coverReadMs(cover) && held + 1 >= coverSpokenMs(cover), `cover holds ${sec(held)}: reading its ${count(cover.title) + count(cover.subtitle)} words takes ${sec(coverReadMs(cover))}, the voice takes ${sec(coverSpokenMs(cover))}`);
 const coverLevel = cover.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String((stingMs + COVER_LEAD_MS) / 1000), "-t", String(cover.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91) : -91;
-add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
+if (!silent) add("cover", coverLevel > -40, cover.audio ? `the voice reads the cover aloud (${sec(cover.audioMs)}, level ${coverLevel.toFixed(0)} dB)` : "the cover has no narration: run through make.mjs so the voice reads it");
 const st = cover.style;
 add("cover", !!st && existsSync(join(work, "frames", cover.image || "-")), st ? `styled from the product${st.logo ? ", with its logo" : ""}: page ${st.background}, text ${st.text}, accent ${st.accent}, title in ${st.titleFont}, body in ${st.bodyFont}` : "the cover was not styled from the product's page");
 // Every word on a slide is heard: the voice's own word marks are matched,
@@ -1153,7 +1267,7 @@ const unheard = (id, slide) => {
 for (const [id, slide] of [["cover", timeline.cover], ["closing", timeline.closing]]) {
   if (!slide) continue;
   const missed = unheard(id, slide);
-  add("cover", !missed.length, missed.length ? `the voice skips words on the ${id} slide: ${missed.slice(0, 6).join(", ")}` : `every word on the ${id} slide is read aloud, title and sub-header`);
+  if (!silent) add("cover", !missed.length, missed.length ? `the voice skips words on the ${id} slide: ${missed.slice(0, 6).join(", ")}` : `every word on the ${id} slide is read aloud, title and sub-header`);
 }
 // The closing slide is optional; when there is one it is held and read like the cover.
 const closing = timeline.closing;
@@ -1164,7 +1278,8 @@ if (closing) {
   const at = (edit.footageEnd + COVER_FADE_MS + COVER_LEAD_MS) / 1000;
   const level = closing.audio ? Number((spawnSync("ffmpeg", ["-hide_banner", "-ss", String(at), "-t", String(closing.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1] ?? -91) : -91;
   add("cover", closing.style?.variant === "closing" && closing.style.background !== timeline.cover?.style?.background, closing.style?.variant === "closing" ? `closing slide looks unlike the cover: filled with ${closing.style.background}, text ${closing.style.text}` : "the closing slide was built like the cover: record again");
-  add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
+  if (silent) add("cover", existsSync(join(work, "frames", closing.image || "-")), "the closing slide has its picture");
+  else add("cover", level > -40 && existsSync(join(work, "frames", closing.image || "-")), closing.audio ? `the voice reads the closing slide aloud (${sec(closing.audioMs)}, level ${level.toFixed(0)} dB)` : "the closing slide has no narration: run through make.mjs so the voice reads it");
 }
 add("cover", !!st && st.titleWeight <= COVER_TITLE_WEIGHT, `title weight ${st?.titleWeight ?? "?"} (semibold, ${COVER_TITLE_WEIGHT}, is the heaviest allowed)`);
 if (timeline.look === "launch") {
@@ -1210,12 +1325,18 @@ const lost = timeline.clicks.filter((k) => {
 });
 add("zoom", lost.length === 0, lost.length ? `click off camera: ${lost.map((k) => k.where).join("; ")}. Focus on its area first` : `all ${timeline.clicks.filter((k) => k.kind === "click").length} clicks happen on camera`);
 const keyed = timeline.clicks.filter((k) => k.kind === "key");
-if (keyed.length) add("press", keyed.every((k) => k.key), `${keyed.length} key press${keyed.length === 1 ? "" : "es"} shown as a keycap: ${keyed.map((k) => k.key).join(", ")}`);
+if (keyed.length) add("press", keyed.every((k) => k.key), `${keyed.length} key press${keyed.length === 1 ? "" : "es"} ${edit.keycaps === false ? "made, not drawn on screen (keycaps are off)" : "shown as a keycap"}: ${keyed.map((k) => k.key).join(", ")}`);
 
 // ── Press highlight ─────────────────────────────────────────────────────────
 const presses = timeline.clicks.filter((k) => k.kind === "click");
 const bare = presses.filter((k) => !k.box || k.box.w < 2 || k.box.h < 2);
 add("press", bare.length === 0, bare.length ? `no control to highlight for: ${bare[0].where}` : `all ${presses.length} clicks highlight the control they press`);
+
+if (phone) {
+  const unseen = presses.filter((k) => !(timeline.touches || []).some(([from, to]) => k.t >= from && k.t <= to));
+  add("press", !unseen.length, unseen.length ? `no fingertip shown for a tap: ${unseen[0].where}` : `filmed on a phone: every tap shows a fingertip (${(timeline.touches || []).length} touches, swipes included)`);
+}
+for (const c of timeline.cuts || []) add("file", true, `${sec(c.ms)} of waiting was cut at ${sec(c.t + edit.offset)}: say so when you hand the clip over`);
 
 // ── Motion graphics ─────────────────────────────────────────────────────────
 // An effect the viewer cannot see, or cannot read in time, is not delivered.
@@ -1256,7 +1377,7 @@ for (const s of timeline.scenes) {
 }
 // Fit is judged in the chosen style: its row limit, and each row inside the frame.
 const cs = edit.style || {};
-add("captions", !!CAPTION_STYLES[cs.id], CAPTION_STYLES[cs.id] ? `style ${CAPTION_STYLES[cs.id].n} ${cs.name} (${CAPTION_STYLES[cs.id].group})${cs.accent ? `, accent ${cs.accent}` : ""}` : "no caption style was chosen");
+add("captions", !!CAPTION_STYLES[cs.id], CAPTION_STYLES[cs.id] ? `style ${CAPTION_STYLES[cs.id].n} ${cs.name} (${CAPTION_STYLES[cs.id].group})${cs.accent ? `, accent ${cs.accent}` : ""}, text ${cs.px || "?"} px` : "no caption style was chosen");
 const long = edit.captions.filter((c) => c.rows > (cs.lines || 1) || !(c.width <= CAPTION_WIDTH));
 const widest = Math.max(...edit.captions.map((c) => c.width || 9));
 const rowWord = cs.lines === 2 ? "two rows at most" : "a single line";
@@ -1281,7 +1402,8 @@ add("captions", !!stream("subtitle"), stream("subtitle") ? "subtitle track prese
 
 // ── Voiceover ───────────────────────────────────────────────────────────────
 const natural = /siri|premium|enhanced|Neural$|-(medium|high)$/i.test(timeline.voice || "");
-add("voice", natural, `voice ${timeline.voiceName || "?"} (${timeline.voice || "none"})${natural ? "" : ": a compact voice, sounds robotic"}`);
+if (silent) add("voice", true, "no voice yet: this is the silent cut, for approval before it is voiced");
+else add("voice", natural, `voice ${timeline.voiceName || "?"} (${timeline.voice || "none"})${natural ? "" : ": a compact voice, sounds robotic"}`);
 add("voice", !!stream("audio"), stream("audio") ? `audio track ${stream("audio").codec_name}` : "audio track missing");
 // With background music the mixed track is never silent, so the narration is measured on the
 // voice alone (kept by the edit), and the music is checked against it.
@@ -1298,13 +1420,13 @@ if (edit.music) {
   const between = quiet ? levelOf(edit.out, quiet.from, quiet.ms) : -91;
   add("music", between > -50, quiet ? `music is heard between the voice's lines (${between.toFixed(0)} dB in the ${sec(quiet.ms)} pause at ${sec(quiet.from)})` : "no pause in the voice long enough to hear the music in");
   const worst = timeline.scenes.map((s) => ({ id: s.id, over: levelOf(edit.out, edit.offset + s.narrationStart, s.audioMs) - levelOf(voiceTrack, edit.offset + s.narrationStart, s.audioMs) })).sort((a, b) => b.over - a.over)[0];
-  add("music", worst.over < 3, `music stays under the voice (at most ${worst.over.toFixed(1)} dB added while it speaks, in scene ${worst.id}; must be under 3)`);
+  if (!silent) add("music", worst.over < 3, `music stays under the voice (at most ${worst.over.toFixed(1)} dB added while it speaks, in scene ${worst.id}; must be under 3)`);
 }
 for (const s of timeline.scenes) {
   const r = spawnSync("ffmpeg", ["-hide_banner", "-ss", String((edit.offset + s.narrationStart) / 1000), "-t", String(s.audioMs / 1000), "-i", voiceTrack, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
   const mean = Number((r.stderr.match(/mean_volume: (-?[\d.]+) dB/) || [])[1] ?? -91);
-  add("voice", mean > -40, `scene ${s.id}: narration ${sec(s.audioMs)}, level ${mean.toFixed(0)} dB${mean > -40 ? "" : " (silent)"}`);
-  add("voice", s.end - s.start >= s.audioMs, `scene ${s.id}: narration fits its scene`);
+  if (!silent) add("voice", mean > -40, `scene ${s.id}: narration ${sec(s.audioMs)}, level ${mean.toFixed(0)} dB${mean > -40 ? "" : " (silent)"}`);
+  add("voice", s.end - s.start >= s.audioMs, `scene ${s.id}: ${silent ? "time for the narration" : "narration"} fits its scene`);
 }
 
 let group = "";
@@ -1313,7 +1435,7 @@ for (const r of rows) {
   console.log(`  ${r.ok ? "ok  " : "FAIL"}  ${r.text}`);
 }
 const failed = rows.filter((r) => !r.ok).length;
-console.log(failed ? `\ngate FAIL: ${failed} problem${failed === 1 ? "" : "s"}. Do not deliver ${edit.out}` : `\ngate PASS: ${edit.out}`);
+console.log(failed ? `\ngate FAIL: ${failed} problem${failed === 1 ? "" : "s"}. Do not deliver ${edit.out}` : `\ngate PASS${silent ? " (silent cut, for approval)" : ""}: ${edit.out}`);
 process.exit(failed ? 1 : 0);
 ````
 
@@ -1547,7 +1669,7 @@ import { join, resolve, dirname } from "node:path";
 import { once } from "node:events";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS, framedFrame, effectsAt, STING_MS, SHUTTER_MS } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, buildCaptions, captionStyle, captionAt, toSrt, coverMs, frameFor, wideScale, keyLabel, CAPTION_STYLES, COVER_FADE_MS, COVER_LEAD_MS, launchFrame, liftAt, CARD_IN_MS, CARD_OUT_MS, framedFrame, effectsAt, STING_MS, SHUTTER_MS, fingerAt } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -1561,7 +1683,8 @@ const fps = Number(args.fps || 30);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
 const launch = timeline.look === "launch";
-const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || wideScale(timeline.viewport, timeline.dpr || 2)));
+const phone = timeline.device === "phone";
+const whole = frameFor(timeline.shape, timeline.viewport, Number(args.scale || wideScale(timeline.viewport, timeline.dpr || 2)), timeline.device);
 const placed = launch ? launchFrame(whole) : whole;
 // A window bar around the screen, when the shot list asks for one.
 const frame = timeline.frame === "browser" ? framedFrame(placed) : placed;
@@ -1571,7 +1694,7 @@ const { W, H } = frame;
 // everything recorded shifts later by their length.
 const stingMs = timeline.sting ? STING_MS : 0;
 const offset = stingMs + coverMs(timeline.cover);
-const style = captionStyle(timeline.captions, timeline.cover?.style?.accent);
+const style = captionStyle(timeline.captions, timeline.cover?.style?.accent, frame);
 if (!style) throw new Error("The recording names no caption style. Set captions.style in the shot list and record again.");
 const shift = (c) => ({ ...c, start: c.start + offset, end: c.end + offset, words: c.words.map((w) => ({ ...w, at: w.at + offset })) });
 const captions = buildCaptions(timeline, style).map(shift);
@@ -1669,7 +1792,8 @@ const ffDone = once(ffmpeg, "close");
 
 const PRESS_MS = 560;
 // A key press has no place on screen, so the key itself is shown: a keycap
-// that drops in over the footage and fades.
+// that drops in over the footage and fades, unless the shot list turns keycaps off.
+const keycaps = timeline.keycaps !== false;
 const KEY_MS = 1300;
 const widths = [];
 for (const c of captions) c.width = +(await stage.call("measureCaption", style, captionAt(c, c.start).rows)).toFixed(3);
@@ -1683,6 +1807,8 @@ const cuts = timeline.progress === "chapters" ? headings.map((h) => [(h.start - 
 const fileAt = (ms) => { let k = 0; while (k + 1 < frames.length && frames[k + 1].t <= ms) k++; return frames[k].file; };
 const blur = timeline.motionBlur !== false;
 const moved = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs((a.w ?? 0) - (b.w ?? 0));
+// A phone's clock: the time of day it was recorded.
+const clockAt = (t) => { const d = new Date(Number(timeline.startedAt || 0) + t); return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`; };
 let fi = 0;
 for (let i = 0; i < count; i++) {
   const at = (i * 1000) / fps; // time in the delivered clip
@@ -1694,8 +1820,10 @@ for (let i = 0; i < count; i++) {
   const frame = {
     file: frames[fi].file,
     crop: cameraAt(timeline, t),
-    cursor: live ? cursorAt(timeline, t) : null,
-    keys: live ? timeline.clicks.filter((c) => c.kind === "key" && t >= c.t && t - c.t < KEY_MS).map((c) => ({ label: keyLabel(c.key), p: (t - c.t) / KEY_MS })) : [],
+    cursor: live && !phone ? cursorAt(timeline, t) : null,
+    finger: live && phone ? fingerAt(timeline, t) : null,
+    clock: phone ? clockAt(t) : null,
+    keys: live && keycaps ? timeline.clicks.filter((c) => c.kind === "key" && t >= c.t && t - c.t < KEY_MS).map((c) => ({ label: keyLabel(c.key), p: (t - c.t) / KEY_MS })) : [],
     ripples: live ? timeline.clicks.filter((c) => c.kind !== "key" && t >= c.t && t - c.t < PRESS_MS).map((c) => ({ x: c.x, y: c.y, box: c.box || null, p: (t - c.t) / PRESS_MS })) : [],
     heading: heading ? { text: heading.text, p: Math.min(1, (at - heading.start) / 380) } : null,
     at,
@@ -1745,7 +1873,7 @@ if (code !== 0) {
   console.error("edit FAILED: ffmpeg exited with " + code);
   process.exit(1);
 }
-writeFileSync(join(work, "edit.json"), JSON.stringify({ out, music: music ? { file: music.file, volume: music.volume, gainDb: music.gainDb, voiceOnly } : null, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, stingMs, footageEnd, closingMs, total, card: frame.wide ? null : { x: frame.S.x, y: frame.S.y - (frame.S.bar || 0), w: frame.S.w, h: frame.S.h + (frame.S.bar || 0), W: frame.W }, effects: (timeline.effects || []).length, frame: timeline.frame || null, progress: timeline.progress || null, motionBlur: blur, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null }, captions, headings, look: timeline.look || "plain", palette }));
+writeFileSync(join(work, "edit.json"), JSON.stringify({ out, music: music ? { file: music.file, volume: music.volume, gainDb: music.gainDb, voiceOnly } : null, lang: timeline.lang || null, fps, width: W, height: H, shape: frame.shape, frames: count, offset, stingMs, footageEnd, closingMs, total, card: frame.wide ? null : frame.S.phone ? { x: frame.S.phone.x, y: frame.S.phone.y, w: frame.S.phone.w, h: frame.S.phone.h, W: frame.W } : { x: frame.S.x, y: frame.S.y - (frame.S.bar || 0), w: frame.S.w, h: frame.S.h + (frame.S.bar || 0), W: frame.W }, effects: (timeline.effects || []).length, frame: timeline.frame || null, progress: timeline.progress || null, motionBlur: blur, style: { id: style.id, name: style.name, lines: style.lines, mode: style.mode, accent: style.accent || null, px: style.px, weight: style.weight ?? null }, device: timeline.device || null, keycaps, captions, headings, look: timeline.look || "plain", palette }));
 console.log(`edit OK: ${out} (${frame.shape} ${W}x${H}, ${seconds}s, ${captions.length} captions in the ${style.name} style)`);
 ````
 
@@ -1764,7 +1892,7 @@ import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { parseArgs, launch, connect, shutdown, sleep } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, frameFor, keyLabel } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, fingerAt, frameFor, keyLabel } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -1777,7 +1905,7 @@ const video = args.video ? resolve(String(args.video)) : null;
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const edit = existsSync(join(work, "edit.json")) ? JSON.parse(readFileSync(join(work, "edit.json"), "utf8")) : null;
 const { width: vw, height: vh } = timeline.viewport;
-const frame = frameFor("wide", timeline.viewport);
+const frame = frameFor("wide", timeline.viewport, timeline.device === "phone" ? 2 : 1);
 const frames = timeline.frames;
 const fileAt = (t) => {
   let i = 0;
@@ -1800,7 +1928,8 @@ for (const [i, s] of timeline.scenes.entries()) {
   const bytes = await stage.frame({
     file: fileAt(t),
     crop: cameraAt(timeline, t),
-    cursor: k && k.kind !== "key" ? cursorAt(timeline, t) : null,
+    cursor: k && k.kind !== "key" && timeline.device !== "phone" ? cursorAt(timeline, t) : null,
+    finger: k && k.kind !== "key" && timeline.device === "phone" ? fingerAt(timeline, t) : null,
     keys: k && k.kind === "key" ? [{ label: keyLabel(k.key), p: 0.4 }] : [],
     ripples: k && k.kind !== "key" ? [{ x: k.x, y: k.y, box: k.box || null, p: 0.12 }] : [],
     heading: null, caption: null, cover: null, closing: null,
@@ -2340,7 +2469,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, frameFor, keyLabel } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, fingerAt, frameFor, keyLabel } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -2351,7 +2480,9 @@ const work = resolve(args.work);
 const out = resolve(args.out);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
-const frame = frameFor("wide", timeline.viewport);
+// A phone's page is small in its own pixels, so its pictures are drawn at twice the size.
+const phone = timeline.device === "phone";
+const frame = frameFor("wide", timeline.viewport, phone ? 2 : 1);
 const frames = timeline.frames;
 const fileAt = (t) => {
   let i = 0;
@@ -2379,7 +2510,8 @@ for (const shot of shots) {
   const bytes = await stage.frame({
     file: fileAt(shot.t),
     crop: cameraAt(timeline, shot.t),
-    cursor: k && k.kind !== "key" ? cursorAt(timeline, shot.t) : null,
+    cursor: k && k.kind !== "key" && !phone ? cursorAt(timeline, shot.t) : null,
+    finger: k && k.kind !== "key" && phone ? fingerAt(timeline, shot.t) : null,
     keys: k && k.kind === "key" ? [{ label: keyLabel(k.key), p: 0.4 }] : [],
     ripples: k && k.kind !== "key" ? [{ x: k.x, y: k.y, box: k.box || null, p: 0.12 }] : [],
     heading: null, caption: null, cover: null, closing: null,
@@ -2667,6 +2799,8 @@ const easeOut = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 const SANS = '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const BASE = U * 0.0205; // the plain subtitle's text size
+// The phone around the screen, when the clip is filmed on one: PK is canvas pixels to one of its points.
+const PH = S.phone || null, PK = PH ? PH.k : 0;
 // The window bar around the screen, when the shot list asks for one: its height
 // and the address it shows. The card then runs from CY for CH.
 const BAR = S.bar || 0, ADDRESS = ${JSON.stringify(chrome?.address || "")}, CY = S.y - BAR, CH = S.h + BAR;
@@ -2693,7 +2827,7 @@ async function bitmap(name) {
 
 // Lays a caption out in its style: every row's words, measured.
 function layout(st, rows) {
-  const size = Math.round(BASE * st.size);
+  const size = st.px || Math.round(BASE * st.size);
   ctx.letterSpacing = st.tracking ? (size * st.tracking).toFixed(1) + "px" : "0px";
   const out = rows.map((words, r) => {
     const weight = st.weights ? st.weights[Math.min(r, st.weights.length - 1)] : st.weight;
@@ -2715,12 +2849,12 @@ function drawCaption(cap) {
   const padX = size * 0.8, padY = size * 0.42;
   // Bottom captions sit on one baseline band; "upper" and "top" sit clear of the heading.
   // Off the wide shape every caption sits in the band under the screen card.
-  const mid = !WIDE ? S.y + S.h + U * 0.028 + padY + blockH / 2 : st.pos === "top" ? H * 0.155 : st.pos === "upper" ? H * 0.27 : H * 0.955 - padY - blockH / 2;
+  const mid = PH ? PH.y + PH.h + 42 + padY + blockH / 2 : !WIDE ? S.y + S.h + U * 0.028 + padY + blockH / 2 : st.pos === "top" ? H * 0.155 : st.pos === "upper" ? H * 0.27 : H * (st.foot || 0.955) - padY - blockH / 2;
   const top = mid - blockH / 2;
   ctx.save();
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
   if (st.bg === "pill" || st.bg === "bar") {
-    ctx.fillStyle = st.bg === "bar" ? "rgba(8, 10, 14, 0.9)" : "rgba(17, 20, 24, 0.82)";
+    ctx.fillStyle = st.bg === "bar" ? "rgba(8, 10, 14, " + (st.bgAlpha ?? 0.9) + ")" : "rgba(17, 20, 24, " + (st.bgAlpha ?? 0.82) + ")";
     ctx.beginPath(); ctx.roundRect((W - L.width) / 2 - padX, top - padY, L.width + padX * 2, blockH + padY * 2, st.bg === "bar" ? size * 0.2 : size * 0.45); ctx.fill();
   } else if (st.bg === "paper") {
     ctx.shadowColor = "rgba(15, 23, 42, 0.28)"; ctx.shadowBlur = size * 0.5; ctx.shadowOffsetY = size * 0.14;
@@ -2817,7 +2951,7 @@ function drawHeading(text, p) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const e = 1 - Math.pow(1 - p, 3);
   const boxW = ctx.measureText(text).width + padX * 2;
-  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : CY - boxH - size * 0.9) - (1 - e) * size * 1.2;
+  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : PH ? PH.y - boxH - 38 : CY - boxH - size * 0.9) - (1 - e) * size * 1.2;
   // The opposite of the caption on purpose: a light, lifted label with dark
   // semibold text, where the caption is a dark flat bar with white regular
   // text. The two must never be mistaken for each other.
@@ -2870,6 +3004,62 @@ function drawCursor(x, y, k) {
   ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1.5;
   ctx.fillStyle = "#111"; ctx.fill();
   ctx.shadowColor = "transparent"; ctx.lineWidth = 1.4; ctx.strokeStyle = "#fff"; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.restore();
+}
+
+// A fingertip, on a phone clip: there is no pointer there, so it shows only while it touches.
+function drawFinger(x, y, k, a) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.3)"; ctx.shadowBlur = 6 * k;
+  ctx.beginPath(); ctx.arc(x, y, 11 * k, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(70, 80, 95, 0.42)"; ctx.fill();
+  ctx.shadowColor = "transparent"; ctx.lineWidth = 1.6 * k; ctx.strokeStyle = "rgba(255, 255, 255, 0.95)"; ctx.stroke();
+  ctx.restore();
+}
+// The phone's body and the strips above and below the page. The strips take the page's
+// own colours at its edges, so the screen reads as one surface.
+const edge = new OffscreenCanvas(64, 1).getContext("2d", { willReadFrequently: true });
+const box = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(PH.x + x * PK, PH.y + y * PK, w * PK, h * PK, [].concat(r).map((v) => v * PK)); };
+let ink = { top: "#000", foot: "#000" }; // black or white, whichever reads on each strip
+function drawPhone(img) {
+  for (const [x, y, w, h] of [[-2.6, 176, 5, 34], [-2.6, 238, 5, 62], [-2.6, 316, 5, 62], [465.6, 262, 5, 102]]) { box(x, y, w, h, 2); ctx.fillStyle = "#3f4043"; ctx.fill(); }
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 23, 42, 0.3)"; ctx.shadowBlur = 46 * PK; ctx.shadowOffsetY = 14 * PK;
+  box(0, 0, 468, 984, 76); ctx.fillStyle = "#4a4b4e"; ctx.fill();
+  ctx.restore();
+  const g = ctx.createLinearGradient(PH.x, 0, PH.x + PH.w, 0);
+  g.addColorStop(0, "#77787c"); g.addColorStop(0.5, "#4b4c50"); g.addColorStop(1, "#5b5c60");
+  box(0, 0, 468, 984, 76); ctx.fillStyle = g; ctx.fill();
+  box(4, 4, 460, 976, 72); ctx.fillStyle = "#1c1d1f"; ctx.fill();
+  box(5.2, 5.2, 457.6, 973.6, 71); ctx.fillStyle = "#000"; ctx.fill();
+  // The top strip: the page's colour at its top left corner.
+  edge.drawImage(img, 2, 1, 1, 1, 0, 0, 1, 1);
+  const top = [...edge.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  // The foot: the middle colour of the page's last row (one pixel would flicker as content crosses it).
+  edge.drawImage(img, 0, img.height - 1, img.width, 1, 0, 0, 64, 1);
+  const d = edge.getImageData(0, 0, 64, 1).data, row = [];
+  for (let i = 0; i < 64; i++) row.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]);
+  const foot = row.sort((a, b) => lum(a) - lum(b))[32];
+  box(14, 14, 440, 500, [62, 62, 0, 0]); ctx.fillStyle = rgb(top); ctx.fill();
+  box(14, 500, 440, 470, [0, 0, 62, 62]); ctx.fillStyle = rgb(foot); ctx.fill();
+  ink = { top: lum(top) > 0.25 ? "#000" : "#fff", foot: lum(foot) > 0.25 ? "#000" : "#fff" };
+}
+// What a phone draws over its own screen: the camera, the time, signal, wifi, battery and the home bar.
+// The time is the recording's own, so it agrees with any time the product shows.
+function drawPhoneTop(clock) {
+  const X = (v) => PH.x + (14 + v) * PK, Y = (v) => PH.y + (14 + v) * PK;
+  ctx.save();
+  ctx.fillStyle = "#000"; ctx.beginPath(); ctx.roundRect(X(157), Y(14), 126 * PK, 37 * PK, 18.5 * PK); ctx.fill();
+  ctx.fillStyle = ctx.strokeStyle = ink.top;
+  ctx.font = "600 " + 17 * PK + "px " + SANS; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(clock || "9:41", X(80), Y(33.5));
+  [4.5, 7, 9.5, 12].forEach((h, i) => { ctx.beginPath(); ctx.roundRect(X(325 + i * 5), Y(39.5 - h), 3.2 * PK, h * PK, 1 * PK); ctx.fill(); });
+  ctx.lineWidth = 2.4 * PK; ctx.lineCap = "butt";
+  for (const r of [10.5, 6.6]) { ctx.beginPath(); ctx.arc(X(359.5), Y(39), r * PK, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(X(359.5), Y(39.6)); ctx.arc(X(359.5), Y(39.6), 3.8 * PK, -Math.PI * 0.75, -Math.PI * 0.25); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.globalAlpha = 0.4; ctx.lineWidth = 1.1 * PK; ctx.beginPath(); ctx.roundRect(X(374), Y(27), 25 * PK, 12.5 * PK, 3.8 * PK); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(X(400.2), Y(31.2), 1.5 * PK, 4.2 * PK, 0.7 * PK); ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.roundRect(X(376), Y(29), 21 * PK, 8.5 * PK, 2.2 * PK); ctx.fill();
+  ctx.fillStyle = ink.foot; ctx.beginPath(); ctx.roundRect(X(147), Y(943), 146 * PK, 5 * PK, 2.5 * PK); ctx.fill();
   ctx.restore();
 }
 
@@ -3170,6 +3360,14 @@ async function render(f) {
   if (!WIDE) {
     // The canvas wears the product's page colour; the screen is a lifted card on it.
     if (!LAUNCH) { ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H); }
+    if (PH) {
+      drawPhone(img);
+      // The page is clipped to the screen's rounded glass as well as to its own area.
+      ctx.save(); box(14, 14, 440, 956, 62); ctx.clip();
+      ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip();
+    }
+  }
+  if (!WIDE && !PH) {
     ctx.save();
     if (LAUNCH) { ctx.shadowColor = MODE === "accent" ? "rgba(" + AC.map((v) => Math.round(v * 0.55)).join(", ") + ", 0.34)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.2)"; ctx.shadowBlur = U * 0.05; ctx.shadowOffsetY = U * 0.014; }
     else { ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008; }
@@ -3218,6 +3416,7 @@ async function render(f) {
     // The pointer's motion blur: fainter copies where it was while the shutter was open.
     (f.trail || []).forEach((q, i, all) => { const p = toOut(q); ctx.save(); ctx.globalAlpha = 0.34 * (i + 1) / all.length; drawCursor(p.x, p.y, k * squeeze); ctx.restore(); });
     if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
+    if (f.finger) { const p = toOut(f.finger); drawFinger(p.x, p.y, (S.w / VW) * Math.sqrt(zoom) * 1.35 * squeeze, f.finger.a); }
   };
   if (!lift) marks(onScreen, S.w / c.w, zoom);
   if (!lift) placed(onScreen, S.w / c.w, null, ["callout", "celebrate"]);
@@ -3234,6 +3433,7 @@ async function render(f) {
   if (!lift) words();
   if (f.progress) drawProgress(f.progress);
   if (!WIDE) ctx.restore();
+  if (PH) drawPhoneTop(f.clock);
   if (LAUNCH) {
     // A hairline of light on the card's edge, as glass has.
     ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = MODE === "accent" ? "rgba(255, 255, 255, 0.85)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.12)";
@@ -3548,13 +3748,37 @@ export const CAPTION_STYLES = {
   bar: { n: 16, name: "Bar", group: "Plain", lines: 1, max: CAPTION_MAX, size: 1, weight: 400, color: "#ffffff", bg: "pill", mode: "line", pos: "bottom" },
 };
 
+// What a person may change about the style they picked.
+export const CAPTION_BASE = 0.0205; // the plain subtitle's text size, as a share of the frame's unit
+export const CAPTION_PX_MIN = { wide: 24, square: 30, vertical: 36 }; // smaller cannot be read at the size each shape is watched
+export const CAPTION_PX_MAX = 96;
+export const CAPTION_BG_MIN = 0.55; // fainter, and white words are lost over a white screen
+export const CAPTION_FOOT = 0.955; // where a wide clip's caption ends, as a share of the frame's height
+export const CAPTION_FOOT_MIN = 0.5;
+const hasDarkBar = (st) => st.bg === "bar" || st.bg === "pill";
+
 // The style a clip uses: the one its shot list names, with its accent swapped
-// for the product's own (captions.accent "product") or any colour given.
-export function captionStyle(captions, productAccent) {
+// for the product's own (captions.accent "product") or any colour given, and its
+// text size, weight, background and height as the shot list sets them. frame is
+// what sizes are measured against: the clip's own, from frameFor().
+export function captionStyle(captions, productAccent, frame) {
   const base = CAPTION_STYLES[captions?.style];
   if (!base) return null;
   const want = captions.accent === "product" ? productAccent : captions.accent;
-  return { id: captions.style, ...base, ...(want && base.accent ? { accent: want } : {}) };
+  const natural = (frame?.U || WIDE_WIDTH) * CAPTION_BASE * base.size * (frame?.S?.phone ? PHONE.caption : 1);
+  const px = Math.round(captions.size || natural);
+  const max = frame?.S?.phone ? Math.min(base.max, PHONE.captionMax) : base.max;
+  return {
+    id: captions.style,
+    ...base,
+    ...(want && base.accent ? { accent: want } : {}),
+    px,
+    // Larger text takes fewer characters to a row, so a line still fits the frame.
+    max: Math.max(12, Math.round(max * Math.min(1, natural / px))),
+    ...(captions.weight ? { weight: captions.weight, ...(base.weights ? { weights: [captions.weight, captions.weight] } : {}) } : {}),
+    ...(captions.background !== undefined && hasDarkBar(base) ? { bgAlpha: captions.background } : {}),
+    ...(captions.foot ? { foot: captions.foot } : {}),
+  };
 }
 
 const textLen = (ws) => ws.reduce((n, w) => n + w.text.length, 0) + ws.length - 1;
@@ -3651,17 +3875,48 @@ export const SHAPES = { wide: null, square: { w: 1080, h: 1080, unit: 1.3 }, ver
 // take the proportions of the room between heading and captions, so the card
 // reaches the canvas's side margins instead of floating small in the middle.
 export const VIEWPORTS = { wide: { width: 1600, height: 900 }, square: { width: 1100, height: 750 }, vertical: { width: 900, height: 1260 } };
-export const viewportFor = (shape, spec) => ({ ...(VIEWPORTS[shape] || VIEWPORTS.wide), ...(spec?.viewport || {}) });
+export const viewportFor = (shape, spec) => (spec?.device === "phone" ? { ...PHONE.page } : { ...(VIEWPORTS[shape] || VIEWPORTS.wide), ...(spec?.viewport || {}) });
+// The device a clip is filmed on. None: a desktop browser. "phone": the product at
+// a phone's size, driven by touch, inside a drawn phone on a vertical canvas.
+export const DEVICES = ["phone"];
+// The phone, in its own points: the body, the screen inside it, and the page
+// area between the status bar and the home indicator. caption and unit set its
+// text sizes: at the vertical shape's own, words came out too small beside a phone.
+export const PHONE = { w: 468, h: 984, screen: { x: 14, y: 14, w: 440, h: 956, r: 62 }, status: 62, page: { width: 440, height: 860 }, dpr: 3, unit: 2.86, slide: 2, caption: 0.65, captionMax: 38, top: 200, foot: 180 };
+export const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+export const dprFor = (spec) => (spec?.device === "phone" ? PHONE.dpr : 2);
+// The shape a run delivers. A phone clip is always vertical.
+export function shapeFor(spec, override) {
+  const shape = override || spec?.shape || (spec?.device === "phone" ? "vertical" : "wide");
+  if (!(shape in SHAPES)) throw new Error(`shape "${shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
+  if (spec?.device === "phone" && shape !== "vertical") throw new Error(`"device": "phone" makes a vertical clip: drop the "${shape}" shape.`);
+  return shape;
+}
+// Selectors hidden while filming. A phone never shows a hover tooltip, but the
+// emulated one keeps its pointer where the last tap landed, so they appear there.
+export const hiddenFor = (spec) => [...(spec?.device === "phone" ? ["[role=tooltip]"] : []), ...(spec?.hide || [])];
+const TOUCH_FADE_MS = 180;
+// The fingertip at one moment: where it is and how present (0 to 1), or null.
+export function fingerAt(timeline, t) {
+  const a = Math.max(0, ...(timeline.touches || []).map(([from, to]) => Math.min(1, (t - from) / TOUCH_FADE_MS, (to - t) / TOUCH_FADE_MS)));
+  return a > 0 ? { ...cursorAt(timeline, t), a } : null;
+}
 // A wide clip is delivered 1920 px across whatever width was recorded (footage
 // is captured at twice the viewport, so this never enlarges a pixel).
 export const WIDE_WIDTH = 1920;
 export const wideScale = (viewport, dpr = 2) => Math.min(dpr, WIDE_WIDTH / viewport.width);
 // How much of a social canvas the screen card covers (0 to 1): what the gate
 // judges "fills the frame" by.
-export const cardShare = (frame) => (frame.wide ? 1 : (frame.S.w * frame.S.h) / (frame.W * frame.H));
+export const cardShare = (frame) => { const c = frame.S.phone || frame.S; return frame.wide ? 1 : (c.w * c.h) / (frame.W * frame.H); };
 export const CARD_SHARE_MIN = { square: 0.5, vertical: 0.5 };
-export function frameFor(shape, viewport, scale = 1) {
+export function frameFor(shape, viewport, scale = 1, device = null) {
   const even = (n) => Math.round(n / 2) * 2;
+  if (device === "phone") {
+    const { w: W, h: H } = SHAPES.vertical;
+    const h = H - PHONE.top - PHONE.foot, k = h / PHONE.h, w = PHONE.w * k, x = (W - w) / 2, y = PHONE.top;
+    const page = { x: x + PHONE.screen.x * k, y: y + (PHONE.screen.y + PHONE.status) * k, w: viewport.width * k, h: viewport.height * k, r: 0 };
+    return { shape: "vertical", wide: false, W, H, U: W * PHONE.unit, S: { ...page, phone: { x, y, w, h, k } } };
+  }
   const s = SHAPES[shape];
   if (!s) {
     const W = even(viewport.width * scale);
@@ -3686,8 +3941,8 @@ export function frameFor(shape, viewport, scale = 1) {
 // Where a slide (cover, closing) is built inside the product's page: a box of
 // the clip's shape that fits the recorded viewport, photographed at the
 // clip's own pixel size.
-export function slideBox(shape, viewport, dpr = 2) {
-  const s = SHAPES[shape];
+export function slideBox(shape, viewport, dpr = 2, device = null) {
+  const s = device === "phone" ? { ...SHAPES.vertical, unit: PHONE.slide } : SHAPES[shape];
   if (!s) return { w: viewport.width, h: viewport.height, unit: viewport.width, scale: 1 };
   let h = viewport.height;
   let w = (h * s.w) / s.h;
@@ -3796,6 +4051,17 @@ export function specProblems(spec) {
   if (spec.progress !== undefined && !PROGRESS.includes(spec.progress)) out.push(`progress: "${spec.progress}" is not one of: ${PROGRESS.join(", ")}`);
   if (spec.transition !== undefined && !TRANSITIONS.includes(spec.transition)) out.push(`transition: "${spec.transition}" is not one of: ${TRANSITIONS.join(", ")}`);
   if (spec.transition && spec.transition !== "dissolve" && spec.look !== "launch") out.push(`transition "${spec.transition}" is how a title card arrives: it needs "look": "launch"`);
+  if (spec.keycaps !== undefined && typeof spec.keycaps !== "boolean") out.push("keycaps is true or false (true when left out): whether a pressed key is drawn on screen");
+  if (spec.device !== undefined && !DEVICES.includes(spec.device)) out.push(`device: "${spec.device}" is not one of: ${DEVICES.join(", ")}`);
+  if (spec.device === "phone") {
+    if (spec.shape && spec.shape !== "vertical") out.push('device "phone" makes a vertical clip: drop "shape", or set it to "vertical"');
+    if (spec.viewport) out.push('device "phone" has its own screen size: drop "viewport"');
+    if (spec.look && spec.look !== "plain") out.push('device "phone" is filmed in the plain look: drop "look"');
+    if (spec.frame) out.push('device "phone" is already a frame: drop "frame"');
+    for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { if (x.do === "move") out.push(`scene "${s.id}" step ${i + 1} (move): a phone has no pointer to hover with`); });
+  }
+  if (spec.hide !== undefined && !(Array.isArray(spec.hide) && spec.hide.every((h) => typeof h === "string" && h.trim() && !/[{}]/.test(h)))) out.push('hide is a list of CSS selectors to keep out of the footage, such as [".toast"]');
+  for (const s of spec.scenes || []) (s.steps || []).forEach((x, i) => { if (x.cut !== undefined && x.do !== "wait") out.push(`scene "${s.id}" step ${i + 1} (${x.do}): only a "wait" can be cut`); });
   if (spec.motionBlur !== undefined && typeof spec.motionBlur !== "boolean") out.push("motionBlur is true or false (true when left out)");
   // Motion graphics placed as steps: short words, a readable length, a place to point at.
   const snaps = new Set();
@@ -3879,6 +4145,17 @@ export function specProblems(spec) {
   // The caption style is a choice the person makes by eye, never a silent default.
   if (!spec.captions?.style) out.push('captions.style is missing: show the person the style sheet (styles.mjs), then write the style they pick');
   else if (!CAPTION_STYLES[spec.captions.style]) out.push(`captions.style "${spec.captions.style}" is not one of: ${Object.keys(CAPTION_STYLES).join(", ")}`);
+  else {
+    const c = spec.captions, st = CAPTION_STYLES[c.style];
+    const num = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi;
+    const least = CAPTION_PX_MIN[spec.device === "phone" ? "vertical" : spec.shape] || CAPTION_PX_MIN.wide;
+    if (c.size !== undefined && !num(c.size, least, CAPTION_PX_MAX)) out.push(`captions.size is the text height in pixels of the delivered clip, from ${least} to ${CAPTION_PX_MAX} for this shape`);
+    if (c.weight !== undefined && !(num(c.weight, 300, 900) && c.weight % 100 === 0)) out.push("captions.weight is 300 to 900 in hundreds (400 is regular, 600 semibold)");
+    if (c.background !== undefined && !hasDarkBar(st)) out.push(`captions.background sets how solid a caption's dark bar is: style "${c.style}" has none (bar and reveal do)`);
+    else if (c.background !== undefined && !num(c.background, CAPTION_BG_MIN, 1)) out.push(`captions.background is between ${CAPTION_BG_MIN} and 1 (1 is solid): fainter than that, words are lost over a white screen`);
+    if (c.foot !== undefined && !num(c.foot, CAPTION_FOOT_MIN, CAPTION_FOOT)) out.push(`captions.foot is where the caption ends, as a share of the frame's height, from ${CAPTION_FOOT_MIN} to ${CAPTION_FOOT}`);
+    else if (c.foot !== undefined && (st.pos !== "bottom" || spec.device || (spec.shape && spec.shape !== "wide"))) out.push("captions.foot lifts a caption that sits at the bottom of a wide clip: this style or shape places its own");
+  }
   const all = [spec.cover?.title, spec.cover?.subtitle, spec.closing?.title, spec.closing?.subtitle, ...(spec.scenes || []).flatMap((s) => [s.section, s.say])].filter(Boolean);
   if (all.some((t) => /[\u2013\u2014]/.test(t))) out.push("a long dash appears in on-screen text: use a comma, colon or full stop");
   return out;
@@ -3891,7 +4168,8 @@ export function specProblems(spec) {
 // One command for the whole run: voice, record, edit, gate. Stops at the first
 // step that fails, so a clip that reaches "gate PASS" has all three guarantees.
 //   node make.mjs <demo.json> (--port 9333 | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical]
-//                [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base]
+//                [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base] [--silent]
+//   --silent: the clip with captions and no voice, to approve before anything is voiced
 //   node make.mjs <demo.json> --clean        delete the work folder when the clip is approved
 import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -3905,7 +4183,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
 if (!specPath) {
-  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base] | --clean");
+  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base] [--silent] | --clean");
   process.exit(2);
 }
 const whole = JSON.parse(readFileSync(specPath, "utf8"));
@@ -3914,7 +4192,7 @@ const codes = Object.keys(whole.languages || {});
 const lang = args.lang && args.lang !== "base" ? String(args.lang) : null;
 const tag = (path, code) => (code ? path.replace(/(\.mp4)?$/i, `.${code}$1`) : path);
 const baseWork = resolve(args.work || join(tmpdir(), "product-demo", whole.name));
-const baseOut = resolve(args.out || join(homedir(), "Downloads", `${whole.name}-demo.mp4`));
+const baseOut = resolve(args.out || join(homedir(), "Downloads", `${whole.name}-${args.silent ? "silent" : "demo"}.mp4`));
 const work = lang ? `${baseWork}.${lang}` : baseWork;
 const out = tag(baseOut, lang);
 
@@ -3932,7 +4210,7 @@ if (problems.length) {
   console.error(`The shot list is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   process.exit(1);
 }
-const outputs = args.outputs ? String(args.outputs).split(",").map((o) => o.trim()).filter(Boolean) : whole.outputs || ["video", "thumbnail"];
+const outputs = args.outputs ? String(args.outputs).split(",").map((o) => o.trim()).filter(Boolean) : args.silent ? ["video"] : whole.outputs || ["video", "thumbnail"];
 for (const o of outputs) {
   if (!OUTPUTS.includes(o)) {
     console.error(`--outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
@@ -3954,6 +4232,7 @@ const step = (label, cmd, argv) => {
 // The voice also reads the cover slide, as a scene of its own ahead of the rest.
 const voiced = join(work, "voiced.json");
 writeFileSync(voiced, JSON.stringify({ ...spec, scenes: [{ id: "cover", say: coverSay(spec.cover) }, ...spec.scenes, ...(spec.closing ? [{ id: "closing", say: coverSay(spec.closing) }] : [])] }));
+// A silent cut has none of them: words are timed as a voice would speak them, over silence.
 // Three voices, one output shape. Siri voices exist only on a Mac. A Piper voice
 // (named like en_US-lessac-high, or DEMO_VOICE_ENGINE=piper) is free and offline on every
 // system. Otherwise, off a Mac or for a "...Neural" voice, the Microsoft neural voice is
@@ -3962,7 +4241,8 @@ const has = (cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore" }).status =
 const python = (script, pkg) => (has("uv") ? step("voice", "uv", ["run", "--quiet", "--with", pkg, script, voiced, work]) : step("voice", has("python3") ? "python3" : "python", [script, voiced, work]));
 const named = spec.voice || "";
 const piper = PIPER_VOICE.test(named) || (!named && process.env.DEMO_VOICE_ENGINE === "piper");
-if (piper) python(join(here, "narrate_piper.py"), "piper-tts[alignment]==1.9.0");
+if (args.silent) step("silent cut", "node", [join(here, "narrate_silent.mjs"), voiced, work]);
+else if (piper) python(join(here, "narrate_piper.py"), "piper-tts[alignment]==1.9.0");
 else if (/Neural$/.test(named) || process.platform !== "darwin") python(join(here, "narrate_edge.py"), "edge-tts==7.4.2");
 else step("voice", "swift", [join(here, "narrate.swift"), voiced, work]);
 step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : []), ...(lang ? ["--lang", lang] : [])]);
@@ -4006,6 +4286,7 @@ if (outputs.includes("gif")) {
 }
 if (outputs.includes("guide")) step("guide", "node", [join(here, "guide.mjs"), "--work", work, "--out", beside("-guide")]);
 if (outputs.includes("deck")) step("deck", "node", [join(here, "deck.mjs"), "--work", work, "--out", beside("-deck"), "--video", out]);
+if (args.silent) console.log("\nThis is the silent cut, for approval. Once the person agrees to it, run again without --silent to add the voice (the screen is recorded again, to fit the voice's own pace).");
 console.log(`\nWork folder (delete with --clean once approved): ${work}`);
 
 // Then each other language: the same steps, its own voice, words and timing.
@@ -4098,7 +4379,16 @@ func utterance(_ text: String) -> AVSpeechUtterance {
   return u
 }
 
+// A voice says it has finished in one of two ways: an empty last buffer (macOS 26 and
+// before) or only the delegate's word (macOS 27, where waiting for the empty buffer
+// held every line for the full 90 seconds). Either one ends the line.
+final class Finish: NSObject, AVSpeechSynthesizerDelegate {
+  var spoken = false
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { spoken = true }
+}
+let finish = Finish()
 let synth = AVSpeechSynthesizer()
+synth.delegate = finish
 // Returns the clip's length and, for each spoken word, the moment the voice
 // starts it: captions are cut on these marks, so they cannot drift from the audio.
 func render(_ text: String, to url: URL) -> (Double, [[String: Any]]) {
@@ -4109,6 +4399,7 @@ func render(_ text: String, to url: URL) -> (Double, [[String: Any]]) {
   var frames = 0.0
   var sampleRate = 1.0
   var done = false
+  finish.spoken = false
   synth.write(utterance(text), toBufferCallback: { buffer in
     guard let pcm = buffer as? AVAudioPCMBuffer else { return }
     if pcm.frameLength == 0 { done = true; return }
@@ -4124,7 +4415,9 @@ func render(_ text: String, to url: URL) -> (Double, [[String: Any]]) {
     for m in markers where m.mark == .word { marks.append((m.byteSampleOffset, m.textRange.location, m.textRange.length)) }
   })
   let deadline = Date().addingTimeInterval(90)
-  while !done && Date() < deadline { RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+  while !done && !finish.spoken && Date() < deadline { RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+  // Sound still on its way when the voice says it has finished is taken in too.
+  if !done { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
   file = nil
   for (offset, location, length) in marks {
     let word = (text as NSString).substring(with: NSRange(location: location, length: length))
@@ -4474,6 +4767,51 @@ def main():
 main()
 ````
 
+<!-- file: scripts/narrate_silent.mjs -->
+````js
+#!/usr/bin/env node
+// The silent cut's stand-in for a voice: the same narration.json and one audio file
+// per scene as the real voices write, but the audio is silence and each word is timed
+// by its length, at a voice's usual pace. Nothing is sent anywhere, so wording and
+// picture can be agreed before the text goes to a voice service.
+//   node narrate_silent.mjs <demo.json> <workdir>
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+const [specPath, work] = process.argv.slice(2);
+if (!specPath || !work) {
+  console.error("usage: narrate_silent.mjs <demo.json> <workdir>");
+  process.exit(2);
+}
+const spec = JSON.parse(readFileSync(specPath, "utf8"));
+const rate = Number(spec.rate) || 1;
+const HZ = 24000;
+// A mono 16-bit wav of nothing, this long.
+function silence(ms) {
+  const data = Buffer.alloc(Math.round((HZ * ms) / 1000) * 2);
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0); head.writeUInt32LE(36 + data.length, 4); head.write("WAVEfmt ", 8);
+  head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(HZ, 24); head.writeUInt32LE(HZ * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34);
+  head.write("data", 36); head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]);
+}
+mkdirSync(join(work, "audio"), { recursive: true });
+const scenes = spec.scenes.map((s) => {
+  let at = 0;
+  const words = String(s.say).split(/\s+/).filter(Boolean).map((text) => {
+    const word = { text, ms: Math.round(at) };
+    at += (110 + [...text].length * 48 + (/[.!?]["')]?$/.test(text) ? 420 : /[,;:]$/.test(text) ? 200 : 0)) / rate;
+    return word;
+  });
+  const ms = Math.round(at);
+  writeFileSync(join(work, "audio", `${s.id}.wav`), silence(ms));
+  console.log(`${s.id}: ${(ms / 1000).toFixed(1)}s (silent)`);
+  return { id: s.id, file: `audio/${s.id}.wav`, ms, words };
+});
+writeFileSync(join(work, "narration.json"), JSON.stringify({ voice: "silent", voiceName: "none yet", scenes }, null, 2));
+````
+
 <!-- file: scripts/record.mjs -->
 ````js
 #!/usr/bin/env node
@@ -4485,7 +4823,7 @@ main()
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import { join, dirname, resolve, relative, isAbsolute, extname, basename } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, EFFECTS, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, EFFECTS, localize, safeUrl, placeProblems, shapeFor, dprFor, hiddenFor, PHONE_AGENT } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -4507,11 +4845,9 @@ for (const s of spec.scenes) {
   if (!speech[s.id]) throw new Error(`Scene "${s.id}" has no narration. Run narrate.swift again.`);
 }
 
-const shape = args.shape || spec.shape || "wide";
-if (!(shape in SHAPES)) {
-  console.error(`shape "${shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
-  process.exit(2);
-}
+const shape = shapeFor(spec, args.shape);
+const phone = spec.device === "phone"; // touch in place of a pointer, at a phone's size
+const dpr = dprFor(spec);
 const viewport = viewportFor(shape, spec);
 const toUrl = (u) => safeUrl(String(u), specDir);
 const framesDir = join(work, "frames");
@@ -4572,7 +4908,11 @@ const COVER = `async (cover, maxWeight) => {
     return "rgb(255, 255, 255)";
   };
   const body = getComputedStyle(document.body);
-  const shown = (el) => el.getBoundingClientRect().width > 0;
+  // Only what the viewer can see counts: a closed menu's red "Log Out" once made the closing slide red.
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight && getComputedStyle(el).visibility !== "hidden" && !el.closest("[aria-hidden=true], [inert]");
+  };
   // The page's main heading is its largest one, not the first in the markup (often a menu label).
   const heading = [...document.querySelectorAll("h1, h2, h3, [role=heading]")].filter(shown).sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize))[0];
   const hs = heading ? getComputedStyle(heading) : body;
@@ -4688,7 +5028,20 @@ async function onScreen(loc, where) {
 
 await cdp.send("Page.enable");
 await cdp.send("Runtime.enable");
-await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 2, mobile: false });
+await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: dpr, mobile: phone, ...(phone ? { screenOrientation: { type: "portraitPrimary", angle: 0 } } : {}) });
+if (phone) {
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await cdp.send("Emulation.setUserAgentOverride", { userAgent: PHONE_AGENT, platform: "iPhone" });
+}
+// Things the shot list keeps out of the footage (a toast, a hover tooltip on a phone).
+// An adopted sheet, not a <style>: a strict page policy refuses the second.
+const hide = hiddenFor(spec);
+const HIDE = `(() => { const s = new CSSStyleSheet(); for (const h of ${JSON.stringify(hide)}) s.insertRule(h + " { display: none !important }"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; return true; })()`;
+let hider = null;
+if (hide.length) {
+  hider = (await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: HIDE })).identifier;
+  if (!spec.url) await cdp.evaluate(HIDE);
+}
 await cdp.send("Page.bringToFront").catch(() => {});
 // Keep the page focused whatever the window is doing: without this a click
 // lands but the field never takes focus, and typed text goes nowhere.
@@ -4696,9 +5049,13 @@ await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(()
 if (spec.url) await cdp.send("Page.navigate", { url: toUrl(spec.url) });
 if (spec.ready) await waitFor(spec.ready, "start", 30000);
 await sleep(600);
+if (phone) {
+  const laid = await cdp.evaluate("innerWidth");
+  if (laid > viewport.width + 1) throw new Error(`This page does not fit a phone: it lays itself out ${laid} px wide, not ${viewport.width}. Record it without "device": "phone".`);
+}
 
 // Slides are built in a box of the clip's shape and photographed at its size.
-const box = slideBox(shape, viewport);
+const box = slideBox(shape, viewport, dpr, spec.device);
 // The faint product screen behind a slide's text: a small still of the start page.
 const backdrop =
   spec.cover.backdrop === false
@@ -4755,6 +5112,7 @@ const closing = spec.closing ? { title: spec.closing.title, subtitle: spec.closi
 await sleep(250);
 
 let t0 = 0;
+let startedAt = 0;
 const now = () => Date.now() - t0;
 const frames = [];
 const cursor = [];
@@ -4763,6 +5121,8 @@ const camera = [];
 const scenes = [];
 const effects = [];
 const snaps = {};
+const touches = []; // when a finger is on the glass, on a phone clip
+const cuts = []; // waits left out of the footage
 let cur = { x: viewport.width * 0.5, y: viewport.height * 0.55 };
 
 // Footage is a loop of full-resolution stills (viewport x DPR 2), not the
@@ -4802,10 +5162,45 @@ async function moveTo(x, y, ms) {
   for (;;) {
     const p = Math.min(1, (Date.now() - start) / dur);
     cur = { x: from.x + (x - from.x) * ease(p), y: from.y + (y - from.y) * ease(p) };
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cur.x, y: cur.y });
+    // On a phone the finger's path is only drawn: a mouse event would wake hover states no phone shows.
+    if (!phone) await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cur.x, y: cur.y });
     cursor.push({ t: now(), x: cur.x, y: cur.y });
     if (p >= 1) return;
     await sleep(16);
+  }
+}
+
+const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+const tapped = () => phone && touches.push([now() - 420, now() + 420]);
+// A swipe: the finger lands on the content, drags it, and holds before it lifts, so
+// the page stops where the finger does. It starts in the middle of the screen (or of
+// its target), never where the last tap was: a drag that begins on a button outside
+// the scroller scrolls nothing. dx and dy are how far the page scrolls.
+const SLOP = 15; // the first points of a drag are spent telling it from a tap
+async function swipe(dx, dy, on) {
+  const span = (d, size) => Math.sign(d) * Math.min(Math.abs(d), size * 0.62);
+  let left = { x: dx, y: dy };
+  while (Math.abs(left.x) > 1 || Math.abs(left.y) > 1) {
+    const go = { x: span(left.x, viewport.width), y: span(left.y, viewport.height) };
+    const far = { x: go.x + Math.sign(go.x) * SLOP, y: go.y + Math.sign(go.y) * SLOP };
+    const mid = on || { cx: viewport.width / 2, cy: viewport.height / 2 };
+    const keep = (v, size) => Math.min(size - 24, Math.max(24, v));
+    const from = { x: keep(mid.cx + far.x / 2, viewport.width), y: keep(mid.cy + far.y / 2, viewport.height) };
+    await moveTo(from.x, from.y, 260);
+    const began = now();
+    await touch("touchStart", cur.x, cur.y);
+    for (let i = 1; i <= 26; i++) {
+      const p = ease(i / 26);
+      cur = { x: from.x - far.x * p, y: from.y - far.y * p };
+      await touch("touchMove", cur.x, cur.y);
+      cursor.push({ t: now(), x: cur.x, y: cur.y });
+      await sleep(26);
+    }
+    await sleep(120);
+    await touch("touchEnd");
+    touches.push([began - 180, now() + 220]);
+    await sleep(260);
+    left = { x: left.x - go.x, y: left.y - go.y };
   }
 }
 
@@ -4818,10 +5213,13 @@ async function click(loc, where) {
   // lands on nothing, about one run in four): let the still finish first.
   pressing = true;
   await shooting;
-  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...at });
+  if (phone) await touch("touchStart", cur.x, cur.y);
+  else await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...at });
+  tapped();
   clicks.push({ t: now(), x: cur.x, y: cur.y, where, kind: "click", box: box.press });
   await sleep(60);
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at });
+  if (phone) await touch("touchEnd");
+  else await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at });
   pressing = false;
   await sleep(380);
 }
@@ -4852,7 +5250,21 @@ async function run(step, where) {
       await cdp.send("Page.navigate", { url: toUrl(step.url) });
       break;
     case "wait":
-      await waitFor(step.for, where, step.timeout);
+      if (!step.cut) {
+        await waitFor(step.for, where, step.timeout);
+        break;
+      }
+      // The wait is left out of the footage: the clock stops with the camera.
+      pressing = true;
+      await shooting;
+      {
+        const from = Date.now(), t = now();
+        await waitFor(step.for, where, step.timeout);
+        await sleep(900); // what arrived settles before the camera is back on it
+        t0 += Date.now() - from;
+        cuts.push({ t, ms: Date.now() - from, where });
+      }
+      pressing = false;
       break;
     case "pause":
       await sleep(step.ms ?? 600);
@@ -4883,6 +5295,7 @@ async function run(step, where) {
       const box = await onScreen(step.target, where);
       await moveTo(box.cx, box.cy);
       await sleep(140);
+      tapped();
       clicks.push({ t: now(), x: cur.x, y: cur.y, where, kind: "click", box: box.press });
       await sleep(260);
       const picked = await cdp.evaluate(`(() => {
@@ -4952,12 +5365,17 @@ async function run(step, where) {
       break;
     }
     case "scroll": {
+      if (phone) {
+        await swipe(step.dx ?? 0, step.dy ?? (step.dx ? 0 : 400), step.target ? await onScreen(step.target, where) : null);
+        await sleep(350);
+        break;
+      }
       if (step.target) {
         const box = await onScreen(step.target, where);
         await moveTo(box.cx, box.cy);
       }
       for (let i = 0; i < 12; i++) {
-        await cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: cur.x, y: cur.y, deltaX: 0, deltaY: (step.dy ?? 400) / 12 });
+        await cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: cur.x, y: cur.y, deltaX: (step.dx ?? 0) / 12, deltaY: (step.dy ?? (step.dx ? 0 : 400)) / 12 });
         await sleep(30);
       }
       await sleep(350);
@@ -4987,9 +5405,9 @@ function cutaway(file, where, n) {
 let failure = null;
 let filmed = null;
 try {
-  t0 = Date.now();
+  t0 = startedAt = Date.now();
   cursor.push({ t: 0, ...cur });
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cur.x, y: cur.y });
+  if (!phone) await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cur.x, y: cur.y });
   filming = true;
   filmed = film();
 
@@ -5021,6 +5439,11 @@ await filmed;
 if (child) await shutdown(cdp, child, join(work, "profile-headless"));
 else {
   await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+  if (hider) await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: hider }).catch(() => {});
+  if (phone) {
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false }).catch(() => {});
+    await cdp.send("Emulation.setUserAgentOverride", { userAgent: "" }).catch(() => {});
+  }
   cdp.close();
 }
 if (failure) {
@@ -5034,7 +5457,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, effects, sting, frame: spec.frame || null, address: spec.address ?? (/^https?:/i.test(spec.url || "") ? new URL(spec.url).host.replace(/^www\./, "") : ""), progress: spec.progress || null, transition: spec.transition || "dissolve", motionBlur: spec.motionBlur !== false, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, effects, sting, frame: spec.frame || null, address: spec.address ?? (/^https?:/i.test(spec.url || "") ? new URL(spec.url).host.replace(/^www\./, "") : ""), progress: spec.progress || null, transition: spec.transition || "dissolve", motionBlur: spec.motionBlur !== false, captions: spec.captions, cover, closing, coverage: spec.coverage, device: spec.device || null, keycaps: spec.keycaps ?? !phone, touches, cuts, startedAt, viewport, dpr, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {
@@ -5044,6 +5467,7 @@ for (const k of camera) {
 console.log(`shape: ${shape}; cover ${coverStyle.logo ? "with the product's logo" : "without a logo"}${coverStyle.backdrop ? ", over a faint still of the product" : ""}${closing ? "; closing slide" : ""}`);
 console.log(`cover: page ${coverStyle.background}, text ${coverStyle.text}, accent ${coverStyle.accent}, title ${coverStyle.titleFont} ${coverStyle.titleWeight}, body ${coverStyle.bodyFont}`);
 for (const e of effects) console.log(`effect ${(e.t / 1000).toFixed(1)}s: ${e.kind}${e.text ? ` "${e.text}"` : ""} for ${(e.ms / 1000).toFixed(1)}s`);
+for (const c of cuts) console.log(`cut ${(c.t / 1000).toFixed(1)}s: ${(c.ms / 1000).toFixed(1)}s of waiting left out (${c.where}). Say so when you hand the clip over`);
 console.log(`capture OK: ${(total / 1000).toFixed(1)}s, ${frames.length} frames, ${clicks.length} clicks`);
 ````
 
@@ -5352,7 +5776,7 @@ import { once } from "node:events";
 import { pathToFileURL } from "node:url";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, viewportFor, localize, safeUrl } from "./lib/timeline.mjs";
+import { CAPTION_STYLES, captionStyle, buildCaptions, captionAt, frameFor, wideScale, viewportFor, localize, safeUrl, shapeFor, dprFor, PHONE_AGENT } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -5364,7 +5788,9 @@ const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
 // The name becomes a folder: the same rule as make.mjs, so it cannot point elsewhere.
 if (!/^[a-z0-9][a-z0-9-]*$/.test(spec.name || "")) throw new Error('The shot list needs a "name" in lowercase-with-dashes.');
 const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
-const viewport = viewportFor(args.shape || spec.shape || "wide", spec);
+const shape = shapeFor(spec, args.shape);
+const phone = spec.device === "phone";
+const viewport = viewportFor(shape, spec);
 mkdirSync(join(work, "frames"), { recursive: true });
 
 // 1. A still of the product's own screen, to put the captions over.
@@ -5372,7 +5798,8 @@ const port = Number(args.port || 9400 + Math.floor(Math.random() * 400));
 const child = args.headless ? await launch({ port, profile: join(work, "profile-headless"), headless: true, size: viewport }) : null;
 const cdp = await connect(port);
 await cdp.send("Page.enable");
-await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 2, mobile: false });
+await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: dprFor(spec), mobile: phone });
+if (phone) await cdp.send("Emulation.setUserAgentOverride", { userAgent: PHONE_AGENT, platform: "iPhone" });
 if (spec.url) {
   const url = safeUrl(String(spec.url), dirname(resolve(specPath)));
   if (cdp.url !== url) await cdp.send("Page.navigate", { url });
@@ -5383,6 +5810,7 @@ writeFileSync(join(work, "frames", "styles-bg.jpg"), Buffer.from(shot.data, "bas
 if (child) await shutdown(cdp, child, join(work, "profile-headless"));
 else {
   await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+  if (phone) await cdp.send("Emulation.setUserAgentOverride", { userAgent: "" }).catch(() => {});
   cdp.close();
 }
 
@@ -5392,17 +5820,19 @@ const say = spec.scenes?.[0]?.say || "Pick the caption style that suits this cli
 const WORD_MS = 300;
 const words = say.split(/\s+/).filter(Boolean).map((text, i) => ({ text, ms: i * WORD_MS }));
 const sample = { scenes: [{ id: "sample", words, narrationStart: 0, audioMs: words.length * WORD_MS }] };
+// Drawn in the clip's own shape, so the pick is made on what will be delivered.
+const frame = frameFor(shape, viewport, wideScale(viewport), spec.device);
 const ids = Object.keys(CAPTION_STYLES).filter((id) => !args.only || id === args.only);
 if (!ids.length) throw new Error(`Unknown style "${args.only}". Styles: ${Object.keys(CAPTION_STYLES).join(", ")}`);
 const styled = ids.map((id) => {
-  const style = captionStyle({ style: id, accent: spec.captions?.accent }, null);
+  // The sheet shows each style as it comes; one style alone wears the shot list's own size, weight and background.
+  const own = args.only ? spec.captions || {} : { accent: spec.captions?.accent };
+  const style = captionStyle({ ...own, style: id }, null, frame);
   return { id, style, captions: buildCaptions(sample, style) };
 });
 const tag = (st) => `${String(st.n).padStart(2, "0")}  ${st.name}`;
 const base = { file: "styles-bg.jpg", crop: { x: 0, y: 0, w: viewport.width, h: viewport.height }, cursor: null, ripples: [], heading: null, cover: null };
 
-// Drawn in the clip's own shape, so the pick is made on what will be delivered.
-const frame = frameFor(args.shape || spec.shape, viewport);
 const { W, H } = frame;
 const stage = await openStage({ work, vw: viewport.width, vh: viewport.height, frame });
 
@@ -6141,6 +6571,102 @@ main()
   <circle cx="1280" cy="700" r="46" fill="#e63946"/>
   <rect x="1270" y="700" width="20" height="70" fill="#1d3557"/>
 </svg>
+````
+
+<!-- file: selftest/phone.html -->
+````html
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Demo rig phone self-test</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 16px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1b2430; background: #f4f6f9; }
+  header { flex: none; height: 56px; display: flex; align-items: center; padding: 0 16px; background: #fff; border-bottom: 1px solid #dfe4ea; }
+  h1 { margin: 0; font-size: 20px; }
+  #add { position: relative; margin-left: auto; height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; font: inherit; }
+  main { flex: 1; overflow-y: auto; padding: 16px; }
+  .row { display: flex; justify-content: space-between; align-items: center; min-height: 64px; margin-bottom: 10px; padding: 0 16px; background: #fff; border: 1px solid #dfe4ea; border-radius: 10px; cursor: pointer; }
+  .row span:last-child { color: #667085; }
+  #sheet { flex: none; display: none; padding: 20px 16px 28px; background: #fff; border-top: 1px solid #dfe4ea; }
+  #sheet h2 { margin: 0 0 8px; font-size: 20px; }
+  #sheet p { margin: 0; color: #475467; }
+  /* A closed menu: laid out, off screen, with a red row that must not colour the slides. */
+  nav { position: fixed; top: 0; left: -300px; width: 280px; height: 100%; background: #fff; }
+  nav button { display: block; width: 100%; height: 48px; border: 0; background: #d92d20; color: #fff; }
+  .tip { position: fixed; top: 64px; right: 16px; padding: 6px 10px; border-radius: 6px; background: #101828; color: #fff; font-size: 13px; }
+</style>
+<header><h1>Tasks</h1><button id="add">New Task</button></header>
+<main id="list"></main>
+<section id="sheet"></section>
+<nav><button>Log Out</button><button>Delete Account</button><button>Remove All</button></nav>
+<script>
+  const names = ["Call the supplier", "Order new filters", "Check the pump", "Update the handbook", "Book the training room", "Send the invoice", "Review the budget", "Clean the workshop", "Label the shelves", "Test the alarm", "Renew the licence", "Plan the open day", "Count the stock", "Replace the lamp", "Write the summary", "Thank the volunteers"];
+  const list = document.getElementById("list"), sheet = document.getElementById("sheet");
+  names.forEach((n, i) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = "<span>" + n + "</span><span>Day " + (i + 1) + "</span>";
+    row.onclick = () => {
+      // The answer takes a while, as a real one does: the shot list cuts the wait.
+      sheet.style.display = "block";
+      sheet.innerHTML = "<h2>" + n + "</h2><p>Loading</p>";
+      setTimeout(() => { sheet.innerHTML = "<h2>" + n + "</h2><p id='ready'>Assigned to the day shift. Due on day " + (i + 1) + ".</p>"; }, 3000);
+    };
+    list.appendChild(row);
+  });
+  // A hover tooltip: a phone never shows one, so the clip must not either.
+  document.getElementById("add").onmouseenter = () => { const t = document.createElement("div"); t.className = "tip"; t.setAttribute("role", "tooltip"); t.textContent = "Add a task"; document.body.append(t); };
+  document.getElementById("add").onclick = () => { document.querySelector("h1").textContent = "Tasks (1 New)"; };
+</script>
+````
+
+<!-- file: selftest/phone.json -->
+````json
+{
+  "name": "selftest-phone",
+  "device": "phone",
+  "cover": { "title": "Tasks On Mobile", "subtitle": "Add a task, scroll the list and open one on your phone." },
+  "closing": { "title": "Try It Yourself", "subtitle": "Open the task list on your phone." },
+  "captions": { "style": "reveal", "weight": 400, "background": 0.85 },
+  "coverage": [
+    { "what": "Tapping New Task", "scene": "add" },
+    { "what": "Swiping down the list", "scene": "scroll" },
+    { "what": "Opening a task and reading its details", "scene": "open" }
+  ],
+  "url": "phone.html",
+  "ready": "text=Tasks",
+  "scenes": [
+    {
+      "id": "add",
+      "section": "Add A Task",
+      "say": "Tap New Task to add one to the list.",
+      "steps": [
+        { "do": "focus", "target": "css=#add", "pad": 60 },
+        { "do": "click", "target": "css=#add" },
+        { "do": "wait", "for": "text=Tasks (1 New)" },
+        { "do": "focus", "wide": true }
+      ]
+    },
+    {
+      "id": "scroll",
+      "section": "Find A Task",
+      "say": "Swipe up to see the rest of the list.",
+      "steps": [{ "do": "scroll", "dy": 420 }]
+    },
+    {
+      "id": "open",
+      "section": "Open A Task",
+      "say": "Tap a task, and its details open below the list.",
+      "steps": [
+        { "do": "click", "target": "text=Test the alarm" },
+        { "do": "wait", "for": "css=#ready", "cut": true },
+        { "do": "pause", "ms": 1200 }
+      ]
+    }
+  ]
+}
 ````
 
 <!-- file: selftest/terminal-session.json -->

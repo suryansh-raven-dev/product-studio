@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from "node:fs";
 import { join, dirname, resolve, relative, isAbsolute, extname, basename } from "node:path";
 import { launch, connect, shutdown, sleep, parseArgs } from "./lib/cdp.mjs";
-import { ease, cropFor, sectionsOf, slideBox, SHAPES, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, EFFECTS, localize, safeUrl, placeProblems } from "./lib/timeline.mjs";
+import { ease, cropFor, sectionsOf, slideBox, viewportFor, MOVE_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, TITLE_CARD_MS, COVER_TITLE_WEIGHT, EFFECTS, localize, safeUrl, placeProblems, shapeFor, dprFor, hiddenFor, PHONE_AGENT } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
@@ -29,11 +29,9 @@ for (const s of spec.scenes) {
   if (!speech[s.id]) throw new Error(`Scene "${s.id}" has no narration. Run narrate.swift again.`);
 }
 
-const shape = args.shape || spec.shape || "wide";
-if (!(shape in SHAPES)) {
-  console.error(`shape "${shape}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
-  process.exit(2);
-}
+const shape = shapeFor(spec, args.shape);
+const phone = spec.device === "phone"; // touch in place of a pointer, at a phone's size
+const dpr = dprFor(spec);
 const viewport = viewportFor(shape, spec);
 const toUrl = (u) => safeUrl(String(u), specDir);
 const framesDir = join(work, "frames");
@@ -94,7 +92,11 @@ const COVER = `async (cover, maxWeight) => {
     return "rgb(255, 255, 255)";
   };
   const body = getComputedStyle(document.body);
-  const shown = (el) => el.getBoundingClientRect().width > 0;
+  // Only what the viewer can see counts: a closed menu's red "Log Out" once made the closing slide red.
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight && getComputedStyle(el).visibility !== "hidden" && !el.closest("[aria-hidden=true], [inert]");
+  };
   // The page's main heading is its largest one, not the first in the markup (often a menu label).
   const heading = [...document.querySelectorAll("h1, h2, h3, [role=heading]")].filter(shown).sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize))[0];
   const hs = heading ? getComputedStyle(heading) : body;
@@ -210,7 +212,20 @@ async function onScreen(loc, where) {
 
 await cdp.send("Page.enable");
 await cdp.send("Runtime.enable");
-await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 2, mobile: false });
+await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: dpr, mobile: phone, ...(phone ? { screenOrientation: { type: "portraitPrimary", angle: 0 } } : {}) });
+if (phone) {
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await cdp.send("Emulation.setUserAgentOverride", { userAgent: PHONE_AGENT, platform: "iPhone" });
+}
+// Things the shot list keeps out of the footage (a toast, a hover tooltip on a phone).
+// An adopted sheet, not a <style>: a strict page policy refuses the second.
+const hide = hiddenFor(spec);
+const HIDE = `(() => { const s = new CSSStyleSheet(); for (const h of ${JSON.stringify(hide)}) s.insertRule(h + " { display: none !important }"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; return true; })()`;
+let hider = null;
+if (hide.length) {
+  hider = (await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: HIDE })).identifier;
+  if (!spec.url) await cdp.evaluate(HIDE);
+}
 await cdp.send("Page.bringToFront").catch(() => {});
 // Keep the page focused whatever the window is doing: without this a click
 // lands but the field never takes focus, and typed text goes nowhere.
@@ -218,9 +233,13 @@ await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(()
 if (spec.url) await cdp.send("Page.navigate", { url: toUrl(spec.url) });
 if (spec.ready) await waitFor(spec.ready, "start", 30000);
 await sleep(600);
+if (phone) {
+  const laid = await cdp.evaluate("innerWidth");
+  if (laid > viewport.width + 1) throw new Error(`This page does not fit a phone: it lays itself out ${laid} px wide, not ${viewport.width}. Record it without "device": "phone".`);
+}
 
 // Slides are built in a box of the clip's shape and photographed at its size.
-const box = slideBox(shape, viewport);
+const box = slideBox(shape, viewport, dpr, spec.device);
 // The faint product screen behind a slide's text: a small still of the start page.
 const backdrop =
   spec.cover.backdrop === false
@@ -277,6 +296,7 @@ const closing = spec.closing ? { title: spec.closing.title, subtitle: spec.closi
 await sleep(250);
 
 let t0 = 0;
+let startedAt = 0;
 const now = () => Date.now() - t0;
 const frames = [];
 const cursor = [];
@@ -285,6 +305,8 @@ const camera = [];
 const scenes = [];
 const effects = [];
 const snaps = {};
+const touches = []; // when a finger is on the glass, on a phone clip
+const cuts = []; // waits left out of the footage
 let cur = { x: viewport.width * 0.5, y: viewport.height * 0.55 };
 
 // Footage is a loop of full-resolution stills (viewport x DPR 2), not the
@@ -324,10 +346,45 @@ async function moveTo(x, y, ms) {
   for (;;) {
     const p = Math.min(1, (Date.now() - start) / dur);
     cur = { x: from.x + (x - from.x) * ease(p), y: from.y + (y - from.y) * ease(p) };
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cur.x, y: cur.y });
+    // On a phone the finger's path is only drawn: a mouse event would wake hover states no phone shows.
+    if (!phone) await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cur.x, y: cur.y });
     cursor.push({ t: now(), x: cur.x, y: cur.y });
     if (p >= 1) return;
     await sleep(16);
+  }
+}
+
+const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+const tapped = () => phone && touches.push([now() - 420, now() + 420]);
+// A swipe: the finger lands on the content, drags it, and holds before it lifts, so
+// the page stops where the finger does. It starts in the middle of the screen (or of
+// its target), never where the last tap was: a drag that begins on a button outside
+// the scroller scrolls nothing. dx and dy are how far the page scrolls.
+const SLOP = 15; // the first points of a drag are spent telling it from a tap
+async function swipe(dx, dy, on) {
+  const span = (d, size) => Math.sign(d) * Math.min(Math.abs(d), size * 0.62);
+  let left = { x: dx, y: dy };
+  while (Math.abs(left.x) > 1 || Math.abs(left.y) > 1) {
+    const go = { x: span(left.x, viewport.width), y: span(left.y, viewport.height) };
+    const far = { x: go.x + Math.sign(go.x) * SLOP, y: go.y + Math.sign(go.y) * SLOP };
+    const mid = on || { cx: viewport.width / 2, cy: viewport.height / 2 };
+    const keep = (v, size) => Math.min(size - 24, Math.max(24, v));
+    const from = { x: keep(mid.cx + far.x / 2, viewport.width), y: keep(mid.cy + far.y / 2, viewport.height) };
+    await moveTo(from.x, from.y, 260);
+    const began = now();
+    await touch("touchStart", cur.x, cur.y);
+    for (let i = 1; i <= 26; i++) {
+      const p = ease(i / 26);
+      cur = { x: from.x - far.x * p, y: from.y - far.y * p };
+      await touch("touchMove", cur.x, cur.y);
+      cursor.push({ t: now(), x: cur.x, y: cur.y });
+      await sleep(26);
+    }
+    await sleep(120);
+    await touch("touchEnd");
+    touches.push([began - 180, now() + 220]);
+    await sleep(260);
+    left = { x: left.x - go.x, y: left.y - go.y };
   }
 }
 
@@ -340,10 +397,13 @@ async function click(loc, where) {
   // lands on nothing, about one run in four): let the still finish first.
   pressing = true;
   await shooting;
-  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...at });
+  if (phone) await touch("touchStart", cur.x, cur.y);
+  else await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...at });
+  tapped();
   clicks.push({ t: now(), x: cur.x, y: cur.y, where, kind: "click", box: box.press });
   await sleep(60);
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at });
+  if (phone) await touch("touchEnd");
+  else await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at });
   pressing = false;
   await sleep(380);
 }
@@ -374,7 +434,21 @@ async function run(step, where) {
       await cdp.send("Page.navigate", { url: toUrl(step.url) });
       break;
     case "wait":
-      await waitFor(step.for, where, step.timeout);
+      if (!step.cut) {
+        await waitFor(step.for, where, step.timeout);
+        break;
+      }
+      // The wait is left out of the footage: the clock stops with the camera.
+      pressing = true;
+      await shooting;
+      {
+        const from = Date.now(), t = now();
+        await waitFor(step.for, where, step.timeout);
+        await sleep(900); // what arrived settles before the camera is back on it
+        t0 += Date.now() - from;
+        cuts.push({ t, ms: Date.now() - from, where });
+      }
+      pressing = false;
       break;
     case "pause":
       await sleep(step.ms ?? 600);
@@ -405,6 +479,7 @@ async function run(step, where) {
       const box = await onScreen(step.target, where);
       await moveTo(box.cx, box.cy);
       await sleep(140);
+      tapped();
       clicks.push({ t: now(), x: cur.x, y: cur.y, where, kind: "click", box: box.press });
       await sleep(260);
       const picked = await cdp.evaluate(`(() => {
@@ -474,12 +549,17 @@ async function run(step, where) {
       break;
     }
     case "scroll": {
+      if (phone) {
+        await swipe(step.dx ?? 0, step.dy ?? (step.dx ? 0 : 400), step.target ? await onScreen(step.target, where) : null);
+        await sleep(350);
+        break;
+      }
       if (step.target) {
         const box = await onScreen(step.target, where);
         await moveTo(box.cx, box.cy);
       }
       for (let i = 0; i < 12; i++) {
-        await cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: cur.x, y: cur.y, deltaX: 0, deltaY: (step.dy ?? 400) / 12 });
+        await cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: cur.x, y: cur.y, deltaX: (step.dx ?? 0) / 12, deltaY: (step.dy ?? (step.dx ? 0 : 400)) / 12 });
         await sleep(30);
       }
       await sleep(350);
@@ -509,9 +589,9 @@ function cutaway(file, where, n) {
 let failure = null;
 let filmed = null;
 try {
-  t0 = Date.now();
+  t0 = startedAt = Date.now();
   cursor.push({ t: 0, ...cur });
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cur.x, y: cur.y });
+  if (!phone) await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cur.x, y: cur.y });
   filming = true;
   filmed = film();
 
@@ -543,6 +623,11 @@ await filmed;
 if (child) await shutdown(cdp, child, join(work, "profile-headless"));
 else {
   await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+  if (hider) await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: hider }).catch(() => {});
+  if (phone) {
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false }).catch(() => {});
+    await cdp.send("Emulation.setUserAgentOverride", { userAgent: "" }).catch(() => {});
+  }
   cdp.close();
 }
 if (failure) {
@@ -556,7 +641,7 @@ if (!frames.length) {
 
 writeFileSync(
   join(work, "timeline.json"),
-  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, effects, sting, frame: spec.frame || null, address: spec.address ?? (/^https?:/i.test(spec.url || "") ? new URL(spec.url).host.replace(/^www\./, "") : ""), progress: spec.progress || null, transition: spec.transition || "dissolve", motionBlur: spec.motionBlur !== false, captions: spec.captions, cover, closing, coverage: spec.coverage, viewport, dpr: 2, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
+  JSON.stringify({ name: spec.name, lang: spec.lang || null, shape, look: spec.look || "plain", backdrop: spec.backdrop || null, effects, sting, frame: spec.frame || null, address: spec.address ?? (/^https?:/i.test(spec.url || "") ? new URL(spec.url).host.replace(/^www\./, "") : ""), progress: spec.progress || null, transition: spec.transition || "dissolve", motionBlur: spec.motionBlur !== false, captions: spec.captions, cover, closing, coverage: spec.coverage, device: spec.device || null, keycaps: spec.keycaps ?? !phone, touches, cuts, startedAt, viewport, dpr, total, voice: narration.voice, voiceName: narration.voiceName, scenes, camera, clicks, cursor, frames })
 );
 for (const s of scenes) console.log(`scene ${s.id}: ${(s.start / 1000).toFixed(1)}s to ${(s.end / 1000).toFixed(1)}s, speech ${(s.audioMs / 1000).toFixed(1)}s`);
 for (const k of camera) {
@@ -566,4 +651,5 @@ for (const k of camera) {
 console.log(`shape: ${shape}; cover ${coverStyle.logo ? "with the product's logo" : "without a logo"}${coverStyle.backdrop ? ", over a faint still of the product" : ""}${closing ? "; closing slide" : ""}`);
 console.log(`cover: page ${coverStyle.background}, text ${coverStyle.text}, accent ${coverStyle.accent}, title ${coverStyle.titleFont} ${coverStyle.titleWeight}, body ${coverStyle.bodyFont}`);
 for (const e of effects) console.log(`effect ${(e.t / 1000).toFixed(1)}s: ${e.kind}${e.text ? ` "${e.text}"` : ""} for ${(e.ms / 1000).toFixed(1)}s`);
+for (const c of cuts) console.log(`cut ${(c.t / 1000).toFixed(1)}s: ${(c.ms / 1000).toFixed(1)}s of waiting left out (${c.where}). Say so when you hand the clip over`);
 console.log(`capture OK: ${(total / 1000).toFixed(1)}s, ${frames.length} frames, ${clicks.length} clicks`);

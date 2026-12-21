@@ -10,6 +10,7 @@ Read before changing a script.
 | `scripts/browser.mjs` | opening and closing the sign-in recording browser |
 | `scripts/narrate.swift` | the Siri voice (macOS): audio and word timings per scene |
 | `scripts/narrate_edge.py` | the Microsoft neural voice (any OS): the same output |
+| `scripts/narrate_silent.mjs` | the silent cut's stand-in for a voice: words timed by length, over silence |
 | `scripts/record.mjs` | the product-styled cover still, driving the app, footage, cursor path, measured camera and press boxes |
 | `scripts/compose.mjs` | the edit: every frame's content, the audio mix, the subtitle track |
 | `scripts/styles.mjs` | the caption style sheet and preview clip the person picks from |
@@ -19,6 +20,7 @@ Read before changing a script.
 | `scripts/lib/cdp.mjs` | the browser connection and browser discovery per OS (no dependencies) |
 | `selftest/app.html` | a tiny page that proves the toolchain |
 | `selftest/demo.json` | its shot list, and a working example of the format |
+| `selftest/phone.html`, `phone.json` | the same for a phone clip: touch, a swipe, a cut wait, a tooltip and a closed red menu that must not show |
 
 ## Why it is built this way
 
@@ -62,6 +64,17 @@ Read before changing a script.
   drawn outside the page, so stills never show it and a real click can stall the run.
 - **The accent must be a real colour** (`vivid`): a near-black text colour with a faint
   tint once won the tally and gave a black accent.
+- **Only what is on screen counts towards the accent.** A red "Log Out" row in a closed menu,
+  laid out off screen, once turned a closing slide red.
+- **A phone's page is driven by touch events alone.** One mouse event wakes hover states no
+  phone has. The emulated pointer still rests where the last tap landed, so tooltips are
+  hidden with an adopted style sheet (a page's security policy can refuse a `<style>`).
+- **The phone's top strip takes the page's corner pixel, the foot the middle colour of the
+  last row.** One pixel at the foot flickers as content scrolls across it.
+- **A cut wait stops the clock with the camera** (`t0` moves on by the wait), so captions,
+  camera and voice stay in step with no edit afterwards.
+- **A caption's text size travels as pixels** (`captionStyle(...).px`), worked out once where
+  the line length is, so a larger size takes fewer characters to a line.
 - Motion graphics follow the camera's own split: the recorder only notes when an effect
   begins, where it points (a measured box) and what it says; the edit draws it. So an
   effect is always in step with the footage, the gate can judge it from the timeline

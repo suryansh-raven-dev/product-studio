@@ -74,6 +74,8 @@ const easeOut = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 const SANS = '-apple-system, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const BASE = U * 0.0205; // the plain subtitle's text size
+// The phone around the screen, when the clip is filmed on one: PK is canvas pixels to one of its points.
+const PH = S.phone || null, PK = PH ? PH.k : 0;
 // The window bar around the screen, when the shot list asks for one: its height
 // and the address it shows. The card then runs from CY for CH.
 const BAR = S.bar || 0, ADDRESS = ${JSON.stringify(chrome?.address || "")}, CY = S.y - BAR, CH = S.h + BAR;
@@ -100,7 +102,7 @@ async function bitmap(name) {
 
 // Lays a caption out in its style: every row's words, measured.
 function layout(st, rows) {
-  const size = Math.round(BASE * st.size);
+  const size = st.px || Math.round(BASE * st.size);
   ctx.letterSpacing = st.tracking ? (size * st.tracking).toFixed(1) + "px" : "0px";
   const out = rows.map((words, r) => {
     const weight = st.weights ? st.weights[Math.min(r, st.weights.length - 1)] : st.weight;
@@ -122,12 +124,12 @@ function drawCaption(cap) {
   const padX = size * 0.8, padY = size * 0.42;
   // Bottom captions sit on one baseline band; "upper" and "top" sit clear of the heading.
   // Off the wide shape every caption sits in the band under the screen card.
-  const mid = !WIDE ? S.y + S.h + U * 0.028 + padY + blockH / 2 : st.pos === "top" ? H * 0.155 : st.pos === "upper" ? H * 0.27 : H * 0.955 - padY - blockH / 2;
+  const mid = PH ? PH.y + PH.h + 42 + padY + blockH / 2 : !WIDE ? S.y + S.h + U * 0.028 + padY + blockH / 2 : st.pos === "top" ? H * 0.155 : st.pos === "upper" ? H * 0.27 : H * (st.foot || 0.955) - padY - blockH / 2;
   const top = mid - blockH / 2;
   ctx.save();
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
   if (st.bg === "pill" || st.bg === "bar") {
-    ctx.fillStyle = st.bg === "bar" ? "rgba(8, 10, 14, 0.9)" : "rgba(17, 20, 24, 0.82)";
+    ctx.fillStyle = st.bg === "bar" ? "rgba(8, 10, 14, " + (st.bgAlpha ?? 0.9) + ")" : "rgba(17, 20, 24, " + (st.bgAlpha ?? 0.82) + ")";
     ctx.beginPath(); ctx.roundRect((W - L.width) / 2 - padX, top - padY, L.width + padX * 2, blockH + padY * 2, st.bg === "bar" ? size * 0.2 : size * 0.45); ctx.fill();
   } else if (st.bg === "paper") {
     ctx.shadowColor = "rgba(15, 23, 42, 0.28)"; ctx.shadowBlur = size * 0.5; ctx.shadowOffsetY = size * 0.14;
@@ -224,7 +226,7 @@ function drawHeading(text, p) {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const e = 1 - Math.pow(1 - p, 3);
   const boxW = ctx.measureText(text).width + padX * 2;
-  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : CY - boxH - size * 0.9) - (1 - e) * size * 1.2;
+  const x = (W - boxW) / 2, y = (WIDE ? H * 0.032 : PH ? PH.y - boxH - 38 : CY - boxH - size * 0.9) - (1 - e) * size * 1.2;
   // The opposite of the caption on purpose: a light, lifted label with dark
   // semibold text, where the caption is a dark flat bar with white regular
   // text. The two must never be mistaken for each other.
@@ -277,6 +279,62 @@ function drawCursor(x, y, k) {
   ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1.5;
   ctx.fillStyle = "#111"; ctx.fill();
   ctx.shadowColor = "transparent"; ctx.lineWidth = 1.4; ctx.strokeStyle = "#fff"; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.restore();
+}
+
+// A fingertip, on a phone clip: there is no pointer there, so it shows only while it touches.
+function drawFinger(x, y, k, a) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.3)"; ctx.shadowBlur = 6 * k;
+  ctx.beginPath(); ctx.arc(x, y, 11 * k, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(70, 80, 95, 0.42)"; ctx.fill();
+  ctx.shadowColor = "transparent"; ctx.lineWidth = 1.6 * k; ctx.strokeStyle = "rgba(255, 255, 255, 0.95)"; ctx.stroke();
+  ctx.restore();
+}
+// The phone's body and the strips above and below the page. The strips take the page's
+// own colours at its edges, so the screen reads as one surface.
+const edge = new OffscreenCanvas(64, 1).getContext("2d", { willReadFrequently: true });
+const box = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(PH.x + x * PK, PH.y + y * PK, w * PK, h * PK, [].concat(r).map((v) => v * PK)); };
+let ink = { top: "#000", foot: "#000" }; // black or white, whichever reads on each strip
+function drawPhone(img) {
+  for (const [x, y, w, h] of [[-2.6, 176, 5, 34], [-2.6, 238, 5, 62], [-2.6, 316, 5, 62], [465.6, 262, 5, 102]]) { box(x, y, w, h, 2); ctx.fillStyle = "#3f4043"; ctx.fill(); }
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 23, 42, 0.3)"; ctx.shadowBlur = 46 * PK; ctx.shadowOffsetY = 14 * PK;
+  box(0, 0, 468, 984, 76); ctx.fillStyle = "#4a4b4e"; ctx.fill();
+  ctx.restore();
+  const g = ctx.createLinearGradient(PH.x, 0, PH.x + PH.w, 0);
+  g.addColorStop(0, "#77787c"); g.addColorStop(0.5, "#4b4c50"); g.addColorStop(1, "#5b5c60");
+  box(0, 0, 468, 984, 76); ctx.fillStyle = g; ctx.fill();
+  box(4, 4, 460, 976, 72); ctx.fillStyle = "#1c1d1f"; ctx.fill();
+  box(5.2, 5.2, 457.6, 973.6, 71); ctx.fillStyle = "#000"; ctx.fill();
+  // The top strip: the page's colour at its top left corner.
+  edge.drawImage(img, 2, 1, 1, 1, 0, 0, 1, 1);
+  const top = [...edge.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  // The foot: the middle colour of the page's last row (one pixel would flicker as content crosses it).
+  edge.drawImage(img, 0, img.height - 1, img.width, 1, 0, 0, 64, 1);
+  const d = edge.getImageData(0, 0, 64, 1).data, row = [];
+  for (let i = 0; i < 64; i++) row.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]);
+  const foot = row.sort((a, b) => lum(a) - lum(b))[32];
+  box(14, 14, 440, 500, [62, 62, 0, 0]); ctx.fillStyle = rgb(top); ctx.fill();
+  box(14, 500, 440, 470, [0, 0, 62, 62]); ctx.fillStyle = rgb(foot); ctx.fill();
+  ink = { top: lum(top) > 0.25 ? "#000" : "#fff", foot: lum(foot) > 0.25 ? "#000" : "#fff" };
+}
+// What a phone draws over its own screen: the camera, the time, signal, wifi, battery and the home bar.
+// The time is the recording's own, so it agrees with any time the product shows.
+function drawPhoneTop(clock) {
+  const X = (v) => PH.x + (14 + v) * PK, Y = (v) => PH.y + (14 + v) * PK;
+  ctx.save();
+  ctx.fillStyle = "#000"; ctx.beginPath(); ctx.roundRect(X(157), Y(14), 126 * PK, 37 * PK, 18.5 * PK); ctx.fill();
+  ctx.fillStyle = ctx.strokeStyle = ink.top;
+  ctx.font = "600 " + 17 * PK + "px " + SANS; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(clock || "9:41", X(80), Y(33.5));
+  [4.5, 7, 9.5, 12].forEach((h, i) => { ctx.beginPath(); ctx.roundRect(X(325 + i * 5), Y(39.5 - h), 3.2 * PK, h * PK, 1 * PK); ctx.fill(); });
+  ctx.lineWidth = 2.4 * PK; ctx.lineCap = "butt";
+  for (const r of [10.5, 6.6]) { ctx.beginPath(); ctx.arc(X(359.5), Y(39), r * PK, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(X(359.5), Y(39.6)); ctx.arc(X(359.5), Y(39.6), 3.8 * PK, -Math.PI * 0.75, -Math.PI * 0.25); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.globalAlpha = 0.4; ctx.lineWidth = 1.1 * PK; ctx.beginPath(); ctx.roundRect(X(374), Y(27), 25 * PK, 12.5 * PK, 3.8 * PK); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(X(400.2), Y(31.2), 1.5 * PK, 4.2 * PK, 0.7 * PK); ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.roundRect(X(376), Y(29), 21 * PK, 8.5 * PK, 2.2 * PK); ctx.fill();
+  ctx.fillStyle = ink.foot; ctx.beginPath(); ctx.roundRect(X(147), Y(943), 146 * PK, 5 * PK, 2.5 * PK); ctx.fill();
   ctx.restore();
 }
 
@@ -577,6 +635,14 @@ async function render(f) {
   if (!WIDE) {
     // The canvas wears the product's page colour; the screen is a lifted card on it.
     if (!LAUNCH) { ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H); }
+    if (PH) {
+      drawPhone(img);
+      // The page is clipped to the screen's rounded glass as well as to its own area.
+      ctx.save(); box(14, 14, 440, 956, 62); ctx.clip();
+      ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip();
+    }
+  }
+  if (!WIDE && !PH) {
     ctx.save();
     if (LAUNCH) { ctx.shadowColor = MODE === "accent" ? "rgba(" + AC.map((v) => Math.round(v * 0.55)).join(", ") + ", 0.34)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.2)"; ctx.shadowBlur = U * 0.05; ctx.shadowOffsetY = U * 0.014; }
     else { ctx.shadowColor = "rgba(15, 23, 42, 0.22)"; ctx.shadowBlur = U * 0.03; ctx.shadowOffsetY = U * 0.008; }
@@ -625,6 +691,7 @@ async function render(f) {
     // The pointer's motion blur: fainter copies where it was while the shutter was open.
     (f.trail || []).forEach((q, i, all) => { const p = toOut(q); ctx.save(); ctx.globalAlpha = 0.34 * (i + 1) / all.length; drawCursor(p.x, p.y, k * squeeze); ctx.restore(); });
     if (f.cursor) { const p = toOut(f.cursor); drawCursor(p.x, p.y, k * squeeze); }
+    if (f.finger) { const p = toOut(f.finger); drawFinger(p.x, p.y, (S.w / VW) * Math.sqrt(zoom) * 1.35 * squeeze, f.finger.a); }
   };
   if (!lift) marks(onScreen, S.w / c.w, zoom);
   if (!lift) placed(onScreen, S.w / c.w, null, ["callout", "celebrate"]);
@@ -641,6 +708,7 @@ async function render(f) {
   if (!lift) words();
   if (f.progress) drawProgress(f.progress);
   if (!WIDE) ctx.restore();
+  if (PH) drawPhoneTop(f.clock);
   if (LAUNCH) {
     // A hairline of light on the card's edge, as glass has.
     ctx.lineWidth = Math.max(1.5, U * 0.0016); ctx.strokeStyle = MODE === "accent" ? "rgba(255, 255, 255, 0.85)" : "rgba(" + INK.map(Math.round).join(", ") + ", 0.12)";

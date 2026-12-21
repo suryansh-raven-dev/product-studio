@@ -2,7 +2,8 @@
 // One command for the whole run: voice, record, edit, gate. Stops at the first
 // step that fails, so a clip that reaches "gate PASS" has all three guarantees.
 //   node make.mjs <demo.json> (--port 9333 | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical]
-//                [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base]
+//                [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base] [--silent]
+//   --silent: the clip with captions and no voice, to approve before anything is voiced
 //   node make.mjs <demo.json> --clean        delete the work folder when the clip is approved
 import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -16,7 +17,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
 const specPath = args._[0];
 if (!specPath) {
-  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base] | --clean");
+  console.error("usage: make.mjs <demo.json> (--port <n> | --headless) [--out <file.mp4>] [--work <dir>] [--shape wide|square|vertical] [--outputs video,thumbnail,gif,guide,deck] [--lang <code>|base] [--silent] | --clean");
   process.exit(2);
 }
 const whole = JSON.parse(readFileSync(specPath, "utf8"));
@@ -25,7 +26,7 @@ const codes = Object.keys(whole.languages || {});
 const lang = args.lang && args.lang !== "base" ? String(args.lang) : null;
 const tag = (path, code) => (code ? path.replace(/(\.mp4)?$/i, `.${code}$1`) : path);
 const baseWork = resolve(args.work || join(tmpdir(), "product-demo", whole.name));
-const baseOut = resolve(args.out || join(homedir(), "Downloads", `${whole.name}-demo.mp4`));
+const baseOut = resolve(args.out || join(homedir(), "Downloads", `${whole.name}-${args.silent ? "silent" : "demo"}.mp4`));
 const work = lang ? `${baseWork}.${lang}` : baseWork;
 const out = tag(baseOut, lang);
 
@@ -43,7 +44,7 @@ if (problems.length) {
   console.error(`The shot list is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   process.exit(1);
 }
-const outputs = args.outputs ? String(args.outputs).split(",").map((o) => o.trim()).filter(Boolean) : whole.outputs || ["video", "thumbnail"];
+const outputs = args.outputs ? String(args.outputs).split(",").map((o) => o.trim()).filter(Boolean) : args.silent ? ["video"] : whole.outputs || ["video", "thumbnail"];
 for (const o of outputs) {
   if (!OUTPUTS.includes(o)) {
     console.error(`--outputs: "${o}" is not one of: ${OUTPUTS.join(", ")}`);
@@ -65,6 +66,7 @@ const step = (label, cmd, argv) => {
 // The voice also reads the cover slide, as a scene of its own ahead of the rest.
 const voiced = join(work, "voiced.json");
 writeFileSync(voiced, JSON.stringify({ ...spec, scenes: [{ id: "cover", say: coverSay(spec.cover) }, ...spec.scenes, ...(spec.closing ? [{ id: "closing", say: coverSay(spec.closing) }] : [])] }));
+// A silent cut has none of them: words are timed as a voice would speak them, over silence.
 // Three voices, one output shape. Siri voices exist only on a Mac. A Piper voice
 // (named like en_US-lessac-high, or DEMO_VOICE_ENGINE=piper) is free and offline on every
 // system. Otherwise, off a Mac or for a "...Neural" voice, the Microsoft neural voice is
@@ -73,7 +75,8 @@ const has = (cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore" }).status =
 const python = (script, pkg) => (has("uv") ? step("voice", "uv", ["run", "--quiet", "--with", pkg, script, voiced, work]) : step("voice", has("python3") ? "python3" : "python", [script, voiced, work]));
 const named = spec.voice || "";
 const piper = PIPER_VOICE.test(named) || (!named && process.env.DEMO_VOICE_ENGINE === "piper");
-if (piper) python(join(here, "narrate_piper.py"), "piper-tts[alignment]==1.9.0");
+if (args.silent) step("silent cut", "node", [join(here, "narrate_silent.mjs"), voiced, work]);
+else if (piper) python(join(here, "narrate_piper.py"), "piper-tts[alignment]==1.9.0");
 else if (/Neural$/.test(named) || process.platform !== "darwin") python(join(here, "narrate_edge.py"), "edge-tts==7.4.2");
 else step("voice", "swift", [join(here, "narrate.swift"), voiced, work]);
 step("record", "node", [join(here, "record.mjs"), specPath, "--work", work, ...(args.headless ? ["--headless"] : ["--port", String(args.port)]), ...(args.shape ? ["--shape", String(args.shape)] : []), ...(lang ? ["--lang", lang] : [])]);
@@ -117,6 +120,7 @@ if (outputs.includes("gif")) {
 }
 if (outputs.includes("guide")) step("guide", "node", [join(here, "guide.mjs"), "--work", work, "--out", beside("-guide")]);
 if (outputs.includes("deck")) step("deck", "node", [join(here, "deck.mjs"), "--work", work, "--out", beside("-deck"), "--video", out]);
+if (args.silent) console.log("\nThis is the silent cut, for approval. Once the person agrees to it, run again without --silent to add the voice (the screen is recorded again, to fit the voice's own pace).");
 console.log(`\nWork folder (delete with --clean once approved): ${work}`);
 
 // Then each other language: the same steps, its own voice, words and timing.

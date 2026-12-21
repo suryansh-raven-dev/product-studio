@@ -36,4 +36,6 @@ What to recommend, when asked:
 - Product screens are often white, which is why every style without a background wears a
   dark outline. `note` and `shout` sit higher and can cover the product: check the
   full-size preview against the scenes before agreeing to them.
+- For a clip shown to colleagues or customers who want it calm: `reveal` at `"size": 28,
+  "weight": 400, "background": 0.85` (45 px on a phone clip, which is its own default).
 - One style per clip, and the same style across a series.

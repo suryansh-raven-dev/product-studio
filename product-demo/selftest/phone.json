@@ -1,0 +1,43 @@
+{
+  "name": "selftest-phone",
+  "device": "phone",
+  "cover": { "title": "Tasks On Mobile", "subtitle": "Add a task, scroll the list and open one on your phone." },
+  "closing": { "title": "Try It Yourself", "subtitle": "Open the task list on your phone." },
+  "captions": { "style": "reveal", "weight": 400, "background": 0.85 },
+  "coverage": [
+    { "what": "Tapping New Task", "scene": "add" },
+    { "what": "Swiping down the list", "scene": "scroll" },
+    { "what": "Opening a task and reading its details", "scene": "open" }
+  ],
+  "url": "phone.html",
+  "ready": "text=Tasks",
+  "scenes": [
+    {
+      "id": "add",
+      "section": "Add A Task",
+      "say": "Tap New Task to add one to the list.",
+      "steps": [
+        { "do": "focus", "target": "css=#add", "pad": 60 },
+        { "do": "click", "target": "css=#add" },
+        { "do": "wait", "for": "text=Tasks (1 New)" },
+        { "do": "focus", "wide": true }
+      ]
+    },
+    {
+      "id": "scroll",
+      "section": "Find A Task",
+      "say": "Swipe up to see the rest of the list.",
+      "steps": [{ "do": "scroll", "dy": 420 }]
+    },
+    {
+      "id": "open",
+      "section": "Open A Task",
+      "say": "Tap a task, and its details open below the list.",
+      "steps": [
+        { "do": "click", "target": "text=Test the alarm" },
+        { "do": "wait", "for": "css=#ready", "cut": true },
+        { "do": "pause", "ms": 1200 }
+      ]
+    }
+  ]
+}

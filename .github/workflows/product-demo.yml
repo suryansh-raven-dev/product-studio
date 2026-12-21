@@ -49,6 +49,15 @@ jobs:
         run: |
           node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --shape square --work work-sq --out square-${{ runner.os }}.mp4
           node product-demo/scripts/make.mjs product-demo/selftest/demo.json --headless --shape vertical --work work-v --out vertical-${{ runner.os }}.mp4
+      - name: A phone clip (touch, a swipe, a cut wait), and a silent cut with adjusted captions
+        shell: pwsh
+        run: |
+          node product-demo/scripts/make.mjs product-demo/selftest/phone.json --headless --work work-ph --out phone-${{ runner.os }}.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the phone clip failed" }
+          node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('product-demo/selftest/demo.json','utf8'));d.name='selftest-silent';d.keycaps=false;d.captions={style:'reveal',size:28,weight:400,background:0.85,foot:0.86};fs.writeFileSync('product-demo/selftest/silent-tmp.json',JSON.stringify(d))"
+          node product-demo/scripts/make.mjs product-demo/selftest/silent-tmp.json --headless --silent --work work-si --out silent-${{ runner.os }}.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the silent cut failed" }
+          Remove-Item product-demo/selftest/silent-tmp.json
       - name: Another language, with a help article, a GIF and a thumbnail
         shell: pwsh
         run: |

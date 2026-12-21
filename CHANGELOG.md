@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Phone clips: `"device": "phone"` films the product at a phone's size inside a drawn phone,
+  with taps, swipes and a fingertip in place of the pointer, larger text and no hover
+  tooltips (`references/phone.md`).
+- The silent cut: `--silent` makes the clip with captions and no voice, to approve before any
+  text is voiced.
+- Captions can be adjusted: `captions.size`, `weight`, `background` (how solid the dark bar
+  is) and `foot` (lift them off a box at the bottom of the product's screen).
+- `"keycaps": false` leaves pressed keys off the screen; `hide` keeps parts of the page out of
+  the footage; `"cut": true` on a `wait` leaves a long wait out, and the run says how much.
+- Fixed on macOS 27: the Siri voice took 90 seconds a line, because it no longer sends the
+  empty last buffer the script waited for.
+- Fixed: the slides' accent could come from a button in a closed menu, off screen.
+- Notes from real demos: an Indian English voice, respelling abbreviations, keeping names out
+  of frame, and why the camera's motion is best left alone.
+
 - Security, for anyone running the Slack bot: ffmpeg may no longer take filters, commands
   or playlists from a file (one could draw any file the bot can read into a picture). The
   recording browser's traffic now goes through a gateway in the bot that refuses private

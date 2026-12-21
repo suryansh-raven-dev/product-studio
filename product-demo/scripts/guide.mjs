@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "./lib/cdp.mjs";
 import { openStage } from "./lib/stage.mjs";
-import { cameraAt, cursorAt, frameFor, keyLabel } from "./lib/timeline.mjs";
+import { cameraAt, cursorAt, fingerAt, frameFor, keyLabel } from "./lib/timeline.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.work || !args.out) {
@@ -18,7 +18,9 @@ const work = resolve(args.work);
 const out = resolve(args.out);
 const timeline = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const { width: vw, height: vh } = timeline.viewport;
-const frame = frameFor("wide", timeline.viewport);
+// A phone's page is small in its own pixels, so its pictures are drawn at twice the size.
+const phone = timeline.device === "phone";
+const frame = frameFor("wide", timeline.viewport, phone ? 2 : 1);
 const frames = timeline.frames;
 const fileAt = (t) => {
   let i = 0;
@@ -46,7 +48,8 @@ for (const shot of shots) {
   const bytes = await stage.frame({
     file: fileAt(shot.t),
     crop: cameraAt(timeline, shot.t),
-    cursor: k && k.kind !== "key" ? cursorAt(timeline, shot.t) : null,
+    cursor: k && k.kind !== "key" && !phone ? cursorAt(timeline, shot.t) : null,
+    finger: k && k.kind !== "key" && phone ? fingerAt(timeline, shot.t) : null,
     keys: k && k.kind === "key" ? [{ label: keyLabel(k.key), p: 0.4 }] : [],
     ripples: k && k.kind !== "key" ? [{ x: k.x, y: k.y, box: k.box || null, p: 0.12 }] : [],
     heading: null, caption: null, cover: null, closing: null,

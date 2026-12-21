@@ -184,6 +184,8 @@ Reading the words runs offline (Whisper, through faster-whisper). How each works
   in sync; a highlight on every click; keys shown as keycaps; an optional closing slide.
 - **Three shapes:** wide for docs, decks and video sites (1920x1080), square and vertical
   for social feeds, with the product filling the frame in each.
+- **Phone clips:** the product at a phone's size inside a drawn phone, with taps, swipes and
+  a fingertip in place of the pointer.
 - **A help article** from the same recording: the steps as text, one picture per press
   with the pressed control outlined.
 - **A GIF** for a README, a chat message or a release note, and **a thumbnail**.
@@ -322,6 +324,9 @@ a free neural voice, which needs `uv`.
 |---|---|
 | "square" / "for LinkedIn" | a square clip |
 | "vertical" / "for Shorts" | a vertical clip |
+| "on a phone" | the product in a drawn phone, driven by taps and swipes |
+| "show me it without the voice first" | a silent cut to approve before any text is voiced |
+| "smaller, lighter captions" | your caption style with its size, weight or background changed |
 | "with a help article" | step-by-step text with a picture per press |
 | "with a GIF" | a silent looping cut |
 | "with a slide deck" | slides, speaker notes and a PDF |
@@ -341,6 +346,7 @@ a free neural voice, which needs `uv`.
 | File | What it is |
 |---|---|
 | `<name>.mp4` | the narrated clip, with captions also as a track inside it |
+| `<name>-silent.mp4` | the silent cut, to approve first (when asked) |
 | `<name>-thumbnail.jpg` | the cover as a picture |
 | `<name>.gif` | a silent looping cut (when asked) |
 | `<name>-guide/guide.md` | the help article and its pictures (when asked) |
@@ -373,7 +379,8 @@ a free neural voice, which needs `uv`.
 
 ## What it cannot do yet
 
-- Desktop and phone apps: it records web products, in a browser. (A command-line tool
+- Installed desktop and phone apps: it records web products, in a browser, at a computer's
+  or a phone's size. (A command-line tool
   is shown as a written terminal session, not recorded.)
 - Download a video from a video site for you: give it the file.
 - Languages written without spaces (Chinese, Japanese, Thai) and right-to-left languages.
