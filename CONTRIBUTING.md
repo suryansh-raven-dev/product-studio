@@ -52,5 +52,5 @@ Installed copies update only when the version changes, so every release:
 - Scripts are run, not read: give each a usage line and clear error messages.
 - Give it a self-test that needs no account, and a workflow in `.github/workflows/` that
   runs it on every system the skill claims to support.
-- Add it to `.claude-plugin/marketplace.json` and to the table in the README.
+- Add it to `.claude-plugin/marketplace.json` and to the README.
 - No company, client or personal names anywhere in a skill.
